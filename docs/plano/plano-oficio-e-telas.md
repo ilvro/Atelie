@@ -1,0 +1,589 @@
+# Plano · Ofício e Telas: documentos com tempero, a DLC ao alcance do assistente e o módulo digital
+
+Escrito em 22/11/2026, depois do lote C12. Segue `00-LEIA-PRIMEIRO.md`, os "Limites que não mudam" de `plano-colecao-ampliada.md` e as regras de qualidade da `etapa-16-colecao-modelos.md`.
+
+Quem implementa é outra sessão do Opus. Faça **uma ficha por vez**, e cada ficha vira **um commit** com teste. Ao fechar a ficha, marque ⬜ → ✅, anote os desvios numa linha **Nota:** dentro dela e registre os limites que ficaram na seção "Limites e pendências" no fim deste arquivo. Antes de aceitar um limite, tente resolvê-lo na própria ficha, se for barato. Atualize o `progress.md` a cada frente.
+
+## Por que
+
+O usuário pediu ao assistente (Claude, pela ponte MCP) alguns documentos de RPG. Saíram **genéricos, parecidos entre si e básicos**, e a expansão Arquivos Confidenciais (AC) nunca foi usada. A investigação no código mostrou que o problema não é falta de modelos (a casa tem 188 e o AC tem 525). O problema é o que o assistente **consegue ver e fazer**:
+
+| # | Achado | Onde | Efeito |
+|---|---|---|---|
+| 1 | O assistente só escolhe um modelo e **preenche campos de texto**. Não troca o papel nem a idade, não envelhece, não acrescenta carimbo, mancha, clipe, foto presa, anotação na margem, marca-texto ou tarja | `src/ponte.js` (`aplicarPedido`) | todo documento é o modelo cru com outro texto |
+| 2 | **Sem variação:** o mesmo modelo dá sempre o mesmo resultado (mesmas sementes, mesmas manchas, mesmo ângulo) | `editor.instantiateTemplate` | cinco cartas parecem a mesma carta |
+| 3 | **A DLC é invisível.** `atelie_modelos_listar` devolve no máximo 40 itens, com os 188 da casa primeiro. Os itens do AC não têm `era` nem `tom`, então qualquer filtro por época ou tom os descarta | `ponte.js`, `server/routes/library.js` | o assistente nunca chega ao AC |
+| 4 | Nos itens do AC, `fields` é um **número** (`2`), não a lista de rótulos. `resumoDoModelo` devolve `campos: []` | `library.json` do AC | o assistente acha que o modelo não tem campos |
+| 5 | **493 dos 525** modelos do AC estão `status: 'pending'` (conversão JIT). Não têm `handout`, e `instantiateTemplate` lança "Modelo não encontrado". Só a gaveta, com o diálogo de conversão, consegue usá-los | `editor.js:2507`, `templates-drawer.js:251` | mesmo que o assistente achasse, não conseguiria criar |
+| 6 | Há nomes sem sentido no AC: "1", "10", "Bilhetes e Nota 3" | `library.json` do AC | busca por texto não acha nada |
+| 7 | O assistente **não vê** o que criou. Não há ferramenta que devolva a imagem do documento (o Atlas tem `atlas_ver_mapa`) | ponte | ele não percebe que ficou ralo |
+| 8 | O guia ensina só a "escolher por era e tom e preencher campos". Não diz nada sobre o ofício de fazer um bom handout | `Atlas/docs/assistente/guia/ferramentas-atelie.md`, `documentos-fichas-trilha.md` | a escrita sai genérica |
+| 9 | As receitas de envelhecimento, as silhuetas e o kit de montagem existem, mas **só no build** | `scripts/colecao/kit.js`, `silhouettes.js` | o runtime e o assistente não alcançam |
+| 10 | O "digital" é uma pilha de retângulos fixos. Na conversa de celular, o texto não reflui, o balão não cresce e não há horário, visto, áudio, foto, resposta citada nem grupo | `modelos/conversa-celular.json` | conversa, e-mail e post são rasos e difíceis de editar |
+| 11 | Os modelos da casa ainda são ralos perto das referências: muito vazio, monoespaçada em quase tudo, sem uma segunda mão anotando, sem densidade de cabeçalho, código e rubrica | prévias | mesmo usados à mão, parecem básicos |
+
+As referências do usuário (Call of Cthulhu Handout Generator e bundles 79, 80, 87 e 88 do AC) mostram o que se espera. Cada documento é um **objeto com história**: tipografia de época, ilustração, timbre, ornamento, rubrica, uma segunda pessoa que sublinhou, circulou e escreveu na margem, marca-texto, post-it, polaroide presa por cima, papel com suporte próprio (papelão, recado rosa, frasco, lombada, crachá) e **densidade**.
+
+## O que este plano entrega
+
+1. **Frente D · DLC ao alcance:** o AC inteiro convertido, com metadados úteis, aparecendo na listagem e criável pela ponte.
+2. **Frente R · Retoque em tempo de execução:** receitas de acabamento, variação por instância, elementos, a "segunda mão", marcas por trecho de texto (marca-texto, tarja, círculo, risco) e os **olhos** do assistente.
+3. **Frente T · Telas (módulo digital):** um tipo de camada `tela`, com dados estruturados que refluem: mensageiro, e-mail, notificações, web, retrô e molduras de aparelho.
+4. **Frente N · Acervo novo:** cerca de 90 modelos em 7 lotes, com elementos, papéis e fontes que faltam, mais uma auditoria de "tempero".
+5. **Frente G · Guia do ofício:** descrições das ferramentas e uma seção do guia que ensina a fazer um handout memorável.
+
+**Ordem:** D1 e G1 primeiro (ganhos rápidos, sem motor novo), depois R, depois T, depois N (que usa R e T), e G2 no fim, para descrever o que existe.
+
+## Decisões tomadas (o usuário pode vetar)
+
+- **Apps fictícios, nunca clones.** As telas digitais têm identidade própria, do universo da casa (`scripts/colecao/universo.js`): nome, logotipo, cor e ícones originais. Os apps são **inspirados** no gênero (mensageiro verde, mensageiro azul, bolhas, cliente de e-mail, rede de fotos, fórum), mas **não reproduzem** a marca, o logotipo nem a diagramação exata do WhatsApp, Telegram, Gmail, Instagram ou Facebook. O jogador reconhece o gênero na hora; o Ateliê não copia o produto.
+- **Inspiração, não cópia.** Das referências (CoC Handout Generator e AC) tiramos **gêneros** de documento e **níveis de acabamento**. Diagramação, texto, imagem e nome de um item específico ficam de fora. Nomes de domínio público do Lovecraft (Arkham, Miskatonic) podem entrar em texto de exemplo, mas a casa prefere o universo próprio.
+- **O AC segue privado.** Metadados curados, conversões e relatórios ficam em `data-private/expansoes/arquivos-confidenciais/`. Nada vai para o git (o teste `tests/privacy.test.js` continua valendo).
+- **`tela` é um tipo novo de camada, não um gerador de retângulos.** A conversa precisa refluir quando alguém edita uma mensagem no editor ou pela ponte. O Tabletop recebe só PNG assado (`CONTRATO-TABLETOP.md`), então o contrato não muda.
+- **O acabamento roda no domínio.** `kit.js` e `silhouettes.js` vão para `src/domain/acabamento/`, e os scripts de build passam a importá-los de lá. Uma só fonte.
+
+---
+
+## Frente D · A DLC ao alcance do assistente
+
+### D1 — Listagem honesta e equilibrada  ⬜
+Objetivo: o assistente passa a ver os modelos do AC com campos reais e consegue pedir por origem.
+Depende de: —.
+Ler: `src/ponte.js` (`resumoDoModelo`, `atelie_modelos_listar`); `server/routes/library.js:130`; um item `ac-jit-*` e um `ac-tpl-*` do `library.json` do AC.
+Arquivos: mudar `src/ponte.js`; `tests/ponte.test.js` (ou o arquivo de testes da ponte que existir).
+Como:
+- `resumoDoModelo`: `campos` só quando `fields` for lista. Se for número, devolva `campos: null` e `camposAoCriar: true` (os rótulos vêm de `atelie_documento_ler` depois de criar). Acrescente `origem` (`'casa'` ou o id da expansão), `pendente` (`status === 'pending'`), `descricao` (`m.description ?? m.texto?.slice(0, 160)`) e `frenteVerso` (`Boolean(m.backTemplate)`).
+- Novos filtros: `origem` (`'casa'`, `'expansao'` ou o id) e `semPendentes` (padrão `false`, porque D3 torna os pendentes criáveis).
+- **Era e tom ausentes não excluem.** Quando a busca pede `era` ou `tom` e o modelo não tem o dado, ele entra **depois** dos que batem, marcado `eraDesconhecida: true`.
+- **Ordem equilibrada.** Sem `origem`, intercale casa e expansões (1 da casa, 1 de expansão, e assim por diante) entre os que batem, para que os 40 primeiros não sejam todos da casa. Acrescente `porOrigem: { casa: n, 'arquivos-confidenciais': m }` à resposta.
+- Acrescente `pagina` (padrão 1) para passar dos 40.
+Não fazer: converter PSDs nem curar nomes (D2 e D3).
+Testes: um modelo com `fields: 2` sai com `campos: null`; o filtro de era não descarta o modelo sem era (ele vem depois); a ordem intercala; `origem: 'casa'` filtra; a paginação funciona.
+Pronto quando: `atelie_modelos_listar { busca: 'carta' }` devolve itens do AC entre os 10 primeiros.
+Commit: `(feature) assistant model listing shows expansion templates with origin and paging`
+
+### D2 — Conversão em lote dos 493 pendentes  ⬜
+Objetivo: todos os modelos do AC passam a ter `handout` pronto em disco, sem diálogo.
+Depende de: —.
+Ler: `scripts/library/import-psd.js`, `scripts/library/README.md`, `docs/plano/etapa-25-psd-modelos.md`, `etapa-30-importador-jit-psd.md`; `reports/templates-summary.md` do AC.
+Arquivos: mudar `scripts/library/import-psd.js` (modo `--pending`, retomável); talvez `scripts/library/index-all-bundles.js`.
+Como:
+- `npm run library:psd-import -- --pending` percorre os itens `status: 'pending'` do `library.json` do AC, converte cada PSD com o mesmo conversor da etapa 25 (fusão de fundo, campos, UV, WebP) e grava em `templates/<id>.json` mais a pasta de imagens. No `library.json`, troca o item por um `ac-tpl-*` com `fields` em **lista de rótulos** (não número) e `status` removido.
+- **Retomável:** grava `state/import-pending.json` com os feitos e os que falharam; uma segunda execução pula os feitos. Converte um por vez e libera a memória (8 GB de heap já está no script).
+- Os que reprovarem na régua (MAE > 8 ou bad > 5 %) ficam com `revisar: true` e aparecem no relatório `reports/templates-pending-<data>.md`, mas continuam criáveis.
+- Também corrija os 32 já convertidos: `fields` passa a ser lista de rótulos.
+Não fazer: nomes e metadados (D3).
+Testes: unitário do passo que monta o item do `library.json` a partir do resultado da conversão (lista de rótulos, sem `status`); a execução real é manual (relatório).
+Pronto quando: o `library.json` do AC não tem nenhum `pending` (ou só os que falharam, listados no relatório); o assistente cria um modelo que antes era pendente.
+Commit: `(chore) batch-convert pending expansion psd templates with resumable state`
+Nota prévia: o processo é longo (493 PSDs, 336 MB). Rode em segundo plano e acompanhe pelo arquivo de estado.
+
+### D3 — Curadoria de metadados do AC  ⬜
+Objetivo: cada modelo do AC ganha nome legível, era, tom, descrição curta, tags e rótulos de campo claros.
+Depende de: D2.
+Ler: as prévias em `data-private/expansoes/arquivos-confidenciais/previews/`; `scripts/colecao/modelos/meta.js` (como a casa guarda era e tom).
+Arquivos: criar `data-private/expansoes/arquivos-confidenciais/curadoria.json` (**fora do git**); mudar `server/routes/library.js` (sobrepor a curadoria ao ler o manifesto); criar `scripts/library/curadoria.js` (folha de contato por categoria e validação).
+Como:
+- `curadoria.json`: `{ "<id>": { name, era, tom, description, tags, fieldLabels: { "<rótulo antigo>": "<rótulo novo>" } } }`.
+- `library.js` aplica a curadoria ao item quando o arquivo existe. Os rótulos novos valem para a ponte (`camposDoDocumento` usa o rótulo do handout, então troque também em `fields` do JSON do modelo, pelo script, não em tempo de leitura).
+- **Quem cura:** o próprio Opus, olhando as prévias em folhas de contato por categoria (`scripts/library/curadoria.js --sheet <categoria>` gera um PNG no scratchpad com id e nome atual). A descrição diz **o que o documento é e o que tem de especial** ("Ficha criminal anos 70 com foto 3×4, digitais e carimbo do DOPS fictício; 9 campos"), não "Documento policial".
+- Nomes: "1" → "Bilhete em papel de caderno com fita"; nada de número solto.
+Não fazer: mudar PSD nem imagens.
+Testes: `library.js` aplica a curadoria (servidor real em `tests/contract-http.test.js` ou num teste novo com pasta temporária); validação da curadoria (era e tom nos vocabulários da casa).
+Pronto quando: `atelie_modelos_listar { era: '1920', tom: 'horror' }` devolve modelos do AC com descrição útil.
+Commit: `(feature) expansion curation overlay with names, era, tone and field labels`
+
+### D4 — Ponte cria modelo pendente (salvaguarda)  ⬜
+Objetivo: se ainda restar algum `pending` (bundle novo instalado pelo navegador, etapa 30), a ponte converte sem diálogo.
+Depende de: D1.
+Ler: `templates-drawer.js:251-290` (`openConversionDialog`), `src/editor/client-psd-converter.js`.
+Arquivos: mudar `src/editor/editor.js` (`instantiateTemplate` aceita item pendente e chama o conversor direto); `src/editor/templates-drawer.js` (extrair a busca do PSD para uma função reutilizável).
+Como: extraia de `templates-drawer.js` uma função `converterPendente(tpl, { api, notify })`, que busca o PSD (IndexedDB, expansão ou servidor) e converte com `client-psd-converter`, sem o diálogo e com um aviso de progresso. O diálogo continua para o clique humano.
+Testes: unitário da função extraída com `api` falsa.
+Pronto quando: `atelie_documento_criar` com o id de um pendente cria o documento.
+Commit: `(feature) instantiate pending jit templates without the dialog`
+
+---
+
+## Frente R · Retoque em tempo de execução
+
+### R1 — Acabamento no domínio  ⬜
+Objetivo: receitas de envelhecimento, silhuetas e peças do kit disponíveis no runtime.
+Depende de: —.
+Ler: `scripts/colecao/kit.js`, `scripts/colecao/silhouettes.js`, `scripts/colecao/modelos/montagem.js` (`T`, `IMG`, `fontRef`, `base`), `src/domain/cut.js`.
+Arquivos: criar `src/domain/acabamento/{receitas.js,silhuetas.js,pecas.js,index.js}`; mudar `scripts/colecao/kit.js` e `silhouettes.js` para reexportar de lá; ajustar imports.
+Como: mova o código puro sem mudar comportamento. As peças de spec (formato de `modelos/*.js`) precisam virar **camadas do handout**: exporte `camadasDe(spec, page)`, a mesma conversão de `buildHandoutFromSpec` em `templates.js`, extraída para o domínio e usada pelos dois lados.
+Não fazer: ferramentas da ponte (R3 e R4).
+Testes: `npm run colecao:modelos` gera os JSON **idênticos** (diff 0, como na C2); testes de receitas e silhuetas passam no novo caminho.
+Pronto quando: diff 0 nos modelos e testes verdes.
+Commit: `(refactor) move aging recipes, silhouettes and kit pieces to the domain`
+
+### R2 — Variação por instância  ⬜
+Objetivo: dois documentos do mesmo modelo nunca saem idênticos.
+Depende de: R1.
+Ler: `varyLayer` em `src/domain/handouts.js:136`; `instantiateTemplate`.
+Arquivos: criar `src/domain/acabamento/variar.js`; mudar `editor.js` (`instantiateTemplate(…, { variar })`); `src/ponte.js`.
+Como: `variarDocumento(handout, { semente, forca = 1 })` troca a semente de todos os `effect` e `cut`; desloca e gira de leve (±1,5°) as camadas de sujeira, mancha, carimbo, fita e clipe (pelo nome ou pela tag do item da biblioteca); troca a variação de textura (`casa-manchas-cafe-1` → `-3`) quando houver irmãs; sorteia a semente da tinta (`ink.seed`). **Texto, campos e papel ficam.** A ponte usa variação por padrão (`variar: false` desliga); a gaveta oferece "Variar" no menu do modelo.
+Testes: o determinismo por semente se mantém; duas sementes geram handouts diferentes nos pontos certos e iguais em texto e campos; o resultado é válido (`validateHandout`).
+Pronto quando: cinco cartas do mesmo modelo, pela ponte, têm manchas, dobras e ângulos diferentes.
+Commit: `(feature) per-instance variation of effects, stains and stamps`
+
+### R3 — `atelie_documento_acabar`  ⬜
+Objetivo: o assistente escolhe papel, idade, receita de envelhecimento, silhueta e intensidade.
+Depende de: R1.
+Ler: `AGING_PRESETS`, `AGING_HINTS`, `SILHOUETTES`; `isPaperLayer`, `insertionIndex`.
+Arquivos: mudar `src/ponte.js`; criar `src/domain/acabamento/aplicar.js`.
+Como: a função pura `acabar(handout, { papel, idade, envelhecimento, intensidade, silhueta, semente })`:
+- `papel` troca a imagem da camada de papel (`casa-papel-<slug>-<idade>`); só existe nos modelos com papel da casa, e nos outros fica ignorado e explicado.
+- `envelhecimento` **substitui** a pilha de envelhecimento anterior (identificada por um marcador `meta.acabamento: true` nas camadas que ela mesma cria) e a insere logo acima do papel e do texto, conforme a receita. O corte vai sempre por último.
+- `AGING_HINTS` aplica `textWear` às camadas de texto.
+
+A ferramenta `atelie_documento_acabar { id, … }` abre, aplica, arquiva e devolve o que mudou. Os mesmos parâmetros entram como opcionais em `atelie_documento_criar` (`acabamento: {...}`).
+Testes: aplicar duas vezes não duplica a pilha; o corte fica por último; um papel inexistente dá um erro com a lista.
+Pronto quando: "carta da casa → queimada com bordas rasgadas" sai numa chamada.
+Commit: `(feature) assistant finishing tool: paper, aging recipe, silhouette`
+
+### R4 — Elementos pela ponte  ⬜
+Objetivo: o assistente acrescenta carimbo, clipe, fita, post-it, foto presa, lacre, alfinete, etiqueta, mancha e qualquer elemento da casa ou do AC.
+Depende de: R1.
+Ler: `library-search.js` (busca), `imageLayer`, `insertionIndex`; categorias e tags dos elementos em `public/colecao/library.json`.
+Arquivos: mudar `src/ponte.js`; criar `src/domain/acabamento/posicionar.js`.
+Como:
+- `atelie_elementos_listar { busca, categoria, origem, pagina }` devolve `{ id, nome, categoria, tags, origem, proporcao }`.
+- `atelie_camadas_acrescentar { id, camadas: [...] }` aceita uma lista de pedidos de alto nível. **O assistente não passa coordenadas em pixels:**
+  - `{ tipo: 'elemento', elemento, onde, tamanho, rotacao?, opacidade?, cor? }`, onde `onde` vale `'canto-sup-esq' | 'topo' | 'canto-sup-dir' | 'margem-esq' | 'centro' | 'margem-dir' | 'canto-inf-esq' | 'rodape' | 'canto-inf-dir' | 'sobre:<rótulo do campo>'` e `tamanho` vale `'pequeno' | 'medio' | 'grande'` (fração da largura da página);
+  - `{ tipo: 'carimbo', texto, forma: 'retangulo' | 'oval' | 'circulo' | 'data', cor, onde }` monta um carimbo de texto (shape mais texto com tinta `stamp`) quando não há elemento pronto, por exemplo "ARQUIVADO 12 MAR 1958";
+  - `{ tipo: 'foto', campo?, imagem: 'casa-foto-…', presa: 'fita' | 'clipe' | 'cantoneiras' | 'alfinete', onde }`;
+  - `{ tipo: 'mancha', de: 'cafe' | 'sangue' | 'agua' | 'digital' | 'queimado', onde }`.
+- `posicionar(page, onde, tamanho, proporcao, semente)` é puro e aplica um pequeno desvio sorteado, para não ficar centrado em grade.
+Testes: `posicionar` (cantos, margens, `sobre:` com campo); um elemento inexistente dá um erro com sugestões; a camada fica acima do texto quando é carimbo ou fita, e abaixo quando é mancha.
+Pronto quando: o assistente põe um clipe com polaroide no canto e um carimbo "CONFIDENCIAL" torto numa ficha.
+Commit: `(feature) assistant adds library elements, text stamps, pinned photos and stains`
+
+### R5 — Marcas por trecho de texto (motor)  ⬜
+Objetivo: marca-texto, tarja de censura, risco, sublinhado à mão e círculo sobre **um trecho** do texto, não sobre a camada inteira.
+Depende de: —.
+Ler: `src/render/handout-text.js` (o `highlight` de camada inteira, em torno da linha 108), `src/domain/handout-text-layout.js` (posição dos glifos), validação de texto em `handouts.js`.
+Arquivos: mudar `handouts.js` (`text.marks`), `handout-text.js` (desenho), `handout-text-layout.js` (retângulos por intervalo); `properties-panel.js` (lista simples de marcas); testes.
+Como:
+- `text.marks: [{ start, end, kind: 'highlight' | 'redact' | 'strike' | 'underline' | 'circle' | 'box', color, seed }]`.
+- A diagramação devolve os retângulos do intervalo (podendo quebrar linha).
+- O desenho é "à mão":
+  - `highlight`: faixa com bordas irregulares, `multiply`, levemente torta;
+  - `redact`: barra preta opaca com bordas de pincel; sob UV, pode deixar o texto ler-se (opção `uvRevela`);
+  - `strike` e `underline`: traço de caneta com tremor (via `brush.js`);
+  - `circle`: elipse aberta à mão, com sobreposição no fim;
+  - `box`: retângulo à mão.
+- **Marcas acompanham o texto:** ao editar o conteúdo, os intervalos se ajustam pelo diff simples (prefixo e sufixo comuns); a marca que perde todo o seu trecho é removida.
+- Na ponte, um auxiliar resolve **por trecho literal**: `marcas: [{ trecho: 'Hanover Street', tipo: 'highlight', cor: 'amarelo' }]` acha a primeira ocorrência (ou a enésima, com `ocorrencia`).
+Testes: retângulos de intervalo em uma e duas linhas; ajuste ao editar; validação; desenho determinístico por semente (hash do canvas no Node, como nos testes de efeitos).
+Pronto quando: um livro aberto com 3 trechos em marca-texto verde e uma tarja preta num nome sai como nas referências.
+Commit: `(feature) per-range text marks: highlight, redaction, strike, underline, circle`
+
+### R6 — A segunda mão  ⬜
+Objetivo: anotações de outra pessoa no documento (na margem, entre linhas, setas, "?!", "ELE MENTE"), o maior tempero das referências.
+Depende de: R4, R5.
+Ler: as fontes manuscritas da casa (`public/colecao/fontes`); `inkJitter`; `brush.js`; `TRACO` em `montagem.js`.
+Arquivos: criar `src/domain/acabamento/anotacoes.js`; mudar `src/ponte.js`.
+Como:
+- `anotar(handout, anotacoes, semente)` aceita `[{ texto, onde: 'margem-dir' | 'margem-esq' | 'topo' | 'rodape' | 'perto:<trecho>' | 'sobre:<campo>', mao: 'caneta-azul' | 'caneta-vermelha' | 'lapis' | 'marcador' | 'giz-de-cera' | 'sangue', inclinacao?, seta?: '<trecho>' }]`.
+- Cada mão define a fonte manuscrita (sorteada entre 2 ou 3 da casa por documento, **a mesma para a mesma pessoa**), a tinta (`ink.style` `pen` ou `pencil` com desgaste), a cor e a rotação (−8° a +8°).
+- `seta` desenha uma seta à mão (shape `path` com tremor) da anotação até o trecho.
+- `perto:<trecho>` ancora pela posição do trecho (R5).
+
+Na ponte, a opção `anotacoes` entra em `atelie_documento_criar`, `editar` e `acabar`.
+Testes: posição dentro da página; mesma pessoa, mesma fonte; seta ligando caixa e trecho; validação.
+Pronto quando: um relatório policial recebe, numa chamada, "não bate com o depoimento!" em vermelho na margem, com seta até a hora do crime.
+Commit: `(feature) second-hand annotations with arrows anchored to text`
+
+### R7 — Os olhos do assistente  ⬜
+Objetivo: o assistente vê o documento que fez, como imagem, e corrige.
+Depende de: —.
+Ler: `vendor/mesa-core/ponte.js` (`imagem(dataUrl)`); `src/editor/export.js` e `bake.js`; `Atlas/docs/plano/olhos-do-assistente.md` (a decisão equivalente no Atlas).
+Arquivos: mudar `src/ponte.js`; o catálogo da ponte no Atlas (`Atlas/scripts/ponte/catalogo-base.json`, `mcp.ts`), se a ferramenta precisar de descrição lá.
+Como: `atelie_documento_ver { id, luz: 'normal' | 'uv', lado: 'frente' | 'verso', tamanho: 1024 }` assa (usando o assado guardado da revisão, se existir) e devolve WebP ou PNG de até 1024 px pelo `imagem()`. `atelie_documento_criar` e `acabar` ganham `ver: true`, que devolve a imagem junto com o resultado.
+Testes: com `ctx.assar` falso, devolve conteúdo de imagem com MIME certo; o limite de tamanho é respeitado.
+Pronto quando: o assistente cria, olha e ajusta na mesma conversa.
+Commit: `(feature) assistant can view a document as an image`
+
+### R8 — Documento livre (composição do zero)  ⬜
+Objetivo: quando nenhum modelo serve, o assistente monta uma folha nova com peças de alto nível.
+Depende de: R1, R4, R5, R6.
+Ler: `montagem.js` (`carta`, `formulario`, `tabela`, `base`), `kit.js` (`letterhead`, `formField`, `signature`, `initials`, `photo`).
+Arquivos: criar `src/domain/acabamento/compor.js`; mudar `src/ponte.js`.
+Como: `atelie_documento_compor { nome, papel, idade, formato: 'A4' | 'carta' | 'bilhete' | 'cartao' | 'recibo' | 'quadrado' | 'tira', blocos: [...], acabamento?, anotacoes?, textoUV? }`. Os blocos são empilhados de cima para baixo, com o fluxo calculado pela diagramação real:
+- `timbre` (instituição do universo ou texto livre, mais emblema);
+- `titulo`;
+- `paragrafos` (com `fonte: 'maquina' | 'manuscrita' | 'impressa-antiga' | 'jornal' | 'gotica' | …`);
+- `formulario` (pares rótulo e valor);
+- `tabela`;
+- `assinatura`;
+- `foto`;
+- `separador`;
+- `rodape-codigo`;
+- `ilustracao` (imagem da casa).
+
+Cada bloco vira camadas com nome e campos marcados.
+Não fazer: diagramação em colunas de jornal (N3 traz modelos de jornal).
+Testes: o fluxo não sobrepõe blocos; a página cresce até o limite e depois reduz a fonte (como o `autofit` de `reforma.js`); o resultado é válido.
+Pronto quando: "carta do banco de 1957 ao sr. X, com timbre do BCP, tabela de débitos e assinatura" sai sem modelo.
+Commit: `(feature) assistant composes a document from high-level blocks`
+
+---
+
+## Frente T · Telas (módulo digital)
+
+### T1 — Camada `tela`: modelo de dados  ⬜
+Objetivo: um tipo de camada com dados estruturados de interface.
+Depende de: —.
+Ler: `handouts.js` (fábricas, `validateHandout`, `HANDOUT_LIMITS`), `CONTRATO-TABLETOP.md` (confirmar que o Tabletop só vê PNG).
+Arquivos: mudar `src/domain/handouts.js`; criar `src/domain/telas/{esquema.js,index.js}`; testes.
+Como:
+- `telaLayer({ tela: { tipo, pele, tema: 'claro' | 'escuro', escala, dados } })`.
+- `tipo`: `conversa`, `lista-conversas`, `email-leitura`, `email-caixa`, `bloqueio`, `chamadas`, `post`, `perfil`, `comentarios`, `noticia-web`, `forum`, `busca`, `historico`, `localizacao`, `galeria`, `notas-app`, `comprovante`, `sms-retro`, `pager`, `irc`, `terminal`, `janela-retro`, `cctv`.
+- Um esquema por tipo em `esquema.js`, com validação, limites (no máximo 80 mensagens) e valores padrão.
+- `conversa.dados`: `{ contato: { nome, status, avatar? }, grupo?: { nome, membros: [{ nome, cor }] }, mensagens: [{ de: 'eu' | 'ele' | '<nome>', texto?, hora, estado?: 'enviando' | 'enviada' | 'entregue' | 'lida', tipo?: 'texto' | 'audio' | 'foto' | 'apagada' | 'sistema' | 'chamada-perdida' | 'localizacao' | 'link' | 'figurinha', resposta?: { de, texto }, encaminhada?, duracao?, imagem? }], separadores: auto, digitando?: '<nome>', naoLidas? }`.
+- Campos: `fields` aceita uma camada `tela` com rótulo, e a ponte preenche com objeto (T9).
+Testes: validação de cada tipo (válido e inválido); limites.
+Pronto quando: o handout com camada `tela` valida e passa no `summaryOf` do contrato.
+Commit: `(feature) tela layer kind with per-type structured data`
+
+### T2 — Motor de diagramação das telas  ⬜
+Objetivo: dados viram uma lista de primitivas (retângulos arredondados, texto diagramado, ícones, imagens) com alturas calculadas.
+Depende de: T1.
+Ler: `handout-text-layout.js` (`layoutText`), `scripts/colecao/audit.js` (`measureApprox`, para testes no Node).
+Arquivos: criar `src/domain/telas/{diagramar.js,peles.js,icones.js}`; testes.
+Como:
+- `diagramarTela(tela, caixa, medir)` devolve `{ primitivas, alturaUsada, cortadas }`. `medir` é injetável (canvas no navegador, aproximação nos testes).
+- O balão cresce com o texto e respeita a largura máxima de 75 %. Mensagens seguidas do mesmo remetente agrupam (só a última tem rabinho). Separadores de data entram automáticos quando o dia muda. Hora e visto vão no canto do balão. No grupo, o nome vai colorido.
+- **Overflow:** a tela mostra as **últimas** mensagens (como um print rolado até o fim) e devolve `cortadas`.
+- `peles.js`: paletas, raios, fontes e métricas das peles fictícias (ver T3).
+- `icones.js`: ícones vetoriais **originais** em `path` (visto, duplo visto, microfone, câmera, clipe, bateria, sinal, wi-fi, cadeado, lixeira, seta de resposta, encaminhar, telefone e afins).
+Testes: alturas determinísticas com a medida aproximada; agrupamento; separadores; overflow mostra o fim; nenhuma primitiva sai da caixa.
+Pronto quando: os testes de diagramação passam para conversa, e-mail e post.
+Commit: `(feature) tela layout engine with bubbles, grouping, separators and overflow`
+
+### T3 — Render das telas e as peles  ⬜  (Opus, visual)
+Objetivo: desenhar as primitivas no canvas com acabamento de print real.
+Depende de: T2.
+Ler: `handout-render.js` (despacho por `kind`, linha 243), `handout-path.js`, `offscreen.js`, `bake.worker.js` (precisa funcionar no worker).
+Arquivos: criar `src/render/handout-tela.js`; mudar `handout-render.js`; `layer-thumbs.js`.
+Como: o despacho de `kind === 'tela'` chama `diagramarTela` com a medida do canvas e desenha. O render é nítido (sem tinta irregular), com subpixel arredondado e as fontes de interface da casa (a família "tela" da etapa 14; se faltar uma sans de interface livre, como Inter, Roboto ou Noto Sans, ela entra pelo `colecao:fontes`). Peles originais:
+- **Tucano** (mensageiro verde-petróleo, papel de parede com padrão próprio de folhas, balões claros e escuros);
+- **Correio Azul** (mensageiro azul de canais; evite nomes que colidam com apps reais, como "Sinal");
+- **Bolha** (mensageiro de bolhas azul e cinza do celular de maçã fictício);
+- **SMS genérico** de Android;
+- **Vila Mail** (cliente de e-mail);
+- **Retrato** (rede de fotos);
+- **Mural** (rede de texto e comentários);
+- **Fórum Aurora** (fórum anos 2000);
+- **Navegador** (busca e histórico).
+
+Cada pele tem claro e escuro.
+Validação: folha de contato `scripts/colecao/contact-sheet.js` com cada pele × tema e uma conversa de 15 mensagens com todos os tipos. Compare com prints reais **do gênero** para medidas e densidade; a identidade continua própria.
+Pronto quando: a folha passa pelo olho do usuário (**parada para revisão**).
+Commit: `(visual) tela renderer with original messenger, mail and social skins`
+
+### T4 — Molduras de aparelho e "foto da tela"  ⬜  (Opus, visual)
+Objetivo: o print vira objeto (celular na mão, monitor na mesa) ou foto de tela, como evidência.
+Depende de: T3.
+Ler: os elementos `casa-interface-*` atuais; efeitos em `handout-effects.js`.
+Arquivos: elementos novos em `scripts/colecao/vectors/`; dois efeitos novos em `handout-effects.js`.
+Como:
+- Elementos: celular moderno (3 cores, com e sem capinha), celular antigo de abrir, celular de teclas com tela monocromática, notebook aberto, monitor CRT bege, tablet, pager; todos com a área da tela marcada (`meta.tela: { x, y, w, h, raio }`) para encaixe automático da camada `tela`.
+- Efeitos:
+  - `tela-rachada`: rachaduras radiais a partir de um ponto, com semente, brilho nas arestas e `screen`/`multiply`;
+  - `foto-de-tela`: moiré, reflexo diagonal, leve desfoque de borda, dedo fora de foco num canto, perspectiva leve.
+- Um auxiliar `encaixarTela(handout, elementoAparelho)` posiciona a camada `tela` na área do aparelho.
+Testes: os efeitos são determinísticos e válidos; o encaixe usa a área declarada.
+Pronto quando: o mesmo chat sai como print limpo, celular com tela rachada sobre a mesa e foto tirada da tela de um notebook.
+Commit: `(visual) device frames, cracked screen and photographed-screen effects`
+
+### T5 — Conversas completas  ⬜
+Objetivo: todos os tipos de mensagem da T1 desenhados.
+Depende de: T3.
+Como:
+- áudio com forma de onda sorteada pela semente e duração;
+- foto com campo de imagem e legenda;
+- "Mensagem apagada" em itálico com ícone;
+- mensagem de sistema ("Marcos saiu", "Número alterado", "Mensagens temporárias ativadas");
+- chamada perdida;
+- cartão de localização com mapa estilizado procedural (ruas e um pino) e endereço;
+- prévia de link com título, domínio e imagem;
+- resposta citada com barra colorida;
+- "Encaminhada" e "Encaminhada com frequência";
+- figurinha (elemento da casa);
+- "digitando…" animado não, só os três pontos;
+- contador de não lidas na barra;
+- "visto por último às 03:12".
+
+Testes: diagramação de cada tipo.
+Commit: `(feature) messenger message types: audio, photo, deleted, system, location, reply`
+
+### T6 — E-mail  ⬜
+Objetivo: e-mail em leitura, caixa de entrada e corrente encaminhada.
+Depende de: T3.
+Como:
+- `email-leitura`: remetente com avatar de inicial, para/cc, assunto, data, corpo com citação em níveis (`>`), anexos (ícone, nome e tamanho), aviso "Este remetente é externo", rótulo de spam e de phishing.
+- `email-caixa`: lista com lidos e não lidos, estrela, prévia do corpo, pastas laterais e busca com termo destacado.
+- Pele de desktop e de celular.
+- O "e-mail impresso" (modelo atual `email-impresso`) ganha uma versão feita com `tela` e pele `impresso` (cabeçalho de impressão do navegador, data e URL no rodapé, numeração de página).
+Commit: `(feature) mail screens: reading view, inbox and printed thread`
+
+### T7 — Celular além do chat  ⬜
+Objetivo: telas do celular que são pistas.
+Depende de: T3.
+Como:
+- `bloqueio`: papel de parede (foto da casa ou gradiente), relógio grande, data, pilha de notificações de apps fictícios (a última diz o que não devia), "14 chamadas perdidas" e bateria a 3 %;
+- `chamadas`: registro com perdidas em vermelho, duração e número;
+- `localizacao`: linha do tempo do dia com lugares e horários e um mapa procedural com o trajeto;
+- `galeria`: grade de fotos com uma apagada ("Excluídos recentemente: 29 dias");
+- `notas-app`: lista e nota aberta;
+- `comprovante`: comprovante de transferência instantânea de banco fictício, com código, valor, data e chave mascarada.
+Commit: `(feature) phone screens: lock screen, call log, location timeline, gallery, notes, receipt`
+
+### T8 — Web, social e retrô  ⬜
+Objetivo: o resto do repertório digital.
+Depende de: T3.
+Como:
+- `noticia-web` (manchete, linha fina, foto, legenda, "Leia também", cookies, anúncio lateral, comentários);
+- `post`, `perfil` e `comentarios` (Retrato e Mural);
+- `forum` (tópico antigo com avatar, assinatura e "editado pela última vez");
+- `busca` (resultados com o termo inquietante);
+- `historico` (histórico do navegador às 3 da manhã);
+- retrô:
+  - `sms-retro` (tela monocromática verde de celular de teclas, fonte de pixels livre);
+  - `pager`;
+  - `irc` (canal com nicks e timestamps);
+  - `terminal` (já existe como modelo e passa a ser camada `tela`, com cursor e cor de fósforo);
+  - `janela-retro` (janela de sistema 90 genérica com erro, explorador de arquivos com arquivo corrompido);
+  - `cctv` (quadro de câmera com data e hora queimadas, ruído, "CAM 03", baixa resolução, sobre uma foto da casa).
+Commit: `(feature) web, social and retro screens`
+
+### T9 — Editor e ponte das telas  ⬜
+Objetivo: editar mensagens no editor e criar telas pelo assistente.
+Depende de: T1 a T3 (as demais entram conforme ficam prontas).
+Ler: `properties-panel.js`, `fill-panel.js` (preencher campos).
+Arquivos: criar `src/editor/tela-panel.js`; mudar `properties-panel.js`, `fill-panel.js`, `src/ponte.js`.
+Como:
+- Painel: lista de mensagens com arrastar para reordenar, alternar remetente, hora, estado, tipo e excluir; contato e grupo; pele e tema. Botão "Mais uma mensagem" herda a hora +2 min.
+- Ponte: `atelie_tela_criar { nome, tipo, pele, tema, dados, aparelho?: 'celular-preto' | 'notebook' | … | null, efeitos?: ['tela-rachada', 'foto-de-tela'], textoUV?, ver? }` cria o documento já no tamanho certo. `atelie_documento_editar` ganha `telas: { '<rótulo>': dados }` (substitui os dados, com validação). `atelie_documento_ler` devolve os dados da tela.
+Testes: a ponte com `ctx` falso cria e valida; dados inválidos dão um erro legível (qual mensagem e qual campo).
+Pronto quando: "conversa de grupo da família às 2h da manhã, com um áudio de 0:47 que ninguém ouviu e a mãe apagando uma mensagem, no celular rachado" sai numa chamada.
+Commit: `(feature) tela editor panel and assistant screen tool`
+
+### T10 — Modelos da casa com telas  ⬜
+Objetivo: substituir os modelos digitais atuais e acrescentar novos, todos com `tela`.
+Depende de: T5 a T9.
+Como: refaça `conversa-celular*`, `email-celular`, `email-impresso`, `postagem-rede-social`, `tela-computador-anos-90`, `tela-terminal`, `log-servidor` e `monitor-moderno-mesa` com `tela`, mantendo ids e rótulos de campo (documentos já criados continuam abrindo). Novos (cerca de 14): grupo da família, conversa apagada pela metade, tela de bloqueio, linha do tempo de localização, caixa de entrada vazada, corrente de e-mails encaminhada, notícia online, tópico de fórum, histórico do navegador, SMS de celular antigo, página de pager, IRC, quadro de CCTV e comprovante de transferência.
+Commit: `(feature) house screen templates rebuilt on the tela layer`
+
+---
+
+## Frente N · Acervo novo
+
+Regras de cada modelo, além das da etapa 16:
+1. **Densidade:** cabeçalho, código, data, rubrica e ao menos **três camadas de "vida"** (dobra, mancha, carimbo, fita, anotação, marca-texto).
+2. **Tipografia de época:** no mínimo duas famílias, e monoespaçada só onde a máquina de escrever faz sentido.
+3. **A segunda mão:** pelo menos metade dos modelos de cada lote traz uma anotação de outra pessoa (R6) ou uma marca por trecho (R5).
+4. **Suporte próprio:** pelo menos um terço é **objeto** (silhueta, suporte, moldura), não retângulo de papel.
+5. **Variações:** limpo e mais uma receita (molhado, ensanguentado, queimado ou arquivo morto) onde fizer sentido.
+6. **UV:** um modelo por lote, no mínimo, com segredo sob UV que **conversa** com o texto visível.
+7. Textos de exemplo **específicos** (nomes, endereços, números, horários) e em português, no universo da casa.
+
+### N0 — Auditoria de tempero  ⬜
+Objetivo: medir o que as regras acima pedem e reprovar o que ficar ralo.
+Arquivos: mudar `scripts/colecao/audit.js`; testes.
+Como: por modelo, calcule camadas de vida, famílias de fonte, fração da página vazia (assar a 256 px e medir a variância local), presença de segunda mão, silhueta ou suporte, e mesclagens não normais. A auditoria imprime uma tabela por lote e **falha** os modelos novos (os da lista `N*`) abaixo do mínimo; os antigos só avisam.
+Commit: `(test) spice audit for house templates`
+
+### N1 — Elementos, papéis e fontes que faltam  ⬜  (Opus, visual)
+Objetivo: o material dos lotes N2 a N7.
+Como:
+- **Papéis:**
+  - recado telefônico rosa (bloco "Enquanto você esteve fora"), com 3 idades;
+  - papelão ondulado com fita;
+  - guardanapo de papel de bar;
+  - reboco ou parede descascada;
+  - papel vegetal;
+  - papel de carta via aérea com borda listrada;
+  - cartão de cartolina para ficha de biblioteca;
+  - cartão perfurado;
+  - papel de bula (fino, com transparência do verso);
+  - papel térmico de cupom desbotado;
+  - filme de raio-X (escuro, translúcido).
+- **Elementos:**
+  - capitulares iluminadas (6 letras-tipo com ornamento);
+  - vinhetas e gravuras em traço (barco, anjo, crânio, farol, mão apontando);
+  - selo pendente com fita;
+  - flor prensada;
+  - selos postais fictícios (6, de épocas);
+  - carimbos postais circulares com data;
+  - ex-libris;
+  - lombadas (couro, tecido, brochura);
+  - etiqueta de bagagem;
+  - pulseira de hospital;
+  - fita perfurada de telex;
+  - furador de bilhete;
+  - grampo e marcas de grampo arrancado;
+  - círculo de copo;
+  - batom no papel;
+  - queimadura de cigarro;
+  - dobra de orelha;
+  - adesivo de evidência numerado;
+  - régua forense em L;
+  - marcador "X" de lápis-cera para folha de contato;
+  - figurinhas e emojis originais para T5.
+- **Fontes** (OFL), se faltarem: uma sans de interface, uma de pixels, uma letra de forma infantil, uma de marcador grosso, uma de pulp dos anos 30 e uma de cardápio art déco.
+
+Registre tudo no `LICENCAS.md` como sempre. Orçamento: `public/colecao/` em até 60 MB; se não couber, pare e pergunte.
+Commit: um por grupo (papéis, elementos, fontes).
+
+### N2 — Lote "Objetos com história" (14)  ⬜
+- capa de revista pulp dos anos 30 (ilustração em campo, preço, chamada);
+- sumário de revista com conto circulado;
+- lombada de livro (couro gasto, título em dourado);
+- folha de rosto com ex-libris e dedicatória à mão;
+- rótulo de frasco de botica sobre a silhueta do frasco de vidro;
+- recado em papelão com pincel atômico (ameaça);
+- recado telefônico rosa preenchido à pressa;
+- cartão de estúdio fotográfico (verso de *carte de visite*) com carimbo;
+- cardápio de banquete dobrável de 1910;
+- placa de latão gravada;
+- inscrição riscada na parede;
+- etiqueta de bagagem de navio;
+- pulseira de hospital;
+- ficha de empréstimo de biblioteca com carimbos de datas (o último nome é a pista).
+
+### N3 — Lote "Imprensa e papelada densa" (13)  ⬜
+- página de palavras cruzadas de jornal (as respostas formam a pista; o gerador monta a grade por código);
+- lista de chamada escolar com um nome circulado;
+- página de lista telefônica com um número sublinhado;
+- registro de hóspedes de hotel;
+- folha de ponto perfurada;
+- formulário de registro de arma de fogo (denso, fictício);
+- ficha de pessoal militar;
+- odontograma (identificação de corpo);
+- bula de remédio dobrada, com letra miúda;
+- horário de trens com um horário circulado;
+- página de anuário de clube;
+- santinho de falecimento (lembrança de missa de sétimo dia);
+- jornal de bairro com classificado codificado.
+
+### N4 — Lote "Brasil cartorial e financeiro" (12)  ⬜
+- boleto bancário fictício;
+- nota fiscal de venda ao consumidor;
+- comprovante de depósito térmico;
+- orçamento de oficina;
+- apólice de seguro;
+- solicitação de encerramento de conta;
+- intimação judicial;
+- notificação de despejo;
+- multa de trânsito;
+- cartão postal brasileiro com selo e carimbo;
+- envelope via aérea de órgão público;
+- carta de repartição com brasão fictício.
+
+Todos usam as instituições do universo e os carimbos `br-*`.
+
+### N5 — Lote "Antigos e medievais" (12)  ⬜
+- carta régia com selo pendente;
+- pergaminho com capitular iluminada e margem com drolerias;
+- quadrifólio astrológico;
+- carta com flor prensada;
+- página de livro de horas;
+- mapa de cidade gravado (com foto de mapa da casa e anotações);
+- bula papal fictícia;
+- livro-razão de mercador;
+- salvo-conduto;
+- carta cifrada com grade de Cardano (a grade é um segundo documento com recortes);
+- página de herbário;
+- iluminura de bestiário.
+
+### N6 — Lote "Livros abertos e estudo" (10)  ⬜
+Páginas duplas como as do bundle 88:
+- livro de estudo com marca-texto, post-it e polaroide presa;
+- manual técnico com diagrama;
+- livro de capa azul com gravura e rabiscos de constelação;
+- livro proibido com página arrancada;
+- caderno de laboratório quadriculado com cálculos;
+- Bíblia de família com árvore genealógica;
+- livro de contabilidade;
+- partitura com notas cifradas;
+- dicionário com palavra marcada;
+- livro infantil com desenho a lápis por cima.
+
+### N7 — Lote "Evidência e laboratório" (12)  ⬜
+- folha de contato fotográfica com X de lápis-cera;
+- radiografia;
+- eletrocardiograma em tira;
+- relatório de laboratório de química;
+- etiqueta de evidência numerada sobre foto;
+- croqui de cena de crime;
+- decalque de bloco de notas (texto revelado a lápis);
+- carta de tarô com anotação no verso;
+- bilhete de loteria com números marcados;
+- comanda de bar;
+- recibo de táxi;
+- ingresso de circo.
+
+### N8 — Conjuntos que contam uma história (4)  ⬜
+Quatro conjuntos novos (formato `CONJUNTOS` em `modelos/conjuntos.js`), cada um com 5 a 7 documentos de suportes diferentes **sobre o mesmo caso**, misturando papel e tela. Servem de exemplo para o assistente e para o guia:
+- o desaparecimento no camping (conversa de grupo, cartaz, recado telefônico, mapa de trilha, notícia online);
+- a botica de 1890 (frasco, receita, livro-razão, carta, obituário);
+- o farol (planta, diário do faroleiro, telegrama, recorte, carta náutica);
+- o servidor que não devia existir (e-mail vazado, log, crachá, CCTV, bilhete no monitor).
+
+---
+
+## Frente G · Guia do ofício (assistente)
+
+Os arquivos do guia e do catálogo vivem no **Atlas** (`Atlas/docs/assistente/guia/`, `Atlas/scripts/ponte/catalogo-base.json`, `mcp.ts`). O commit vai para o repositório do Atlas, com o estilo dele.
+
+### G1 — Ofício de handout (primeira versão)  ⬜
+Objetivo: o assistente para de fazer documentos genéricos já com o que existe hoje.
+Depende de: D1.
+Arquivos: criar `Atlas/docs/assistente/guia/oficio-de-documentos.md` (`> resumo:`); mudar `documentos-fichas-trilha.md` (apontar para ela) e `nucleo.md` (incluir na lista de seções).
+Conteúdo, curto e prático:
+1. **Uma pista, muito contexto.** O documento existe no mundo por um motivo (quem escreveu, para quem, quando, por que foi guardado ou perdido). Escreva isso antes de escolher o modelo.
+2. **Específico vence genérico:** nomes completos, endereços, números de protocolo, horários quebrados (03:17, não 03:00), valores em moeda da época, erros de grafia de quem escreve à pressa, abreviações de repartição. Proibido lorem, "[nome]" e "Documento confidencial" como título.
+3. **Voz de época e de pessoa:** telegrama com STOP, ofício com "Vimos por meio desta", bilhete com frase cortada, adolescente sem pontuação, médico com letra de receita.
+4. **Ruído que esconde o sinal:** a pista mora no meio de texto plausível. Dê ao mestre o trecho exato onde ela está.
+5. **Varie o suporte:** numa leva de 4 ou mais documentos, no máximo 2 do mesmo tipo de papel ou modelo. Misture papel, objeto e tela.
+6. **Procure nas duas origens:** liste com `origem: 'expansao'` também, e prefira o que tiver descrição mais próxima da cena.
+7. **Segredo sob UV** responde ou contradiz o texto visível; não repete o texto.
+8. Uma tabela "**cena → suportes que funcionam**" (investigação policial, horror cósmico, fantasia medieval, terror moderno, conspiração corporativa), com 5 ou 6 sugestões cada.
+9. **Antes de entregar,** confira: tem nome, data e lugar? Tem algo que o jogador vai querer reler? Parece com o último documento que você fez? Se sim, troque o suporte.
+Pronto quando: o `plataforma_guia` lista a seção, e um teste do Atlas que lê o guia (`ponte-presets.test.ts` ou o equivalente que valida o guia) passa.
+Commit (Atlas): `(docs) assistant guide on crafting handouts`
+
+### G2 — Ferramentas e descrições atualizadas  ⬜
+Objetivo: o catálogo e o guia descrevem as ferramentas novas (D, R, T) com exemplos.
+Depende de: o fim de R e T.
+Arquivos: `Atlas/docs/assistente/guia/ferramentas-atelie.md`, `oficio-de-documentos.md` (acrescentar "como usar acabamento, elementos, segunda mão, marcas e telas", com 3 receitas completas de chamada), `catalogo-base.json`, `mcp.ts` (as descrições curtas no mesmo estilo enxuto, sem estourar o limite do catálogo).
+Como:
+- As descrições curtas dizem **quando** usar ("Use depois de criar para dar vida: papel, envelhecimento, silhueta").
+- O guia ensina a ordem **criar → acabar → acrescentar camadas → anotar → ver → ajustar**.
+- Exemplo de chamada `atelie_tela_criar` com 12 mensagens de tipos variados.
+Commit (Atlas): `(docs) assistant catalog and guide for finishing, marks and screens`
+
+---
+
+## Validação do conjunto
+
+1. **Teste do pedido real:** numa sessão nova do assistente, peça "5 pistas para uma investigação sobre o desaparecimento de uma estudante em Vila Aurora em 1987" e "4 pistas para um culto em 1923". Faça a folha de contato das 9 e compare com as primeiras do usuário. O esperado: suportes diferentes, ao menos 2 do AC, ao menos 1 tela, todos com segunda mão ou marcas, e nenhum par parecido.
+2. `npm test` verde em cada ficha; `npm run test:e2e` nas fichas que mexem no editor (R5, T9).
+3. `tests/privacy.test.js` continua passando (nada do AC fora de `data-private/`).
+4. Fim de cada frente: `npm --prefix Mesa run desktop:prep`.
+5. **Paradas para o usuário:** T3 (peles), N1 (material novo) e o fim de cada lote N (folha de contato).
+
+## Riscos
+
+- **D2 demora e pode falhar em PSDs exóticos.** É retomável, e as falhas ficam listadas. Se mais de 10 % falharem, pare e reporte antes de D3.
+- **Medida de texto no worker de assado (T3):** o `OffscreenCanvas` mede no worker; confira que as fontes da tela estão carregadas no worker antes de assar (o mesmo cuidado das fontes da etapa 14).
+- **Peles parecidas demais com marcas reais:** na revisão da T3, se algo lembrar o produto real pela identidade (logo, nome, ícone), refaça.
+- **Catálogo da ponte:** mais 6 ferramentas no catálogo. Siga o esquema de dois níveis (ferramentas sob demanda) do `ponte-mcp.md`; só `atelie_modelos_listar`, `atelie_documento_criar` e `atelie_documento_ver` ficam carregadas por padrão.
+
+## Limites e pendências
+
+(Preencher ao fechar cada ficha.)
