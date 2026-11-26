@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { criarBarramento, criarRef } from '../vendor/mesa-core/index.js';
-import { iniciarMesa, refDoDocumento } from '../src/mesa.js';
+import { gerarMiniatura, iniciarMesa, refDoDocumento, registrarPista } from '../src/mesa.js';
 
 /** Dois canais ligados: o que um posta, o outro recebe (como duas abas). */
 function parDeCanais() {
@@ -78,4 +78,56 @@ test('o manifesto do Ateliê é válido no contrato', async () => {
   const v = validarManifesto(JSON.parse(await readFile(new URL('../public/mesa.json', import.meta.url), 'utf8')));
   assert.equal(v.ok, true, v.erro);
   assert.deepEqual(v.manifesto.atende, ['atelie.abrir']);
+});
+
+test('gerarMiniatura devolve o próprio blob de imagem quando <= 256 KB e null para entradas inválidas', async () => {
+  const pequeno = new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' });
+  assert.equal(await gerarMiniatura(pequeno), pequeno);
+  assert.equal(await gerarMiniatura(null), null);
+  assert.equal(await gerarMiniatura(new Blob(['texto'], { type: 'text/plain' })), null);
+});
+
+test('registrarPista grava retrato ao criar e atualiza retrato quando entidade é do ateliê', async () => {
+  const criadas = [];
+  const salvas = [];
+  let existente = null;
+  const repoFalso = {
+    async entidadeDaRef() { return existente; },
+    async criarEntidade(dados) {
+      criadas.push(dados);
+      return { id: 'ent-1', criadaPor: 'atelie', ...dados };
+    },
+    async salvarEntidade(dados) {
+      salvas.push(dados);
+      return dados;
+    },
+    fechar() {},
+  };
+
+  const blob1 = new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'image/png' });
+  const r1 = await registrarPista(
+    { id: DOC, name: 'Carta Rasgada', normalBlob: blob1 },
+    { campanhaId: 'camp-1', abrir: async () => repoFalso, indexedDB: null },
+  );
+  assert.equal(r1.registrada, true);
+  assert.equal(r1.entidadeId, 'ent-1');
+  assert.equal(criadas.length, 1);
+  assert.equal(criadas[0].retrato, blob1);
+
+  const blob2 = new Blob([new Uint8Array([5, 6, 7, 8])], { type: 'image/webp' });
+  existente = { id: 'ent-1', criadaPor: 'atelie', nome: 'Carta Rasgada', refs: [refDoDocumento(DOC)], retrato: blob1 };
+  const r2 = await registrarPista(
+    { id: DOC, name: 'Carta Rasgada', thumbnailBlob: blob2 },
+    { campanhaId: 'camp-1', abrir: async () => repoFalso, indexedDB: null },
+  );
+  assert.equal(r2.registrada, true);
+  assert.equal(salvas.length, 1);
+  assert.equal(salvas[0].retrato, blob2);
+
+  existente = { id: 'ent-2', criadaPor: 'mesa', nome: 'Pista da Mesa', refs: [refDoDocumento(DOC)] };
+  await registrarPista(
+    { id: DOC, name: 'Outro Nome' },
+    { campanhaId: 'camp-1', abrir: async () => repoFalso, normalBlob: blob2, indexedDB: null },
+  );
+  assert.equal(salvas.length, 1);
 });
