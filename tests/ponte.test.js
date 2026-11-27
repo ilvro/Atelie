@@ -68,6 +68,59 @@ test('modelos_listar: no máximo 40 por resposta, com o total', async () => {
   assert.equal(r.modelos.length, 40);
 });
 
+test('modelos_listar: fields numérico sai com campos null e camposAoCriar; pendente e origem aparecem', async () => {
+  const { ctx, chamar } = criarContexto();
+  ctx.modelos = async () => [
+    { id: 'ac-tpl-1', name: 'Bilhete', source: 'arquivos-confidenciais', fields: 2, description: 'Bilhete em papel de caderno' },
+    { id: 'ac-jit-1', name: 'Pendente', source: 'arquivos-confidenciais', status: 'pending', fields: [] },
+    { id: 'casa-1', name: 'Casa', source: 'casa', fields: ['A'], backTemplate: 'x' },
+  ];
+  const r = await chamar('atelie_modelos_listar');
+  const por = Object.fromEntries(r.modelos.map(m => [m.id, m]));
+  assert.equal(por['ac-tpl-1'].campos, null);
+  assert.equal(por['ac-tpl-1'].camposAoCriar, true);
+  assert.equal(por['ac-tpl-1'].origem, 'arquivos-confidenciais');
+  assert.equal(por['ac-tpl-1'].descricao, 'Bilhete em papel de caderno');
+  assert.equal(por['ac-jit-1'].pendente, true);
+  assert.equal(por['casa-1'].origem, 'casa');
+  assert.equal(por['casa-1'].frenteVerso, true);
+  assert.deepEqual(r.porOrigem, { 'arquivos-confidenciais': 2, casa: 1 });
+  assert.equal((await chamar('atelie_modelos_listar', { semPendentes: true })).total, 2);
+  assert.equal((await chamar('atelie_modelos_listar', { busca: 'caderno' })).total, 1);
+});
+
+test('modelos_listar: era e tom ausentes não excluem, vêm depois e marcados', async () => {
+  const { ctx, chamar } = criarContexto();
+  ctx.modelos = async () => [
+    { id: 'sem', name: 'Sem era', source: 'x', fields: 1 },
+    { id: 'bate', name: 'Bate', era: '1920', fields: [] },
+    { id: 'outra', name: 'Outra', era: '1950', fields: [] },
+  ];
+  const r = await chamar('atelie_modelos_listar', { era: '1920' });
+  assert.deepEqual(r.modelos.map(m => m.id), ['bate', 'sem']);
+  assert.equal(r.modelos[0].eraDesconhecida, undefined);
+  assert.equal(r.modelos[1].eraDesconhecida, true);
+});
+
+test('modelos_listar: intercala casa e expansão; origem filtra; paginação', async () => {
+  const { ctx, chamar } = criarContexto();
+  ctx.modelos = async () => [
+    ...Array.from({ length: 50 }, (_, i) => ({ id: `c${i}`, name: `Carta ${i}`, source: 'casa', fields: [] })),
+    ...Array.from({ length: 30 }, (_, i) => ({ id: `e${i}`, name: `Carta exp ${i}`, source: 'arquivos-confidenciais', fields: 1 })),
+  ];
+  const r = await chamar('atelie_modelos_listar', { busca: 'carta' });
+  assert.deepEqual(r.modelos.slice(0, 4).map(m => m.id), ['c0', 'e0', 'c1', 'e1']);
+  assert.equal(r.modelos.filter(m => m.origem !== 'casa').length, 20);
+  assert.equal(r.paginas, 2);
+  const p2 = await chamar('atelie_modelos_listar', { pagina: 2 });
+  assert.equal(p2.pagina, 2);
+  assert.equal(p2.modelos.length, 40);
+  assert.equal(p2.modelos.slice(20).every(m => m.origem === 'casa'), true);
+  assert.equal((await chamar('atelie_modelos_listar', { origem: 'casa' })).total, 50);
+  assert.equal((await chamar('atelie_modelos_listar', { origem: 'expansao' })).total, 30);
+  assert.equal((await chamar('atelie_modelos_listar', { origem: 'arquivos-confidenciais' })).total, 30);
+});
+
 test('criar: preenche os campos, acrescenta a camada UV, arquiva e registra a pista', async () => {
   const { chamar, docs, log, ctx } = criarContexto();
   const r = await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Carta do informante', campos: { Corpo: 'Sei onde está a sua família.' }, textoUV: 'Rua das Acácias, 12' });

@@ -94,10 +94,70 @@ export function aplicarPedido(handout, { nome, categoria, tags, campos, textoUV 
   return { handout: h, ignorados, mudou };
 }
 
-const resumoDoModelo = m => ({
-  id: m.id, nome: m.name, categoria: m.category ?? '', era: m.era ?? null, tom: m.tom ?? null,
-  campos: Array.isArray(m.fields) ? m.fields : [],
-});
+const origemDe = m => (typeof m.source === 'string' && m.source) || 'casa';
+const rotulosDe = m => (Array.isArray(m.fields) ? m.fields : []);
+
+export const resumoDoModelo = m => {
+  const pendente = m.status === 'pending';
+  const campos = !pendente && Array.isArray(m.fields) ? m.fields : null;
+  return {
+    id: m.id, nome: m.name, categoria: m.category ?? '', era: m.era ?? null, tom: m.tom ?? null,
+    campos, ...(campos ? {} : { camposAoCriar: true }),
+    origem: origemDe(m), pendente,
+    descricao: m.description ?? (typeof m.texto === 'string' ? m.texto.slice(0, 160) : null),
+    frenteVerso: Boolean(m.backTemplate),
+  };
+};
+
+/** Intercala as listas (uma por origem): 1 de cada, depois mais 1 de cada, e assim por diante. */
+function intercalar(lista) {
+  const filas = new Map();
+  for (const m of lista) { const o = origemDe(m); if (!filas.has(o)) filas.set(o, []); filas.get(o).push(m); }
+  const saida = [];
+  const listas = [...filas.values()];
+  for (let i = 0; listas.some(l => i < l.length); i++) for (const l of listas) if (i < l.length) saida.push(l[i]);
+  return saida;
+}
+
+/**
+ * Filtra, ordena e pagina os modelos para o assistente. Era e tom ausentes não excluem: o modelo entra depois dos que batem.
+ * Sem `origem`, casa e expansões se intercalam. Devolve `{ total, mostrados, pagina, paginas, porOrigem, modelos }`.
+ */
+export function listarModelos(todos, args = {}) {
+  const busca = norm(args.busca);
+  const origem = args.origem ? norm(args.origem) : null;
+  const exatos = [];
+  const incertos = [];
+  for (const m of todos) {
+    const o = origemDe(m);
+    if (origem && (origem === 'expansao' ? o === 'casa' : norm(o) !== origem)) continue;
+    if (args.semPendentes && m.status === 'pending') continue;
+    if (args.categoria && !mesmo(m.category, args.categoria)) continue;
+    let incerto = false;
+    if (args.era) { if (!m.era) incerto = true; else if (!bate(m.era, ERAS, args.era)) continue; }
+    if (args.tom) { if (!m.tom) incerto = true; else if (!bate(m.tom, TONS, args.tom)) continue; }
+    if (busca) {
+      const palheiro = norm([m.name, m.category, rotulosDe(m).join(' '), (m.tags || []).join(' '), ERAS[m.era] ?? m.era, TONS[m.tom] ?? m.tom, m.orgNome, m.org, m.description].filter(Boolean).join(' '));
+      if (!busca.split(/\s+/).every(p => palheiro.includes(p))) continue;
+    }
+    (incerto ? incertos : exatos).push(m);
+  }
+  const ordem = lista => (origem ? lista : intercalar(lista));
+  const achados = [...ordem(exatos), ...ordem(incertos)];
+  const porOrigem = {};
+  for (const m of achados) porOrigem[origemDe(m)] = (porOrigem[origemDe(m)] ?? 0) + 1;
+  const paginas = Math.max(1, Math.ceil(achados.length / MAXIMO_DE_MODELOS));
+  const pagina = Math.min(Math.max(1, Math.floor(Number(args.pagina)) || 1), paginas);
+  const fatia = achados.slice((pagina - 1) * MAXIMO_DE_MODELOS, pagina * MAXIMO_DE_MODELOS);
+  return {
+    total: achados.length, mostrados: fatia.length, pagina, paginas, porOrigem,
+    modelos: fatia.map(m => ({
+      ...resumoDoModelo(m),
+      ...(args.era && !m.era ? { eraDesconhecida: true } : {}),
+      ...(args.tom && !m.tom ? { tomDesconhecido: true } : {}),
+    })),
+  };
+}
 
 const resumoDoDocumento = (h, ctx) => ({
   id: h.id, nome: h.name, categoria: h.category ?? '', tags: h.tags ?? [], temUV: (h.layers || []).some(l => l.visible !== false && l.light === 'uv'),
@@ -136,30 +196,21 @@ export function ferramentasDoAtelie(ctx) {
   return [
     {
       nome: 'atelie_modelos_listar',
-      descricao: `Lista modelos de documento (id, nome, categoria, época, tom e os CAMPOS que aceitam), no máximo ${MAXIMO_DE_MODELOS}. Filtra por busca, categoria, era, tom. Detalhes: plataforma_guia ferramentas-atelie.`,
+      descricao: `Lista modelos de documento (id, nome, categoria, época, tom, origem, descrição e os CAMPOS), ${MAXIMO_DE_MODELOS} por página; casa e expansões vêm intercaladas. Filtra por busca, categoria, era, tom, origem. Detalhes: plataforma_guia ferramentas-atelie.`,
       esquema: {
         type: 'object', additionalProperties: false,
         properties: {
           busca: { type: 'string', description: 'Texto livre.' },
           categoria: { type: 'string', description: 'Ex.: "Cartas e bilhetes".' },
-          era: { type: 'string', description: 'Época (valores no guia).' },
-          tom: { type: 'string', description: 'Tom (valores no guia).' },
+          era: { type: 'string', description: 'Época (valores no guia). Modelo sem época vem depois, marcado.' },
+          tom: { type: 'string', description: 'Tom (valores no guia). Modelo sem tom vem depois, marcado.' },
+          origem: { type: 'string', description: '"casa", "expansao" (todas as expansões) ou o id de uma expansão.' },
+          semPendentes: { type: 'boolean', description: 'Omite modelos ainda não convertidos (padrão: falso).' },
+          pagina: { type: 'integer', minimum: 1, description: 'Página (padrão 1).' },
         },
       },
       async executar(args) {
-        const todos = await ctx.modelos();
-        const busca = norm(args.busca);
-        const achados = todos.filter(m => {
-          if (args.categoria && !mesmo(m.category, args.categoria)) return false;
-          if (args.era && !bate(m.era, ERAS, args.era)) return false;
-          if (args.tom && !bate(m.tom, TONS, args.tom)) return false;
-          if (busca) {
-            const palheiro = norm([m.name, m.category, (m.fields || []).join(' '), (m.tags || []).join(' '), ERAS[m.era] ?? m.era, TONS[m.tom] ?? m.tom, m.orgNome, m.org, m.description].filter(Boolean).join(' '));
-            if (!busca.split(/\s+/).every(p => palheiro.includes(p))) return false;
-          }
-          return true;
-        });
-        return [json({ total: achados.length, mostrados: Math.min(achados.length, MAXIMO_DE_MODELOS), modelos: achados.slice(0, MAXIMO_DE_MODELOS).map(resumoDoModelo) })];
+        return [json(listarModelos(await ctx.modelos(), args))];
       },
     },
     {

@@ -46,7 +46,7 @@ As referências do usuário (Call of Cthulhu Handout Generator e bundles 79, 80,
 
 ## Frente D · A DLC ao alcance do assistente
 
-### D1 — Listagem honesta e equilibrada  ⬜
+### D1 — Listagem honesta e equilibrada  ✅
 Objetivo: o assistente passa a ver os modelos do AC com campos reais e consegue pedir por origem.
 Depende de: —.
 Ler: `src/ponte.js` (`resumoDoModelo`, `atelie_modelos_listar`); `server/routes/library.js:130`; um item `ac-jit-*` e um `ac-tpl-*` do `library.json` do AC.
@@ -61,6 +61,7 @@ Não fazer: converter PSDs nem curar nomes (D2 e D3).
 Testes: um modelo com `fields: 2` sai com `campos: null`; o filtro de era não descarta o modelo sem era (ele vem depois); a ordem intercala; `origem: 'casa'` filtra; a paginação funciona.
 Pronto quando: `atelie_modelos_listar { busca: 'carta' }` devolve itens do AC entre os 10 primeiros.
 Commit: `(feature) assistant model listing shows expansion templates with origin and paging`
+Nota: a lógica ficou em `listarModelos` (exportada). Pendente e `fields` numérico dão `campos: null` e `camposAoCriar: true`. Sem `era`/`tom` no modelo, ele entra depois dos que batem, com `eraDesconhecida`/`tomDesconhecido`. Páginas de 40; `paginas` e `porOrigem` na resposta.
 
 ### D2 — Conversão em lote dos 493 pendentes  ⬜
 Objetivo: todos os modelos do AC passam a ter `handout` pronto em disco, sem diálogo.
