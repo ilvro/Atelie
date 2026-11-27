@@ -63,7 +63,7 @@ Pronto quando: `atelie_modelos_listar { busca: 'carta' }` devolve itens do AC en
 Commit: `(feature) assistant model listing shows expansion templates with origin and paging`
 Nota: a lógica ficou em `listarModelos` (exportada). Pendente e `fields` numérico dão `campos: null` e `camposAoCriar: true`. Sem `era`/`tom` no modelo, ele entra depois dos que batem, com `eraDesconhecida`/`tomDesconhecido`. Páginas de 40; `paginas` e `porOrigem` na resposta.
 
-### D2 — Conversão em lote dos 493 pendentes  ⬜
+### D2 — Conversão em lote dos 493 pendentes  ✅
 Objetivo: todos os modelos do AC passam a ter `handout` pronto em disco, sem diálogo.
 Depende de: —.
 Ler: `scripts/library/import-psd.js`, `scripts/library/README.md`, `docs/plano/etapa-25-psd-modelos.md`, `etapa-30-importador-jit-psd.md`; `reports/templates-summary.md` do AC.
@@ -78,6 +78,7 @@ Testes: unitário do passo que monta o item do `library.json` a partir do result
 Pronto quando: o `library.json` do AC não tem nenhum `pending` (ou só os que falharam, listados no relatório); o assistente cria um modelo que antes era pendente.
 Commit: `(chore) batch-convert pending expansion psd templates with resumable state`
 Nota prévia: o processo é longo (493 PSDs, 336 MB). Rode em segundo plano e acompanhe pelo arquivo de estado.
+Nota: a conversão por arquivo virou `converterArquivo` (a mesma para `--source` e `--pending`); `--pending` grava o manifesto a cada modelo e usa `--expose-gc` opcional. Falhas são tentadas de novo na execução seguinte. O item novo mantém `source: { bundle, path }` (o servidor o sobrepõe pelo id da expansão). Os nomes continuam os do arquivo ("1", "3"): D3 cura.
 
 ### D3 — Curadoria de metadados do AC  ⬜
 Objetivo: cada modelo do AC ganha nome legível, era, tom, descrição curta, tags e rótulos de campo claros.
