@@ -95,7 +95,7 @@ Testes: `library.js` aplica a curadoria (servidor real em `tests/contract-http.t
 Pronto quando: `atelie_modelos_listar { era: '1920', tom: 'horror' }` devolve modelos do AC com descrição útil.
 Commit: `(feature) expansion curation overlay with names, era, tone and field labels`
 
-### D4 — Ponte cria modelo pendente (salvaguarda)  ⬜
+### D4 — Ponte cria modelo pendente (salvaguarda)  ✅
 Objetivo: se ainda restar algum `pending` (bundle novo instalado pelo navegador, etapa 30), a ponte converte sem diálogo.
 Depende de: D1.
 Ler: `templates-drawer.js:251-290` (`openConversionDialog`), `src/editor/client-psd-converter.js`.
@@ -104,6 +104,7 @@ Como: extraia de `templates-drawer.js` uma função `converterPendente(tpl, { ap
 Testes: unitário da função extraída com `api` falsa.
 Pronto quando: `atelie_documento_criar` com o id de um pendente cria o documento.
 Commit: `(feature) instantiate pending jit templates without the dialog`
+Nota: novo `src/editor/pending-template.js` com `buscarPsdPendente` (a gaveta ainda a usa antes do diálogo) e `converterPendente`. `instantiateTemplate` converte sozinho quando o item vem `pending` e sem `handout`. O resultado não é gravado de volta no `library.json` (isso é papel da D2); cada criação converte de novo.
 
 ---
 

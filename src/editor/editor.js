@@ -9,6 +9,7 @@ import { createTemplatesDrawer } from './templates-drawer.js';
 import { createStartScreen } from './start.js';
 import { defaultsFor, libraryDropSize, stampTilt } from './library-defaults.js';
 import { createNavigator, recordRecent, getRecentIds } from './navigator.js';
+import { converterPendente } from './pending-template.js';
 import { saveDraft, loadDraft, removeDraft, draftDecision } from './draft.js';
 import { folderPath } from '../domain/folders.js';
 import { renderIcon, escapeHTML as esc } from '../ui/icons.js';
@@ -2511,6 +2512,11 @@ export function createEditor(shell, { api, images, fonts, onOpenReader, onArchiv
       tplItem = templateIdOrItem;
     } else {
       tplItem = await api.library.item(tplId);
+    }
+
+    if (tplItem && !tplItem.handout && tplItem.status === 'pending') {
+      // Modelo de expansão ainda não convertido: converte aqui, sem diálogo (ponte do assistente, atalhos).
+      tplItem = { ...tplItem, handout: await converterPendente(tplItem, { api, notify: (m, o) => shell.notify(m, o) }) };
     }
 
     if (!tplItem || !tplItem.handout) {

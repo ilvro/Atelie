@@ -4,6 +4,7 @@ import { pickAndInstallExpansion, openExpansionInstallDialog } from '../ui/expan
 import { readFolderFromFileList } from '../data/expansion-installer.js';
 import { scanBundleFiles } from '../data/bundle-scanner.js';
 import { openConversionDialog } from '../ui/conversion-dialog.js';
+import { buscarPsdPendente } from './pending-template.js';
 import { createFilterBar } from '../ui/filter-bar.js';
 
 const TEMPLATE_CATEGORIES = [
@@ -251,28 +252,7 @@ export function createTemplatesDrawer(shell, { api, onUseTemplate, onUseSet } = 
 
     container.querySelector('[data-action="use-template"]')?.addEventListener('click', async () => {
       if (tpl.status === 'pending') {
-        let psdFile = tpl.psdFile;
-        let fontFiles = tpl.fontFiles || [];
-        let db = null;
-        if (api?.expansions?.openDB) {
-          db = await api.expansions.openDB().catch(() => null);
-        }
-        if (!psdFile && db && api?.expansions?.getFile) {
-          psdFile = await api.expansions.getFile(tpl.source, tpl.file || tpl.psdPath);
-        }
-        if (!psdFile && api?.library?.fileURL) {
-          try {
-            shell?.notify?.('Carregando arquivo do modelo...', { tone: 'neutral' });
-            const url = api.library.fileURL(tpl);
-            const res = await fetch(url);
-            if (res.ok) {
-              const blob = await res.blob();
-              psdFile = new File([blob], tpl.fileName || `${tpl.name}.psd`, { type: 'image/vnd.adobe.photoshop' });
-            }
-          } catch (err) {
-            console.warn('[atelie] Erro ao buscar PSD do servidor:', err);
-          }
-        }
+        const { psdFile, fontFiles, db } = await buscarPsdPendente(tpl, { api, notify: (m, o) => shell?.notify?.(m, o) });
 
         openConversionDialog({
           templateItem: tpl,
