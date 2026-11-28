@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { stat, readFile, readdir } from 'node:fs/promises';
 import { HttpError, assertItemId, safeResolve } from '../storage.js';
+import { aplicarCuradoria, lerCuradoria } from '../curadoria.js';
 
 const MIME_TYPES = {
   '.webp': 'image/webp',
@@ -40,8 +41,10 @@ export async function register(app, { collection, expansionsDir }) {
       return null;
     }
 
+    const curadoria = isHouse ? { mtimeMs: 0, entradas: {} } : await lerCuradoria(sourceDir);
+    const versao = `${st.mtimeMs}:${curadoria.mtimeMs}`;
     const cached = manifestCache.get(sourceId);
-    if (cached && cached.mtimeMs === st.mtimeMs) {
+    if (cached && cached.mtimeMs === versao) {
       return cached;
     }
 
@@ -67,12 +70,12 @@ export async function register(app, { collection, expansionsDir }) {
     }
 
     const entry = {
-      mtimeMs: st.mtimeMs,
+      mtimeMs: versao,
       sourceId,
       sourceDir,
       expansion: expansionInfo,
       items: (Array.isArray(manifest.items) ? manifest.items : []).map(item => ({
-        ...item,
+        ...aplicarCuradoria(item, curadoria.entradas[item.id]),
         source: sourceId,
       })),
     };

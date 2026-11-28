@@ -94,6 +94,7 @@ Não fazer: mudar PSD nem imagens.
 Testes: `library.js` aplica a curadoria (servidor real em `tests/contract-http.test.js` ou num teste novo com pasta temporária); validação da curadoria (era e tom nos vocabulários da casa).
 Pronto quando: `atelie_modelos_listar { era: '1920', tom: 'horror' }` devolve modelos do AC com descrição útil.
 Commit: `(feature) expansion curation overlay with names, era, tone and field labels`
+Nota: a infraestrutura está pronta (`server/curadoria.js`, sobreposição em `library.js`, `scripts/library/curadoria.js` com `--categorias`, `--sheet`, `--validate`, `--apply`). O conteúdo de `curadoria.json` depende de a D2 terminar a conversão; a ficha só vira ✅ quando os modelos estiverem curados.
 
 ### D4 — Ponte cria modelo pendente (salvaguarda)  ✅
 Objetivo: se ainda restar algum `pending` (bundle novo instalado pelo navegador, etapa 30), a ponte converte sem diálogo.
