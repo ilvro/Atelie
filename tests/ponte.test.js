@@ -31,7 +31,7 @@ function modeloDeCarta() {
 function criarContexto({ campanha = true, existentes = [] } = {}) {
   const docs = new Map(existentes.map(d => [d.id, d]));
   const memoria = new Map();
-  const log = { pistas: [], arquivados: 0, imagens: [], instanciar: [] };
+  const log = { pistas: [], arquivados: 0, imagens: [], instanciar: [], assados: [] };
   let aberto = null;
   const ctx = {
     modelos: async () => MODELOS,
@@ -46,6 +46,7 @@ function criarContexto({ campanha = true, existentes = [] } = {}) {
     registrarPista: async h => { log.pistas.push(h.id); return campanha ? { registrada: true } : { registrada: false, motivo: 'sem campanha ativa na Mesa' }; },
     refDoDocumento: id => `mesa:atelie/documento/${id}`,
     catalogo: async () => CATALOGO,
+    assar: async (h, op) => { log.assados.push({ id: h.id, ...op }); return 'data:image/webp;base64,UklGRg=='; },
     criados: criarRegistroDeCriados({ getItem: k => memoria.get(k) ?? null, setItem: (k, v) => memoria.set(k, v) }),
   };
   const ferramentas = Object.fromEntries(ferramentasDoAtelie(ctx).map(f => [f.nome, f]));
@@ -53,9 +54,9 @@ function criarContexto({ campanha = true, existentes = [] } = {}) {
   return { ctx, ferramentas, chamar, docs, log };
 }
 
-test('expõe as dez ferramentas, com prefixo atelie_', () => {
+test('expõe as onze ferramentas, com prefixo atelie_', () => {
   const { ferramentas } = criarContexto();
-  assert.deepEqual(Object.keys(ferramentas).sort(), ['atelie_camadas_acrescentar', 'atelie_documento_acabar', 'atelie_documento_criar', 'atelie_documento_editar', 'atelie_documento_ler', 'atelie_documentos_listar', 'atelie_elementos_listar', 'atelie_imagem_receber', 'atelie_modelos_listar', 'atelie_texto_marcar']);
+  assert.deepEqual(Object.keys(ferramentas).sort(), ['atelie_camadas_acrescentar', 'atelie_documento_acabar', 'atelie_documento_criar', 'atelie_documento_editar', 'atelie_documento_ler', 'atelie_documento_ver', 'atelie_documentos_listar', 'atelie_elementos_listar', 'atelie_imagem_receber', 'atelie_modelos_listar', 'atelie_texto_marcar']);
 });
 
 test('modelos_listar: filtra por categoria, era (id ou rótulo) e tom, e devolve os campos', async () => {
@@ -421,4 +422,44 @@ test('anotacoes: criar, acabar e editar põem a segunda mão; ler lista; limparA
   assert.equal(editado.anotadas.length, 1);
   assert.deepEqual((await chamar('atelie_documento_ler', { id: criado.id })).anotacoes.map(a => a.texto), ['ELE MENTE']);
   await assert.rejects(chamar('atelie_documento_editar', { id: criado.id, anotacoes: [{ texto: 'x', seta: 'inexistente' }] }), /inexistente/);
+});
+
+test('documento_ver: devolve a imagem com o MIME certo e limita o tamanho', async () => {
+  const { ferramentas, chamar, log } = criarContexto();
+  const criado = await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Carta para ver' });
+  const r = await ferramentas.atelie_documento_ver.executar({ id: criado.id });
+  assert.deepEqual(r, [{ tipo: 'imagem', dados: 'UklGRg==', mime: 'image/webp' }]);
+  assert.deepEqual(log.assados.at(-1), { id: criado.id, luz: 'normal', tamanho: 1024 });
+  await ferramentas.atelie_documento_ver.executar({ id: criado.id, tamanho: 5000 });
+  assert.equal(log.assados.at(-1).tamanho, 1024);
+  await ferramentas.atelie_documento_ver.executar({ id: criado.id, tamanho: 10 });
+  assert.equal(log.assados.at(-1).tamanho, 128);
+  await assert.rejects(ferramentas.atelie_documento_ver.executar({ id: criado.id, luz: 'sol' }), /luz/);
+});
+
+test('documento_ver: UV e verso exigem que existam, com erro legível', async () => {
+  const { ferramentas, chamar, docs, log } = criarContexto();
+  const criado = await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Sem UV', textoUV: undefined });
+  await assert.rejects(ferramentas.atelie_documento_ver.executar({ id: criado.id, luz: 'uv' }), /UV/);
+  await assert.rejects(ferramentas.atelie_documento_ver.executar({ id: criado.id, lado: 'verso' }), /não tem verso/);
+  const comUV = await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Com UV', textoUV: 'Segredo' });
+  await ferramentas.atelie_documento_ver.executar({ id: comUV.id, luz: 'uv' });
+  assert.equal(log.assados.at(-1).luz, 'uv');
+  // Verso: lê o documento apontado por `back`.
+  const verso = { ...structuredClone(docs.get(criado.id)), id: '00000000-0000-4000-8000-0000000000aa', name: 'Verso' };
+  docs.set(verso.id, verso);
+  docs.set(criado.id, { ...docs.get(criado.id), back: { handoutId: verso.id } });
+  await ferramentas.atelie_documento_ver.executar({ id: criado.id, lado: 'verso' });
+  assert.equal(log.assados.at(-1).id, verso.id);
+});
+
+test('ver: true em criar e acabar devolve o resultado e a imagem; sem ver, só o resultado', async () => {
+  const { ferramentas } = criarContexto();
+  const sem = await ferramentas.atelie_documento_criar.executar({ modelo: 'tpl-carta', nome: 'A' });
+  assert.equal(sem.length, 1);
+  const com = await ferramentas.atelie_documento_criar.executar({ modelo: 'tpl-carta', nome: 'B', ver: true });
+  assert.deepEqual(com.map(c => c.tipo), ['texto', 'imagem']);
+  const id = JSON.parse(com[0].texto).id;
+  const acabado = await ferramentas.atelie_documento_acabar.executar({ id, anotacoes: [{ texto: 'hum' }], ver: true });
+  assert.deepEqual(acabado.map(c => c.tipo), ['texto', 'imagem']);
 });

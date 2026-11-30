@@ -2,7 +2,7 @@
 // As ferramentas são criadas por `ferramentasDoAtelie(ctx)`, um contexto injetável: testam-se sem navegador.
 // O contexto (montado em `main.js`) entrega o que o Ateliê sabe fazer; nada aqui toca o DOM ou o `localStorage` direto,
 // exceto `iniciarPonte`, que liga as peças reais.
-import { json } from '../vendor/mesa-core/ponte.js';
+import { json, imagem } from '../vendor/mesa-core/ponte.js';
 import { acabar, ENVELHECIMENTOS, SILHUETAS, IDADES } from './domain/acabamento/aplicar.js';
 import { acrescentarCamadas, listarElementos, MAXIMO_DE_ELEMENTOS, CORES, FIXACOES, FORMAS_DE_CARIMBO, MANCHAS, MOLDURAS, TIPOS_DE_PEDIDO } from './domain/acabamento/elementos.js';
 import { TAMANHOS } from './domain/acabamento/posicionar.js';
@@ -14,6 +14,9 @@ export const MAXIMO_DE_MODELOS = 40;
 export const NOME_DA_CAMADA_UV = 'Texto UV';
 export const TIPOS_DE_IMAGEM = ['image/png', 'image/jpeg', 'image/webp'];
 export const MAXIMO_DE_IMAGEM = 15 * 1024 * 1024;
+export const TAMANHO_DA_VISTA = { minimo: 128, padrao: 1024, maximo: 1024 };
+export const LUZES = ['normal', 'uv'];
+export const LADOS = ['frente', 'verso'];
 const CHAVE_CRIADOS = 'atelie:ponte-criados';
 const MAXIMO_DE_CRIADOS = 500;
 
@@ -226,6 +229,8 @@ const esquemaAnotacoes = {
   },
 };
 
+const esquemaVer = { type: 'boolean', description: 'Devolve também a imagem do documento pronto (para conferir e corrigir).' };
+
 const esquemaCampos = { type: 'object', additionalProperties: { type: 'string' }, description: 'Texto por rótulo de campo.' };
 
 export function ferramentasDoAtelie(ctx) {
@@ -268,6 +273,25 @@ export function ferramentasDoAtelie(ctx) {
     if (args.tags !== undefined && !Array.isArray(args.tags)) throw new Error('"tags" deve ser uma lista de textos.');
   };
 
+  /** A imagem do documento, assada em `tamanho` px no lado maior (até 1024), pela luz e o lado pedidos. */
+  const vista = async (h, { luz = 'normal', lado = 'frente', tamanho = TAMANHO_DA_VISTA.padrao } = {}) => {
+    exigir(typeof ctx.assar === 'function', 'O Ateliê não consegue desenhar o documento nesta ponte.');
+    exigir(LUZES.includes(luz), `"luz" deve ser ${LUZES.join(' ou ')}.`);
+    exigir(LADOS.includes(lado), `"lado" deve ser ${LADOS.join(' ou ')}.`);
+    exigir(tamanho === undefined || (typeof tamanho === 'number' && Number.isFinite(tamanho)), '"tamanho" deve ser um número (pixels do lado maior).');
+    let alvo = h;
+    if (lado === 'verso') {
+      exigir(h.back?.handoutId, `O documento "${h.name}" não tem verso.`);
+      alvo = await ctx.lerDocumento(h.back.handoutId);
+      exigir(alvo, `Não achei o verso de "${h.name}" (${h.back.handoutId}).`);
+    }
+    if (luz === 'uv') exigir((alvo.layers || []).some(l => l.light === 'uv'), `O documento "${alvo.name}" não tem texto nem camadas de luz UV.`);
+    const lado_maior = Math.min(TAMANHO_DA_VISTA.maximo, Math.max(TAMANHO_DA_VISTA.minimo, Math.round(tamanho ?? TAMANHO_DA_VISTA.padrao)));
+    return imagem(await ctx.assar(alvo, { luz, tamanho: lado_maior }));
+  };
+  /** Com `ver: true`, junta a imagem ao resultado da ferramenta. */
+  const comVista = async (resultado, ver, h) => (ver === true ? [resultado, await vista(h)] : [resultado]);
+
   return [
     {
       nome: 'atelie_modelos_listar',
@@ -303,6 +327,7 @@ export function ferramentasDoAtelie(ctx) {
           variar: { type: 'boolean', description: 'Sorteia manchas, carimbos e ângulos; texto fica (padrão: verdadeiro).' },
           acabamento: esquemaAcabamento,
           anotacoes: esquemaAnotacoes,
+          ver: esquemaVer,
         },
       },
       async executar(args) {
@@ -329,7 +354,7 @@ export function ferramentasDoAtelie(ctx) {
         ctx.aplicar(handout);
         const salvo = await lerEArquivar(doc.id, 'Não consegui arquivar o documento (veja o aviso no Ateliê). Ele ficou aberto numa aba, sem arquivar.');
         const pista = await pistaDe(salvo);
-        return [json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, ignorados, ...(acabamento ? { acabamento } : {}), ...(anotadas ? { anotadas } : {}), pista })];
+        return comVista(json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, ignorados, ...(acabamento ? { acabamento } : {}), ...(anotadas ? { anotadas } : {}), pista }), args.ver, salvo);
       },
     },
     {
@@ -372,9 +397,9 @@ export function ferramentasDoAtelie(ctx) {
     {
       nome: 'atelie_documento_acabar',
       descricao: 'Dá acabamento a um documento: papel, idade, envelhecimento (queimado, molhado…), silhueta (rasgado…) e anotações à mão. Use depois de criar. Reaplicar troca o acabamento anterior. Detalhes: plataforma_guia ferramentas-atelie.',
-      esquema: { ...esquemaAcabamento, required: ['id'], properties: { id: { type: 'string', description: 'De atelie_documentos_listar.' }, ...esquemaAcabamento.properties, anotacoes: esquemaAnotacoes }, description: undefined },
+      esquema: { ...esquemaAcabamento, required: ['id'], properties: { id: { type: 'string', description: 'De atelie_documentos_listar.' }, ...esquemaAcabamento.properties, anotacoes: esquemaAnotacoes, ver: esquemaVer }, description: undefined },
       async executar(args) {
-        const { id, anotacoes, ...pedido } = args;
+        const { id, anotacoes, ver, ...pedido } = args;
         const comAcabamento = Object.keys(pedido).some(k => k !== 'semente' && pedido[k] !== undefined);
         exigir(comAcabamento || anotacoes !== undefined, 'Passe ao menos um de: papel, idade, envelhecimento, intensidade, silhueta, anotacoes.');
         const atual = await achar(id);
@@ -393,7 +418,7 @@ export function ferramentasDoAtelie(ctx) {
         ctx.aplicar(handout);
         const salvo = await lerEArquivar(atual.id, 'Não consegui arquivar o acabamento (veja o aviso no Ateliê). A mudança ficou na aba, sem arquivar.');
         const pista = ctx.criados.tem(salvo.id) ? await pistaDe(salvo) : undefined;
-        return [json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, mudancas, ignorados, ...(pista ? { pista } : {}) })];
+        return comVista(json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, mudancas, ignorados, ...(pista ? { pista } : {}) }), ver, salvo);
       },
     },
     {
@@ -526,6 +551,23 @@ export function ferramentasDoAtelie(ctx) {
       },
     },
     {
+      nome: 'atelie_documento_ver',
+      descricao: 'Mostra o documento como imagem (até 1024 px), na luz normal ou UV, frente ou verso. Use depois de criar ou acabar para conferir e corrigir. Detalhes: plataforma_guia ferramentas-atelie.',
+      esquema: {
+        type: 'object', required: ['id'], additionalProperties: false,
+        properties: {
+          id: { type: 'string', description: 'De atelie_documentos_listar.' },
+          luz: { type: 'string', enum: LUZES, description: 'normal (padrão) ou uv (só o que a luz negra revela).' },
+          lado: { type: 'string', enum: LADOS, description: 'frente (padrão) ou verso.' },
+          tamanho: { type: 'number', minimum: TAMANHO_DA_VISTA.minimo, maximum: TAMANHO_DA_VISTA.maximo, description: 'Pixels do lado maior (padrão e máximo 1024).' },
+        },
+      },
+      async executar(args) {
+        const h = await achar(args.id);
+        return [await vista(h, args)];
+      },
+    },
+    {
       nome: 'atelie_documento_ler',
       descricao: 'Lê um documento: campos com o texto atual, texto UV e revisão.',
       esquema: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: { type: 'string' } } },
@@ -570,9 +612,24 @@ async function criarMedidor() {
   return (font, px, texto) => { c2d.font = getFontString(font, px, 'clean'); return c2d.measureText(texto).width; };
 }
 
+/** Desenha o documento numa tela com `tamanho` px no lado maior e devolve um data URL WebP (PNG se o navegador não souber WebP). */
+async function assarParaVista(handout, { luz, tamanho, images, fonts }) {
+  const { renderHandout } = await import('./render/handout-render.js');
+  const escala = tamanho / Math.max(handout.page.width, handout.page.height);
+  const largura = Math.max(1, Math.round(handout.page.width * escala));
+  const altura = Math.max(1, Math.round(handout.page.height * escala));
+  const tela = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(largura, altura) : Object.assign(globalThis.document.createElement('canvas'), { width: largura, height: altura });
+  await renderHandout(tela, handout, { scale: escala, light: luz, loadImage: images?.load, loadFont: fonts?.load });
+  const blob = tela.convertToBlob
+    ? await tela.convertToBlob({ type: 'image/webp', quality: 0.9 })
+    : await new Promise(resolve => tela.toBlob(resolve, 'image/webp', 0.9));
+  const { blobToDataUrl } = await import('./editor/bake.js');
+  return blobToDataUrl(blob);
+}
+
 export async function iniciarPonte(adaptador) {
   const { conectarPonte } = await import('../vendor/mesa-core/ponte.js');
-  const { editor, api } = adaptador;
+  const { editor, api, images, fonts } = adaptador;
   const ctx = {
     modelos: async () => ((await api.library.list())?.items ?? []).filter(i => i.kind === 'template'),
     instanciar: (modeloId, { variar = true } = {}) => editor.instantiateTemplate(modeloId, { newTab: true, variar }),
@@ -587,6 +644,7 @@ export async function iniciarPonte(adaptador) {
       return api.uploads.send(new File([bytes], `imagem-do-assistente.${ext}`, { type: tipo }));
     },
     catalogo: async () => ((await api.library.list())?.items ?? []),
+    assar: (handout, { luz, tamanho }) => assarParaVista(handout, { luz, tamanho, images, fonts }),
     medir: await criarMedidor(),
     registrarPista: adaptador.registrarPista,
     refDoDocumento: adaptador.refDoDocumento,
