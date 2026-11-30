@@ -150,7 +150,7 @@ Pronto quando: "carta da casa → queimada com bordas rasgadas" sai numa chamada
 Commit: `(feature) assistant finishing tool: paper, aging recipe, silhouette`
 Nota: `acabar` (em `acabamento/aplicar.js`) também aceita `silhueta: 'nenhuma'` e `envelhecimento: 'nenhum'` para tirar o acabamento. A pilha nova entra no topo do documento (acima do papel e do texto) e o corte por último; o que o modelo já trazia de fábrica (sem `meta.acabamento`) não é removido, então um modelo já envelhecido recebe a receita por cima. `papel` aceita o slug (`kraft`, `oficio-creme`) e valida contra o catálogo (`ctx.catalogo`); sem papel da casa na camada, o pedido de papel/idade é ignorado e explicado. O `textWear` só sobe o desgaste da tinta, nunca o reduz. `semente` é sorteada quando não vem. Em `atelie_documento_criar` o parâmetro é `acabamento: {…}`.
 
-### R4 — Elementos pela ponte  ⬜
+### R4 — Elementos pela ponte  ✅
 Objetivo: o assistente acrescenta carimbo, clipe, fita, post-it, foto presa, lacre, alfinete, etiqueta, mancha e qualquer elemento da casa ou do AC.
 Depende de: R1.
 Ler: `library-search.js` (busca), `imageLayer`, `insertionIndex`; categorias e tags dos elementos em `public/colecao/library.json`.
@@ -166,6 +166,7 @@ Como:
 Testes: `posicionar` (cantos, margens, `sobre:` com campo); um elemento inexistente dá um erro com sugestões; a camada fica acima do texto quando é carimbo ou fita, e abaixo quando é mancha.
 Pronto quando: o assistente põe um clipe com polaroide no canto e um carimbo "CONFIDENCIAL" torto numa ficha.
 Commit: `(feature) assistant adds library elements, text stamps, pinned photos and stains`
+Nota: a montagem das camadas ficou em `acabamento/elementos.js` (`acrescentarCamadas`, `listarElementos`, `acharElemento`), pura e determinística pela semente; a ponte só abre, aplica, valida e arquiva. `posicionar` aceita `tamanho` numérico (0,03 a 1) e mede o **lado maior** em fração do menor lado da página (um clipe pequeno não vira uma barra alta). Além do pedido: `foto` aceita `moldura: 'polaroide' | 'serrilhada'` (a foto cobre a janela medida no SVG) e, com `campo`, troca a imagem do campo de imagem e prende por cima; `cor` aceita nome (`vermelho`, `azul`, `roxo`…) ou hex. O carimbo de texto é uma borda à mão (`path` com pincel seco, traço duplo) mais o texto em Stardos Stencil (Courier Prime na `data`) com tinta `stamp`, ambos girados no mesmo centro; texto com NEGADO, CONFIDENCIAL, SECRETO… sai vermelho. Manchas entram logo acima do papel e abaixo do primeiro texto; o resto, no topo, mas abaixo da pilha de acabamento e do corte. Os padrões vêm de `defaultsFor` (o mesmo da gaveta), e isso revelou um defeito à parte (commit próprio): a tinta dos carimbos da gaveta não tinha `amount`, e o documento não arquivava.
 
 ### R5 — Marcas por trecho de texto (motor)  ⬜
 Objetivo: marca-texto, tarja de censura, risco, sublinhado à mão e círculo sobre **um trecho** do texto, não sobre a camada inteira.
@@ -594,3 +595,5 @@ Commit (Atlas): `(docs) assistant catalog and guide for finishing, marks and scr
 ## Limites e pendências
 
 (Preencher ao fechar cada ficha.)
+
+- **R4:** o lugar (`onde`) não sabe onde está o texto do modelo; um carimbo em `canto-sup-dir` pode cair sobre a data da carta. `perto:<trecho>` e um "lugar livre" dependem da posição dos glifos (R5). As cantoneiras giram a peça da casa (canto superior esquerdo), então a sombra delas gira junto.

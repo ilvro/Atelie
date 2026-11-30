@@ -9,6 +9,15 @@ const MODELOS = [
   { id: 'tpl-jornal', kind: 'template', name: 'Jornal sensacionalista', category: 'Imprensa', era: '1920', tom: 'investigação', fields: ['Manchete'], tags: [] },
 ];
 
+const CATALOGO = [
+  ...MODELOS,
+  { id: 'casa-carimbo-confidencial', kind: 'element', name: 'Carimbo CONFIDENCIAL', category: 'Carimbos', tags: ['carimbo'], width: 446, height: 88 },
+  { id: 'casa-prendedor-clipe-prata-1', kind: 'element', name: 'Clipe prata', category: 'Prendedores', tags: ['clipe'], width: 60, height: 180 },
+  { id: 'casa-moldura-polaroide', kind: 'element', name: 'Moldura polaroide', category: 'Molduras', tags: ['polaroide'], width: 500, height: 600 },
+  { id: 'casa-foto-retrato-x', kind: 'element', name: 'Retrato', category: 'Fotografias', tags: ['foto'], width: 700, height: 900 },
+  { id: 'ac-el-fita-1', kind: 'element', name: 'Fita velha', category: 'Extras', tags: ['fita'], width: 300, height: 100, source: 'arquivos-confidenciais' },
+];
+
 function modeloDeCarta() {
   let h = createHandout({ name: 'Carta envelhecida', preset: 'note' });
   const dest = textLayer({ name: 'Destinatário', text: { content: 'Caro senhor' } });
@@ -36,6 +45,7 @@ function criarContexto({ campanha = true, existentes = [] } = {}) {
     guardarImagem: async (bytes, tipo) => { log.imagens.push({ bytes, tipo }); return { id: `up-${log.imagens.length}` }; },
     registrarPista: async h => { log.pistas.push(h.id); return campanha ? { registrada: true } : { registrada: false, motivo: 'sem campanha ativa na Mesa' }; },
     refDoDocumento: id => `mesa:atelie/documento/${id}`,
+    catalogo: async () => CATALOGO,
     criados: criarRegistroDeCriados({ getItem: k => memoria.get(k) ?? null, setItem: (k, v) => memoria.set(k, v) }),
   };
   const ferramentas = Object.fromEntries(ferramentasDoAtelie(ctx).map(f => [f.nome, f]));
@@ -43,9 +53,9 @@ function criarContexto({ campanha = true, existentes = [] } = {}) {
   return { ctx, ferramentas, chamar, docs, log };
 }
 
-test('expõe as sete ferramentas, com prefixo atelie_', () => {
+test('expõe as nove ferramentas, com prefixo atelie_', () => {
   const { ferramentas } = criarContexto();
-  assert.deepEqual(Object.keys(ferramentas).sort(), ['atelie_documento_acabar', 'atelie_documento_criar', 'atelie_documento_editar', 'atelie_documento_ler', 'atelie_documentos_listar', 'atelie_imagem_receber', 'atelie_modelos_listar']);
+  assert.deepEqual(Object.keys(ferramentas).sort(), ['atelie_camadas_acrescentar', 'atelie_documento_acabar', 'atelie_documento_criar', 'atelie_documento_editar', 'atelie_documento_ler', 'atelie_documentos_listar', 'atelie_elementos_listar', 'atelie_imagem_receber', 'atelie_modelos_listar']);
 });
 
 test('modelos_listar: filtra por categoria, era (id ou rótulo) e tom, e devolve os campos', async () => {
@@ -332,4 +342,40 @@ test('atelie_documento_criar aceita acabamento', async () => {
   assert.equal(r.acabamento.mudancas.length >= 2, true);
   const ls = docs.get(r.id).layers;
   assert.equal(ls[ls.length - 1].effect.type, 'cut');
+});
+
+test('atelie_elementos_listar filtra por busca e origem e diz as categorias', async () => {
+  const { chamar } = criarContexto();
+  const todos = await chamar('atelie_elementos_listar');
+  assert.equal(todos.total, 5);
+  assert.equal(todos.elementos.some(e => e.id === 'tpl-carta'), false);
+  assert.equal((await chamar('atelie_elementos_listar', { busca: 'fita' })).elementos[0].origem, 'arquivos-confidenciais');
+  assert.equal((await chamar('atelie_elementos_listar', { origem: 'casa' })).total, 4);
+  assert.equal(todos.categorias.Carimbos, 1);
+});
+
+test('atelie_camadas_acrescentar: polaroide com clipe e carimbo de texto torto, arquivados acima do texto', async () => {
+  const { chamar, docs } = criarContexto();
+  const criado = await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Ficha' });
+  const r = await chamar('atelie_camadas_acrescentar', { id: criado.id, semente: 5, camadas: [
+    { tipo: 'foto', imagem: 'casa-foto-retrato-x', moldura: 'polaroide', presa: 'clipe', onde: 'canto-sup-dir' },
+    { tipo: 'carimbo', texto: 'CONFIDENCIAL', onde: 'rodape' },
+  ] });
+  assert.equal(r.acrescentadas.length, 2);
+  const h = docs.get(criado.id);
+  const nomes = h.layers.map(l => l.name);
+  const ultimoTexto = Math.max(...h.layers.map((l, i) => (l.kind === 'text' && !l.name.startsWith('Carimbo') ? i : -1)));
+  assert.ok(nomes.indexOf('Moldura (polaroide)') > ultimoTexto);
+  const carimbo = h.layers.find(l => l.name === 'Carimbo: CONFIDENCIAL');
+  assert.equal(carimbo.text.ink.style, 'stamp');
+  assert.equal(carimbo.text.color, '#a3202a');
+  assert.ok(carimbo.rotation !== 0);
+});
+
+test('atelie_camadas_acrescentar: elemento inexistente sugere parecidos e nada muda', async () => {
+  const { chamar, docs } = criarContexto();
+  const criado = await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Ficha' });
+  const antes = docs.get(criado.id).revision;
+  await assert.rejects(chamar('atelie_camadas_acrescentar', { id: criado.id, camadas: [{ tipo: 'elemento', elemento: 'carimbo-confidencia' }] }), /casa-carimbo-confidencial/);
+  assert.equal(docs.get(criado.id).revision, antes);
 });

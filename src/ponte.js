@@ -4,6 +4,8 @@
 // exceto `iniciarPonte`, que liga as peças reais.
 import { json } from '../vendor/mesa-core/ponte.js';
 import { acabar, ENVELHECIMENTOS, SILHUETAS, IDADES } from './domain/acabamento/aplicar.js';
+import { acrescentarCamadas, listarElementos, MAXIMO_DE_ELEMENTOS, CORES, FIXACOES, FORMAS_DE_CARIMBO, MANCHAS, MOLDURAS, TIPOS_DE_PEDIDO } from './domain/acabamento/elementos.js';
+import { TAMANHOS } from './domain/acabamento/posicionar.js';
 import { addLayer, fillFields, inheritedTextStyle, insertionIndex, removeLayer, textLayer, updateLayer, validateHandout } from './domain/handouts.js';
 
 export const MAXIMO_DE_MODELOS = 40;
@@ -178,6 +180,26 @@ const esquemaAcabamento = {
   },
 };
 
+const esquemaPedidoDeCamada = {
+  type: 'object', required: ['tipo'], additionalProperties: false,
+  properties: {
+    tipo: { type: 'string', enum: TIPOS_DE_PEDIDO, description: 'elemento (da biblioteca), carimbo (de texto), foto (presa), mancha.' },
+    elemento: { type: 'string', description: 'tipo elemento: id de atelie_elementos_listar.' },
+    texto: { type: 'string', description: 'tipo carimbo: o que vai escrito ("ARQUIVADO\\n12 MAR 1958").' },
+    forma: { type: 'string', enum: FORMAS_DE_CARIMBO, description: 'tipo carimbo (padrão retangulo).' },
+    imagem: { type: 'string', description: 'tipo foto: id de uma foto da biblioteca (categoria Fotografias).' },
+    campo: { type: 'string', description: 'tipo foto: campo de imagem do documento a prender (a imagem é opcional).' },
+    presa: { type: 'string', enum: FIXACOES, description: 'tipo foto: como fica presa.' },
+    moldura: { type: 'string', enum: MOLDURAS, description: 'tipo foto: moldura em volta (padrão nenhuma).' },
+    de: { type: 'string', enum: Object.keys(MANCHAS), description: 'tipo mancha.' },
+    onde: { type: 'string', description: 'canto-sup-dir, topo, centro, margem-esq, rodape… (9 lugares) ou sobre:<campo>.' },
+    tamanho: { anyOf: [{ type: 'string', enum: Object.keys(TAMANHOS) }, { type: 'number', minimum: 0.03, maximum: 1 }], description: 'Lado maior em fração da página (padrão medio).' },
+    rotacao: { type: 'number', description: 'Graus (padrão: sorteada, conforme a peça).' },
+    opacidade: { type: 'number', minimum: 0.05, maximum: 1 },
+    cor: { type: 'string', description: `Tinta: ${Object.keys(CORES).join(', ')} ou #rrggbb.` },
+  },
+};
+
 const esquemaCampos = { type: 'object', additionalProperties: { type: 'string' }, description: 'Texto por rótulo de campo.' };
 
 export function ferramentasDoAtelie(ctx) {
@@ -205,6 +227,10 @@ export function ferramentasDoAtelie(ctx) {
     if (typeof pedido !== 'object' || pedido === null || Array.isArray(pedido)) throw new Error('"acabamento" deve ser um objeto.');
     const catalogo = pedido.papel !== undefined || pedido.idade !== undefined ? (await ctx.catalogo?.()) ?? null : null;
     return acabar(h, { ...pedido, semente: pedido.semente ?? 1 + Math.floor(Math.random() * 1e6), catalogo });
+  };
+  const catalogo = async () => {
+    exigir(typeof ctx.catalogo === 'function', 'A biblioteca não está disponível nesta ponte.');
+    return (await ctx.catalogo()) ?? [];
   };
   const validarPedido = args => {
     if (args.campos !== undefined && (typeof args.campos !== 'object' || args.campos === null || Array.isArray(args.campos))) throw new Error('"campos" deve ser um objeto { rótulo: texto }.');
@@ -318,6 +344,48 @@ export function ferramentasDoAtelie(ctx) {
         const salvo = await lerEArquivar(atual.id, 'Não consegui arquivar o acabamento (veja o aviso no Ateliê). A mudança ficou na aba, sem arquivar.');
         const pista = ctx.criados.tem(salvo.id) ? await pistaDe(salvo) : undefined;
         return [json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, mudancas, ignorados, ...(pista ? { pista } : {}) })];
+      },
+    },
+    {
+      nome: 'atelie_elementos_listar',
+      descricao: `Lista elementos da biblioteca (carimbos, fitas, clipes, lacres, etiquetas, post-its, fotos, manchas, molduras…) da casa e das expansões, ${MAXIMO_DE_ELEMENTOS} por página, com as categorias achadas. Use os ids em atelie_camadas_acrescentar.`,
+      esquema: {
+        type: 'object', additionalProperties: false,
+        properties: {
+          busca: { type: 'string', description: 'Texto livre (nome, categoria, tags).' },
+          categoria: { type: 'string', description: 'Ex.: "Carimbos", "Fitas", "Fotografias".' },
+          origem: { type: 'string', description: '"casa", "expansao" ou o id de uma expansão.' },
+          pagina: { type: 'integer', minimum: 1 },
+        },
+      },
+      async executar(args) {
+        return [json(listarElementos(await catalogo(), args))];
+      },
+    },
+    {
+      nome: 'atelie_camadas_acrescentar',
+      descricao: 'Acrescenta peças a um documento sem coordenadas: elementos da biblioteca, carimbo de texto, foto presa (fita, clipe, cantoneiras, alfinete; moldura polaroide) e manchas. Carimbos e fitas ficam sobre o texto; manchas, por baixo. Detalhes: plataforma_guia ferramentas-atelie.',
+      esquema: {
+        type: 'object', required: ['id', 'camadas'], additionalProperties: false,
+        properties: {
+          id: { type: 'string', description: 'De atelie_documentos_listar.' },
+          camadas: { type: 'array', minItems: 1, maxItems: 20, items: esquemaPedidoDeCamada },
+          semente: { type: 'integer', description: 'Para repetir o mesmo resultado (padrão: sorteada).' },
+        },
+      },
+      async executar(args) {
+        exigir(Array.isArray(args.camadas) && args.camadas.length, '"camadas" deve ser uma lista com ao menos um pedido.');
+        const atual = await achar(args.id);
+        await ctx.abrir(atual.id);
+        const aberto = ctx.documentoAberto();
+        if (!aberto || aberto.id !== atual.id) throw new Error('Não consegui abrir o documento no Ateliê. Peça ao mestre para abrir o Ateliê e tente de novo.');
+        const { handout, acrescentadas } = acrescentarCamadas(aberto, args.camadas, { catalogo: await catalogo(), semente: args.semente ?? 1 + Math.floor(Math.random() * 1e6) });
+        const invalido = (() => { try { validateHandout(handout); return null; } catch (e) { return e; } })();
+        if (invalido) throw new Error(`As peças deixaram o documento inválido (${invalido.message}).`);
+        ctx.aplicar(handout);
+        const salvo = await lerEArquivar(atual.id, 'Não consegui arquivar as peças (veja o aviso no Ateliê). A mudança ficou na aba, sem arquivar.');
+        const pista = ctx.criados.tem(salvo.id) ? await pistaDe(salvo) : undefined;
+        return [json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, acrescentadas, ...(pista ? { pista } : {}) })];
       },
     },
     {
