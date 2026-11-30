@@ -6,3 +6,4 @@ export * from './variar.js';
 export * from './aplicar.js';
 export * from './posicionar.js';
 export * from './elementos.js';
+export * from './anotacoes.js';

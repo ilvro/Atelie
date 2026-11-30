@@ -2092,3 +2092,15 @@ O Ateliê agora fala o barramento da plataforma da mesa (`Atlas/docs/PLATAFORMA.
 - Prévias dos 31 modelos não geradas: o Chromium do Playwright não baixa na VM (allowlist). Rodar `npm run colecao:modelos` na máquina.
 - `templates.js` só acrescenta itens ao `library.json`; modelos removidos ficam órfãos (limpei à mão as entradas `lysdal-*`). Vale o gerador podar `casa-tpl-*` que não existem mais.
 - Sem commit. Sugestão: `feat(colecao): lote C12, manuscritos de autor e rituais; fix pacto-sangue title`
+
+## Frente R · Retoque em tempo de execução (plano Ofício e Telas)
+
+### Concluído
+- R1 a R6 (detalhes e desvios em `docs/plano/plano-oficio-e-telas.md`). R6, a segunda mão: `src/domain/acabamento/anotacoes.js` (`anotar`), com mãos (canetas, lápis, marcador, giz de cera, sangue), letra fixa por pessoa, faixa livre de margem, topo e rodapé, `perto:`/`sobre:` e seta à mão até um trecho; `ink.grain` no render do texto; `anotacoes` em `atelie_documento_criar`, `editar` e `acabar`.
+
+### Validação
+- `npm test`: 361 passando (`tests/anotacoes.test.js` e o caso novo em `tests/ponte.test.js`).
+- Renderizado no navegador (Playwright, servidor dev com dados temporários): relatório policial com "não bate com o depoimento!" em vermelho na margem e seta até "23h40"; termo de depoimento com marcador, giz de cera e sangue.
+
+### Pendências reais
+- R7 (olhos do assistente) e R8 (documento livre). O guia do assistente ainda não descreve `anotacoes` (G2).

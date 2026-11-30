@@ -693,6 +693,9 @@ export function validateHandout(value) {
       if (!isPlainObject(txt.ink) || !['clean', 'typewriter', 'handwriting', 'stamp'].includes(txt.ink.style) || typeof txt.ink.wear !== 'number' || txt.ink.wear < 0 || txt.ink.wear > 1 || !Number.isInteger(txt.ink.seed)) {
         fail(`${path}.text.ink`, 'ink inválido.');
       }
+      if (txt.ink?.grain !== undefined && (typeof txt.ink.grain !== 'number' || !(txt.ink.grain >= 0 && txt.ink.grain <= 1))) {
+        fail(`${path}.text.ink.grain`, 'grain deve estar entre 0 e 1.');
+      }
     } else if (layer.kind === 'shape') {
       const shp = layer.shape;
       if (!['rect', 'ellipse', 'line', 'path'].includes(shp.type)) fail(`${path}.shape.type`, 'Tipo de forma inválido.');

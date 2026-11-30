@@ -330,7 +330,7 @@ function mancha(doc, pedido, rand, catalogo, lugar) {
 const SUJEIRA = /mancha|sangue|sujeira|digita|agua|água|umidade|queimad|poeira|fuligem|amassad|dobra|stain|dirt|blood|dust/i;
 
 /** Peças que o documento já tem (carimbos, fotos, emblemas): as novas também não as cobrem. Manchas, papéis e o acabamento não contam. */
-function pecasDoDocumento(doc) {
+export function pecasDoDocumento(doc) {
   const area = doc.page.width * doc.page.height;
   return (doc.layers || [])
     .filter(l => l.kind === 'image' && l.visible !== false && l.light !== 'uv' && !isPaperLayer(l) && l.meta?.acabamento !== true)
@@ -347,7 +347,7 @@ function indiceDeBaixo(layers) {
 }
 
 /** Índice do topo, abaixo da pilha de acabamento e do corte (que ficam sempre por último). */
-function indiceDeCima(layers) {
+export function indiceDeCima(layers) {
   let i = layers.length;
   while (i > 0 && (layers[i - 1].meta?.acabamento === true || (layers[i - 1].kind === 'effect' && layers[i - 1].effect?.type === 'cut'))) i--;
   return i;

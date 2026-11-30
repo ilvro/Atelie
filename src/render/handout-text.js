@@ -125,13 +125,15 @@ export function drawTextLayer(ctx, layer, scale = 1, { light = 'normal' } = {}) 
   const h = layer.height * scale;
   const canvasFontSize = layout.size * scale;
   const isStampWithWear = ink.style === 'stamp' && ink.wear > 0;
+  // Grain (pencil, crayon, dried blood): the ink is eroded in fine dots, in document px so it holds at every zoom.
+  const grain = typeof ink.grain === 'number' && ink.grain > 0 ? Math.min(1, ink.grain) : 0;
 
   let drawCtx = ctx;
   let tempCanvas = null;
   let startX = -w / 2;
   let startY = -h / 2;
 
-  if (isStampWithWear) {
+  if (isStampWithWear || grain) {
     const cw = Math.max(1, Math.ceil(w));
     const ch = Math.max(1, Math.ceil(Math.max(h, layout.height * scale)));
     tempCanvas = createOffscreenCanvas(cw, ch);
@@ -249,7 +251,7 @@ export function drawTextLayer(ctx, layer, scale = 1, { light = 'normal' } = {}) 
     tempCtx.globalCompositeOperation = 'destination-out';
     tempCtx.fillStyle = '#000000';
 
-    const numDots = Math.round(cw * ch * 0.003 * ink.wear);
+    const numDots = isStampWithWear ? Math.round(cw * ch * 0.003 * ink.wear) : 0;
     for (let i = 0; i < numDots; i++) {
       const rx = prng(ink.seed, i, 11) * cw;
       const ry = prng(ink.seed, i, 22) * ch;
@@ -257,6 +259,18 @@ export function drawTextLayer(ctx, layer, scale = 1, { light = 'normal' } = {}) 
       const ralpha = 0.4 + prng(ink.seed, i, 44) * 0.6;
       tempCtx.globalAlpha = ralpha;
       tempCtx.fillRect(rx, ry, rsize, rsize);
+    }
+    if (grain) {
+      // Dots of 0.8–2.2 document px covering about 5% of the box at grain 1, short streaks along the stroke.
+      const dot = Math.max(0.5, scale);
+      const numGrain = Math.min(60000, Math.round(((cw * ch) / (dot * dot)) * 0.022 * grain));
+      for (let i = 0; i < numGrain; i++) {
+        const rx = prng(ink.seed, i, 55) * cw;
+        const ry = prng(ink.seed, i, 66) * ch;
+        const rsize = dot * (0.8 + prng(ink.seed, i, 77) * 1.4);
+        tempCtx.globalAlpha = 0.35 + prng(ink.seed, i, 88) * 0.65;
+        tempCtx.fillRect(rx, ry, rsize * (1 + prng(ink.seed, i, 99) * 1.5), rsize);
+      }
     }
     tempCtx.restore();
 

@@ -7,6 +7,7 @@ import { acabar, ENVELHECIMENTOS, SILHUETAS, IDADES } from './domain/acabamento/
 import { acrescentarCamadas, listarElementos, MAXIMO_DE_ELEMENTOS, CORES, FIXACOES, FORMAS_DE_CARIMBO, MANCHAS, MOLDURAS, TIPOS_DE_PEDIDO } from './domain/acabamento/elementos.js';
 import { TAMANHOS } from './domain/acabamento/posicionar.js';
 import { marcarTrechos, TIPOS_DE_MARCA } from './domain/acabamento/marcas.js';
+import { anotacoesDoDocumento, anotar, MAOS, MAXIMO_DE_ANOTACOES, TAMANHOS_DE_LETRA } from './domain/acabamento/anotacoes.js';
 import { addLayer, fillFields, inheritedTextStyle, insertionIndex, removeLayer, textLayer, updateLayer, validateHandout } from './domain/handouts.js';
 
 export const MAXIMO_DE_MODELOS = 40;
@@ -207,6 +208,24 @@ const esquemaPedidoDeCamada = {
   },
 };
 
+const esquemaAnotacoes = {
+  type: 'array', maxItems: MAXIMO_DE_ANOTACOES,
+  description: 'Anotações à mão de outra pessoa, com seta opcional até um trecho.',
+  items: {
+    type: 'object', required: ['texto'], additionalProperties: false,
+    properties: {
+      texto: { type: 'string', description: 'O que a pessoa escreveu ("ELE MENTE", "?!").' },
+      onde: { type: 'string', description: 'margem-dir, margem-esq, topo, rodape, canto-*, perto:<trecho>, sobre:<campo>' },
+      mao: { type: 'string', enum: Object.keys(MAOS), description: 'Instrumento e cor (padrão caneta-azul).' },
+      pessoa: { type: 'string', description: 'Quem escreve: a mesma pessoa tem a mesma letra (padrão: a mão).' },
+      seta: { anyOf: [{ type: 'string' }, { type: 'boolean' }], description: 'Trecho literal do texto até onde vai uma seta à mão (true = o trecho de perto:).' },
+      inclinacao: { type: 'number', minimum: -45, maximum: 45, description: 'Graus (padrão: sorteada entre −8 e 8).' },
+      tamanho: { type: 'string', enum: Object.keys(TAMANHOS_DE_LETRA) },
+      cor: { type: 'string', description: '#rrggbb, troca a cor da mão.' },
+    },
+  },
+};
+
 const esquemaCampos = { type: 'object', additionalProperties: { type: 'string' }, description: 'Texto por rótulo de campo.' };
 
 export function ferramentasDoAtelie(ctx) {
@@ -234,6 +253,10 @@ export function ferramentasDoAtelie(ctx) {
     if (typeof pedido !== 'object' || pedido === null || Array.isArray(pedido)) throw new Error('"acabamento" deve ser um objeto.');
     const catalogo = pedido.papel !== undefined || pedido.idade !== undefined ? (await ctx.catalogo?.()) ?? null : null;
     return acabar(h, { ...pedido, semente: pedido.semente ?? 1 + Math.floor(Math.random() * 1e6), catalogo });
+  };
+  const anotarDocumento = (h, anotacoes, limpar = false) => {
+    if (!Array.isArray(anotacoes)) throw new Error('"anotacoes" deve ser uma lista.');
+    return anotar(h, anotacoes, { semente: 1 + Math.floor(Math.random() * 1e6), limpar, ...(ctx.medir ? { medir: ctx.medir } : {}) });
   };
   const catalogo = async () => {
     exigir(typeof ctx.catalogo === 'function', 'A biblioteca não está disponível nesta ponte.');
@@ -279,6 +302,7 @@ export function ferramentasDoAtelie(ctx) {
           tags: { type: 'array', items: { type: 'string' } },
           variar: { type: 'boolean', description: 'Sorteia manchas, carimbos e ângulos; texto fica (padrão: verdadeiro).' },
           acabamento: esquemaAcabamento,
+          anotacoes: esquemaAnotacoes,
         },
       },
       async executar(args) {
@@ -298,17 +322,19 @@ export function ferramentasDoAtelie(ctx) {
           handout = r.handout;
           acabamento = { mudancas: r.mudancas, ignorados: r.ignorados };
         }
+        let anotadas;
+        if (args.anotacoes !== undefined) ({ handout, anotadas } = anotarDocumento(handout, args.anotacoes));
         const invalido = (() => { try { validateHandout(handout); return null; } catch (e) { return e; } })();
         if (invalido) throw new Error(`O documento ficou inválido (${invalido.message}). Revise os textos e tente de novo.`);
         ctx.aplicar(handout);
         const salvo = await lerEArquivar(doc.id, 'Não consegui arquivar o documento (veja o aviso no Ateliê). Ele ficou aberto numa aba, sem arquivar.');
         const pista = await pistaDe(salvo);
-        return [json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, ignorados, ...(acabamento ? { acabamento } : {}), pista })];
+        return [json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, ignorados, ...(acabamento ? { acabamento } : {}), ...(anotadas ? { anotadas } : {}), pista })];
       },
     },
     {
       nome: 'atelie_documento_editar',
-      descricao: 'Edita um documento: nome, campos e/ou texto UV; arquiva de novo. Detalhes: plataforma_guia ferramentas-atelie.',
+      descricao: 'Edita um documento: nome, campos, texto UV e/ou anotações à mão; arquiva de novo. Detalhes: plataforma_guia ferramentas-atelie.',
       esquema: {
         type: 'object', required: ['id'], additionalProperties: false,
         properties: {
@@ -316,6 +342,8 @@ export function ferramentasDoAtelie(ctx) {
           nome: { type: 'string' },
           campos: esquemaCampos,
           textoUV: { type: 'string', description: '"" remove.' },
+          anotacoes: esquemaAnotacoes,
+          limparAnotacoes: { type: 'boolean', description: 'Tira as anotações à mão anteriores (antes das novas).' },
         },
       },
       async executar(args) {
@@ -324,26 +352,41 @@ export function ferramentasDoAtelie(ctx) {
         await ctx.abrir(atual.id);
         const aberto = ctx.documentoAberto();
         if (!aberto || aberto.id !== atual.id) throw new Error('Não consegui abrir o documento no Ateliê. Peça ao mestre para abrir o Ateliê e tente de novo.');
-        const { handout, ignorados, mudou } = aplicarPedido(aberto, { nome: args.nome, campos: args.campos, textoUV: args.textoUV });
-        if (!mudou) throw new Error(ignorados.length ? `Nenhum campo bateu: ${ignorados.join(', ')}. Veja os rótulos com atelie_documento_ler.` : 'Nada a alterar: passe nome, campos ou textoUV.');
+        let { handout, ignorados, mudou } = aplicarPedido(aberto, { nome: args.nome, campos: args.campos, textoUV: args.textoUV });
+        let anotadas;
+        if (args.anotacoes !== undefined || args.limparAnotacoes === true) {
+          const r = anotarDocumento(handout, args.anotacoes ?? [], args.limparAnotacoes === true);
+          handout = r.handout;
+          anotadas = r.anotadas;
+          if (r.anotadas.length || r.removidas) mudou = true;
+        }
+        if (!mudou) throw new Error(ignorados.length ? `Nenhum campo bateu: ${ignorados.join(', ')}. Veja os rótulos com atelie_documento_ler.` : 'Nada a alterar: passe nome, campos, textoUV ou anotacoes.');
+        const invalido = (() => { try { validateHandout(handout); return null; } catch (e) { return e; } })();
+        if (invalido) throw new Error(`A edição deixou o documento inválido (${invalido.message}).`);
         ctx.aplicar(handout);
         const salvo = await lerEArquivar(atual.id, 'Não consegui arquivar a edição (veja o aviso no Ateliê). A mudança ficou na aba, sem arquivar.');
         const pista = ctx.criados.tem(salvo.id) ? await pistaDe(salvo) : undefined;
-        return [json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, ignorados, ...(pista ? { pista } : {}) })];
+        return [json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, ignorados, ...(anotadas ? { anotadas } : {}), ...(pista ? { pista } : {}) })];
       },
     },
     {
       nome: 'atelie_documento_acabar',
-      descricao: 'Dá acabamento a um documento: papel, idade, envelhecimento (queimado, molhado…) e silhueta (rasgado…). Use depois de criar. Reaplicar troca o acabamento anterior. Detalhes: plataforma_guia ferramentas-atelie.',
-      esquema: { ...esquemaAcabamento, required: ['id'], properties: { id: { type: 'string', description: 'De atelie_documentos_listar.' }, ...esquemaAcabamento.properties }, description: undefined },
+      descricao: 'Dá acabamento a um documento: papel, idade, envelhecimento (queimado, molhado…), silhueta (rasgado…) e anotações à mão. Use depois de criar. Reaplicar troca o acabamento anterior. Detalhes: plataforma_guia ferramentas-atelie.',
+      esquema: { ...esquemaAcabamento, required: ['id'], properties: { id: { type: 'string', description: 'De atelie_documentos_listar.' }, ...esquemaAcabamento.properties, anotacoes: esquemaAnotacoes }, description: undefined },
       async executar(args) {
-        const { id, ...pedido } = args;
-        exigir(Object.keys(pedido).some(k => pedido[k] !== undefined), 'Passe ao menos um de: papel, idade, envelhecimento, intensidade, silhueta.');
+        const { id, anotacoes, ...pedido } = args;
+        const comAcabamento = Object.keys(pedido).some(k => k !== 'semente' && pedido[k] !== undefined);
+        exigir(comAcabamento || anotacoes !== undefined, 'Passe ao menos um de: papel, idade, envelhecimento, intensidade, silhueta, anotacoes.');
         const atual = await achar(id);
         await ctx.abrir(atual.id);
         const aberto = ctx.documentoAberto();
         if (!aberto || aberto.id !== atual.id) throw new Error('Não consegui abrir o documento no Ateliê. Peça ao mestre para abrir o Ateliê e tente de novo.');
-        const { handout, mudancas, ignorados } = await acabarDocumento(aberto, pedido);
+        let { handout, mudancas, ignorados } = comAcabamento ? await acabarDocumento(aberto, pedido) : { handout: aberto, mudancas: [], ignorados: [] };
+        let anotadas;
+        if (anotacoes !== undefined) {
+          ({ handout, anotadas } = anotarDocumento(handout, anotacoes));
+          mudancas = [...mudancas, ...anotadas.map(a => `anotação ${a}`)];
+        }
         const invalido = (() => { try { validateHandout(handout); return null; } catch (e) { return e; } })();
         if (invalido) throw new Error(`O acabamento deixou o documento inválido (${invalido.message}).`);
         if (!mudancas.length) throw new Error(ignorados.length ? ignorados.join(' ') : 'Nada mudou.');
@@ -495,7 +538,8 @@ export function ferramentasDoAtelie(ctx) {
           camposDeImagem: camposDeImagemDoDocumento(h),
           ...(uv.length ? { textoUV: uv.join('\n\n') } : {}),
           ...(marcasDoDocumento(h).length ? { marcas: marcasDoDocumento(h) } : {}),
-          outrosTextos: textoDe(h).filter(l => l.light !== 'uv' && !(h.fields || []).some(f => f.layerId === l.id)).length,
+          ...(anotacoesDoDocumento(h).length ? { anotacoes: anotacoesDoDocumento(h).map(({ texto, mao, pessoa }) => ({ texto, mao, pessoa })) } : {}),
+          outrosTextos: textoDe(h).filter(l => l.light !== 'uv' && !l.meta?.anotacao && !(h.fields || []).some(f => f.layerId === l.id)).length,
         })];
       },
     },

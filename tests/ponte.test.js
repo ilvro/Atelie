@@ -399,3 +399,26 @@ test('atelie_texto_marcar marca por trecho, lista no ler e erra com o trecho que
   const depois = docs.get(criado.id).layers.find(l => l.name === 'Corpo');
   assert.equal(depois.text.content.slice(depois.text.marks[0].start, depois.text.marks[0].end), 'Rua Hanover');
 });
+
+test('anotacoes: criar, acabar e editar põem a segunda mão; ler lista; limparAnotacoes tira', async () => {
+  const { chamar, docs } = criarContexto();
+  const criado = await chamar('atelie_documento_criar', {
+    modelo: 'tpl-carta', nome: 'Carta do vigia', campos: { Corpo: 'Vi o homem às 23h40 perto do cais.' },
+    anotacoes: [{ texto: 'não bate com o depoimento!', mao: 'caneta-vermelha', seta: '23h40' }],
+  });
+  assert.equal(criado.anotadas.length, 1);
+  assert.match(criado.anotadas[0], /seta até "23h40"/);
+  const salvo = docs.get(criado.id);
+  assert.equal(salvo.layers.filter(l => l.meta?.anotacao).length, 2);
+
+  const acabado = await chamar('atelie_documento_acabar', { id: criado.id, anotacoes: [{ texto: '?!', onde: 'topo', mao: 'lapis', pessoa: 'Inspetor' }] });
+  assert.ok(acabado.mudancas.some(m => /anotação "\?!"/.test(m)));
+  const lido = await chamar('atelie_documento_ler', { id: criado.id });
+  assert.deepEqual(lido.anotacoes.map(a => a.texto.replace(/\n/g, ' ')), ['não bate com o depoimento!', '?!']);
+  assert.equal(lido.anotacoes[1].pessoa, 'Inspetor');
+
+  const editado = await chamar('atelie_documento_editar', { id: criado.id, limparAnotacoes: true, anotacoes: [{ texto: 'ELE MENTE', mao: 'sangue' }] });
+  assert.equal(editado.anotadas.length, 1);
+  assert.deepEqual((await chamar('atelie_documento_ler', { id: criado.id })).anotacoes.map(a => a.texto), ['ELE MENTE']);
+  await assert.rejects(chamar('atelie_documento_editar', { id: criado.id, anotacoes: [{ texto: 'x', seta: 'inexistente' }] }), /inexistente/);
+});
