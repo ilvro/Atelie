@@ -2131,3 +2131,8 @@ O Ateliê agora fala o barramento da plataforma da mesa (`Atlas/docs/PLATAFORMA.
 - Efeitos `tela-rachada` (raios, galhos, teia, lascas e brilho, recortados no raio do canto) e `foto-de-tela` (`src/render/efeitos-tela.js`). A foto reprocessa o que está por baixo: perspectiva leve, borda desfocada, pretos levantados, luz fria ou quente, moiré, reflexo, dedo fora de foco, vinheta e ruído. Os dois têm controles no painel de propriedades.
 - Validação: `npm test` 430 passando (`tests/telas-aparelhos.test.js`). Folha `docs/referencias/aparelhos-cenas.png` (`node scripts/colecao/folha-aparelhos.js`, depois de `npm run build`), com o mesmo chat como print limpo, num celular rachado sobre a mesa e na foto da tela de um notebook.
 - Pendência: revisão das cenas pelo usuário. A ponte e o editor ainda não oferecem o encaixe (T9).
+
+### T5, conversas completas
+- Todos os tipos de mensagem desenhados (`src/domain/telas/diagramar.js`): áudio com onda pela semente da mensagem, avatar e selo de microfone; foto e localização encostadas no balão, com a hora por cima quando não há texto; mapa procedural com semente (ruas, parque, às vezes rio); link com cartão, domínio e URL em cor de link; chamada perdida em cartão (voz e vídeo); mensagem de sistema com ícone pelo assunto; resposta citada na cor de quem foi citado; encaminhada com uma ou duas setas; figurinha inteira (qualquer elemento da casa); digitando; contato com `visto` e `online`.
+- Validação: `npm test` 441 passando (11 casos novos em `tests/telas-diagramar.test.js`). Folha `docs/referencias/telas-detalhe-mensagens*.png` (`node scripts/colecao/folha-telas.js`, depois de `npm run build`).
+- Pendência: revisão pelo usuário. Foto sempre 4:3; sem a barra "N mensagens não lidas" no meio da conversa.

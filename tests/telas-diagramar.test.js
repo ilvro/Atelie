@@ -151,6 +151,137 @@ test('conversa: todos os tipos de mensagem diagramam dentro da caixa', () => {
   assert.ok(txt.includes('digitando…'));
 });
 
+// ── T5: cada tipo de mensagem ────────────────────────────────────────────────
+
+const ALTA = { x: 0, y: 0, w: 720, h: 2600 };
+const so = (msgs, extra) => tela(conversa(msgs, extra), ALTA);
+const icones = (r, nome) => r.primitivas.filter(p => p.tipo === 'icone' && p.nome === nome);
+const CORES_BALAO = [peleDe('tucano', 'claro').cores.balaoEu, peleDe('tucano', 'claro').cores.balaoEle];
+const baloesT5 = r => r.primitivas.filter(p => p.tipo === 'rect' && CORES_BALAO.includes(p.preenche) && p.h > 40 && p.y + p.h < 2600 - 104); // fora o campo do rodapé
+// a barra de status também mostra a hora: procura abaixo dela
+const texto = (r, trecho) => textos(r).find(p => p.y > 40 && p.linhas.some(l => l.texto.includes(trecho)));
+
+test('T5 áudio: forma de onda pela semente, avatar com microfone e duração', () => {
+  const a = so([{ de: 'Mãe', tipo: 'audio', duracao: '0:12', hora: '02:15' }]);
+  const barras = r => r.primitivas.filter(p => p.tipo === 'rect' && p.opacidade === 0.42);
+  assert.ok(barras(a).length >= 30, `barras: ${barras(a).length}`);
+  assert.deepEqual(barras(a), barras(so([{ de: 'Mãe', tipo: 'audio', duracao: '0:12', hora: '02:15' }])), 'determinística');
+  const b = so([{ de: 'Mãe', tipo: 'audio', duracao: '0:12', hora: '02:16' }]);
+  assert.notDeepEqual(barras(a).map(p => p.h), barras(b).map(p => p.h), 'outra mensagem, outra onda');
+  const longo = so([{ de: 'Mãe', tipo: 'audio', duracao: '1:30', hora: '02:15' }]);
+  assert.ok(baloesT5(longo)[0].w > baloesT5(a)[0].w, 'áudio longo é mais largo');
+  assert.equal(icones(a, 'play').length, 1);
+  assert.equal(icones(a, 'microfone').length, 2, 'selo no avatar + botão do rodapé');
+  assert.ok(texto(a, '0:12') && texto(a, '02:15'));
+  // a hora divide a linha com a duração
+  assert.ok(Math.abs(texto(a, '0:12').y + texto(a, '0:12').h - (texto(a, '02:15').y + texto(a, '02:15').h)) < 6);
+  dentro(a, ALTA);
+});
+
+test('T5 foto: encosta no balão; sem legenda a hora vai por cima, com legenda vai na linha', () => {
+  const sem = so([{ de: 'Mãe', tipo: 'foto', imagem: { library: 'casa-foto-x' }, hora: '02:14' }]);
+  const [b] = baloesT5(sem);
+  const img = sem.primitivas.find(p => p.tipo === 'imagem' && p.rotulo === 'foto');
+  assert.ok(Math.abs(img.x - b.x - 5) < 1e-6 && Math.abs(b.x + b.w - (img.x + img.w) - 5) < 1e-6, 'folga fina dos dois lados');
+  const pilula = sem.primitivas.find(p => p.tipo === 'rect' && p.preenche === '#000000' && p.opacidade === 0.42);
+  assert.ok(pilula && pilula.y + pilula.h <= img.y + img.h && pilula.x + pilula.w <= img.x + img.w, 'hora por cima da foto');
+  assert.equal(texto(sem, '02:14').cor, '#ffffff');
+  const com = so([{ de: 'Mãe', tipo: 'foto', imagem: { library: 'casa-foto-x' }, texto: 'achei', hora: '02:14' }]);
+  assert.ok(!com.primitivas.some(p => p.tipo === 'rect' && p.preenche === '#000000'));
+  const leg = texto(com, 'achei');
+  const hr = texto(com, '02:14');
+  assert.ok(Math.abs(leg.y + leg.h - (hr.y + hr.h)) < 2 && hr.x > leg.x + leg.w, 'hora na linha da legenda');
+  dentro(com, ALTA);
+});
+
+test('T5 apagada: itálico com ícone; texto padrão de cada lado', () => {
+  const r = so([{ de: 'Mãe', tipo: 'apagada', hora: '02:16' }, { de: 'eu', tipo: 'apagada', hora: '02:17' }]);
+  assert.ok(texto(r, 'Esta mensagem foi apagada').italico);
+  assert.ok(texto(r, 'Você apagou esta mensagem').italico);
+  assert.equal(icones(r, 'bloqueado').length, 2);
+});
+
+test('T5 sistema: pílula centrada, com ícone pelo assunto', () => {
+  const r = so([
+    { de: 'x', tipo: 'sistema', texto: 'Marcos saiu' },
+    { de: 'x', tipo: 'sistema', texto: 'Número alterado' },
+    { de: 'x', tipo: 'sistema', texto: 'Mensagens temporárias ativadas' },
+    { de: 'x', tipo: 'sistema', texto: 'As mensagens são protegidas com criptografia de ponta a ponta.' },
+  ]);
+  assert.equal(icones(r, 'relogio').length, 1);
+  assert.equal(icones(r, 'cadeado').length, 1);
+  const t = texto(r, 'Marcos saiu');
+  assert.ok(Math.abs(t.x + t.w / 2 - 360) < 20, 'centrada');
+});
+
+test('T5 chamada perdida: ícone num círculo, título e "toque para retornar"; vídeo tem ícone próprio', () => {
+  const r = so([{ de: 'Mãe', tipo: 'chamada-perdida', hora: '02:17' }, { de: 'eu', tipo: 'chamada-perdida', texto: 'Chamada de vídeo não atendida', hora: '02:18' }]);
+  assert.equal(icones(r, 'telefone-perdido').length, 1);
+  assert.equal(icones(r, 'video-perdido').length, 1);
+  assert.ok(texto(r, 'Chamada de voz perdida').peso >= 600);
+  assert.ok(texto(r, 'Toque para retornar') && texto(r, 'Toque para ligar de novo'));
+});
+
+test('T5 localização: mapa com semente e pino; lugar em negrito e endereço', () => {
+  const r = so([
+    { de: 'Mãe', tipo: 'localizacao', texto: 'Capela Velha\nRua das Acácias, 214', hora: '02:18' },
+    { de: 'eu', tipo: 'localizacao', hora: '02:19' },
+  ]);
+  const mapas = r.primitivas.filter(p => p.tipo === 'rect' && p.padrao === 'mapa');
+  assert.equal(mapas.length, 2);
+  assert.notEqual(mapas[0].semente, mapas[1].semente, 'cada mapa é um pedaço de cidade');
+  assert.equal(icones(r, 'pino').length, 2);
+  assert.ok(texto(r, 'Capela Velha').peso >= 600);
+  assert.ok(texto(r, 'Rua das Acácias').peso < 600);
+  dentro(r, ALTA);
+});
+
+test('T5 link: cartão com imagem, título e domínio; a URL entra em cor de link', () => {
+  const r = so([{ de: 'Mãe', tipo: 'link', texto: 'olha isso', link: { url: 'https://folha.test/caso', titulo: 'Estudante some', imagem: { library: 'casa-foto-x' } }, hora: '02:19' }]);
+  assert.ok(r.primitivas.some(p => p.tipo === 'imagem' && p.rotulo === 'link'));
+  assert.ok(texto(r, 'Estudante some').peso >= 700);
+  assert.ok(texto(r, 'folha.test'), 'domínio tirado da URL');
+  assert.equal(texto(r, 'https://folha.test/caso').cor, peleDe('tucano', 'claro').cores.link);
+  const sem = so([{ de: 'Mãe', tipo: 'link', texto: 'veja https://folha.test/caso', link: { url: 'https://folha.test/caso' }, hora: '02:19' }]);
+  assert.equal(textos(sem).filter(p => p.linhas.some(l => l.texto.includes('https://'))).length, 1, 'a URL não repete');
+});
+
+test('T5 resposta citada: barra e nome na cor de quem foi citado; "eu" vira "Você"', () => {
+  const g = { grupo: { nome: 'Turma', membros: [{ nome: 'Bia', cor: '#aa2200' }] } };
+  const r = so([m('eu', 'sim', '02:20', { resposta: { de: 'Bia', texto: 'vem?' } }), m('Bia', 'ok', '02:21', { resposta: { de: 'eu', texto: 'sim' } })], g);
+  const barra = r.primitivas.find(p => p.tipo === 'rect' && p.preenche === '#aa2200' && p.w < 10);
+  assert.ok(barra, 'barra colorida do membro');
+  assert.ok(texto(r, 'Você'));
+});
+
+test('T5 encaminhada: uma seta ou setas duplas', () => {
+  const r = so([m('Mãe', 'a', '02:20', { encaminhada: true }), m('eu', 'b', '02:21', { encaminhada: 'frequente' })]);
+  assert.equal(icones(r, 'encaminhar').length, 1);
+  assert.equal(icones(r, 'encaminhado').length, 1);
+  assert.ok(texto(r, 'Encaminhada com frequência'));
+});
+
+test('T5 figurinha: sem balão, imagem inteira e a hora numa pílula', () => {
+  const r = so([{ de: 'eu', tipo: 'figurinha', imagem: { library: 'casa-carimbo-urgente' }, hora: '02:22' }]);
+  const f = r.primitivas.find(p => p.tipo === 'imagem' && p.rotulo === 'figurinha');
+  assert.equal(f.ajuste, 'conter');
+  assert.ok(Math.abs(f.x + f.w - (720 - 18)) < 1e-6, 'do lado de quem mandou');
+  assert.equal(baloesT5(r).length, 0);
+  assert.ok(texto(r, '02:22').y > f.y + f.h);
+});
+
+test('T5 digitando, não lidas e visto por último', () => {
+  const r = so([m('Mãe', 'oi')], { digitando: 'Mãe', naoLidas: 128 });
+  const pontos = r.primitivas.filter(p => p.tipo === 'rect' && p.w === 12 && p.h === 12);
+  assert.deepEqual(pontos.map(p => p.opacidade), [0.95, 0.6, 0.35]);
+  assert.ok(texto(r, '99+') && texto(r, 'digitando…'));
+  const ct = nome => tela({ tipo: 'conversa', dados: { contato: { nome: 'Rita', ...nome }, mensagens: [] } });
+  assert.ok(texto(ct({ visto: '03:12' }), 'visto por último às 03:12'));
+  assert.ok(texto(ct({ visto: 'ontem às 22:10' }), 'visto por último ontem às 22:10'));
+  assert.ok(texto(ct({ visto: '03:12', online: true }), 'online'));
+  assert.ok(texto(ct({ status: 'no trabalho' }), 'no trabalho'));
+});
+
 test('conversa: escala e peles/temas mudam a medida sem sair da caixa', () => {
   for (const pele of ['tucano', 'correio-azul', 'bolha', 'sms']) {
     for (const tema of ['claro', 'escuro']) {

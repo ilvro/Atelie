@@ -5,12 +5,13 @@
  * Não desenha nada: o render (T3) só pinta as primitivas, na ordem, de baixo para cima.
  *
  * Primitivas (coordenadas absolutas, a partir de `caixa.x`/`caixa.y`):
- *   { tipo: 'rect', x, y, w, h, raio, preenche, traco?, larguraTraco?, opacidade? }
+ *   { tipo: 'rect', x, y, w, h, raio, preenche, traco?, larguraTraco?, opacidade?, cantos?, sombra?, padrao?, semente? }
  *   { tipo: 'caminho', x, y, w, h, d, preenche }          `d` em coordenadas absolutas (rabinho do balão)
  *   { tipo: 'texto', x, y, w, h, tamanho, peso, italico, cor, fonte, align, linhas: [{ texto, x, y }] }
  *       `linhas` em coordenadas relativas à caixa do texto; `y` é a linha de base
  *   { tipo: 'icone', nome, x, y, w, h, cor }
- *   { tipo: 'imagem', x, y, w, h, src, raio, rotulo, preenche }   `src` é null | { library } | { upload }
+ *   { tipo: 'imagem', x, y, w, h, src, raio, rotulo, preenche, ajuste? }   `src` é null | { library } | { upload };
+ *       `ajuste: 'conter'` mostra a imagem inteira (figurinha); sem ele, a imagem cobre a caixa
  *
  * `medir(texto, px, peso?)` dá a largura do texto num corpo (canvas no navegador, aproximação nos testes).
  * Um `medir` de dois argumentos não sabe o peso: o negrito ganha 6% de largura.
@@ -139,17 +140,18 @@ function horaDe(ctx, m, lado) {
   return {
     w,
     h: tam * 1.3,
-    fazer(xDireita, yTopo) {
+    /** `cor` troca a cor da hora (por cima de uma foto, numa pílula); o visto lido mantém a sua. */
+    fazer(xDireita, yTopo, { cor } = {}) {
       const out = [];
       let x = xDireita;
       if (estado) {
         x -= tamIcone;
-        const corIc = c.horaEu ? c.horaEu : estado === 'lida' ? c.vistoLido : c.visto;
+        const corIc = cor ? (estado === 'lida' && !c.horaEu ? c.vistoLido : cor) : c.horaEu ? c.horaEu : estado === 'lida' ? c.vistoLido : c.visto;
         out.push(icone(ICONE_ESTADO[estado], x, yTopo + (tam * 1.3 - tamIcone) / 2, tamIcone, corIc));
         x -= txt ? 4 * u : 0;
       }
       if (txt) {
-        const b = bloco(ctx, txt, { w: wTxt + 1, tamanho: tam, cor: lado === 'eu' && c.horaEu ? c.horaEu : c.hora, lh: 1.3 });
+        const b = bloco(ctx, txt, { w: wTxt + 1, tamanho: tam, cor: cor ?? (lado === 'eu' && c.horaEu ? c.horaEu : c.hora), lh: 1.3 });
         out.push(b.fazer(x - wTxt, yTopo));
       }
       return out;
@@ -157,14 +159,56 @@ function horaDe(ctx, m, lado) {
   };
 }
 
-/** Conteúdo próprio de cada tipo de mensagem. Devolve `{ w, h, fazer(x, y, largura), horaInline?: bool }`. */
-function conteudoDaMensagem(ctx, m, lado, { larguraMax, alturaMax }) {
+/** Semente de 32 bits a partir de um texto (forma de onda, mapa): a mesma mensagem dá sempre o mesmo desenho. */
+function sementeDe(str) {
+  let h = 2166136261;
+  for (const ch of String(str)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return h || 1;
+}
+
+function sorteio(semente) {
+  let s = semente >>> 0 || 1;
+  return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+}
+
+const segundosDe = dur => String(dur ?? '0:00').split(':').map(Number).reduce((acc, n) => acc * 60 + (Number.isFinite(n) ? n : 0), 0);
+
+/** Ícone de um aviso de sistema pelo assunto (mensagens temporárias, criptografia). */
+function iconeDoSistema(txt) {
+  const s = String(txt ?? '').toLowerCase();
+  if (/tempor/.test(s)) return 'relogio';
+  if (/criptograf|ponta a ponta|segurança/.test(s)) return 'cadeado';
+  return null;
+}
+
+/** Avatar redondo de quem mandou: a foto do contato, ou a inicial na cor do remetente; o "eu" ganha a silhueta. */
+function avatarDe(ctx, de, x, y, d) {
+  const { c, tela } = ctx;
+  const dados = tela.dados;
+  if (de === 'eu') return [circulo(x, y, d, c.avatar ?? c.barraCitacao), icone('pessoa', x + d * 0.2, y + d * 0.2, d * 0.6, '#ffffff')];
+  if (!dados.grupo && dados.contato?.avatar) return [{ tipo: 'imagem', x, y, w: d, h: d, src: dados.contato.avatar, raio: d / 2, rotulo: 'avatar', preenche: c.separador }];
+  const cor = dados.grupo ? corDoRemetente(de, dados.grupo.membros) : (c.avatar ?? c.barraCitacao);
+  return [circulo(x, y, d, cor), centrado(bloco(ctx, inicial(de), { w: d, tamanho: d * 0.44, peso: 700, cor: '#ffffff', lh: 1.1 }), x, d, y + d / 2 - d * 0.24)];
+}
+
+/**
+ * Conteúdo próprio de cada tipo de mensagem. Devolve `{ w, h, fazer(x, y, largura), ultima?, cortadas? }` e,
+ * conforme o tipo:
+ *   `justo`      a mídia encosta na borda do balão (folga fina); o texto dentro dela se recua sozinho (`recuo`);
+ *   `horaSobre`  sem texto embaixo da mídia, a hora vai por cima dela, numa pílula escura;
+ *   `semBalao`   figurinha: só a imagem, com a hora numa pílula embaixo;
+ *   `ultima`     largura até o fim da última linha (com o recuo), para a hora caber ao lado.
+ */
+function conteudoDaMensagem(ctx, m, lado, { larguraMax, alturaMax, recuo, semente }) {
   const { p, u, c } = ctx;
   const cor = lado === 'eu' ? c.textoEu : c.textoEle;
-  const suave = c.hora;
+  const suave = lado === 'eu' && c.horaEu ? c.horaEu : c.hora;
   const tam = p.tamanho * u;
   const tipo = m.tipo ?? 'texto';
   const maxLinhas = alturaMax === Infinity ? Infinity : linhasQueCabem(alturaMax, tam, p.alturaLinha);
+  const corLink = (lado === 'eu' && c.linkEu) || c.link || c.barraCitacao;
+  const raioMidia = Math.max(4 * u, p.raioBalao * u - (p.padMidia ?? 5) * u);
+  const fundoMidia = lado === 'eu' ? c.citacaoEu : c.citacaoEle;
 
   const textoSimples = (str, extra = {}) => bloco(ctx, str, { w: larguraMax, tamanho: tam, cor, maxLinhas, ...extra });
 
@@ -172,174 +216,265 @@ function conteudoDaMensagem(ctx, m, lado, { larguraMax, alturaMax }) {
     const b = textoSimples(m.texto);
     return { w: b.w, h: b.h, cortadas: b.cortadas, ultima: b.ultima, fazer: (x, y) => [b.fazer(x, y)] };
   }
+
   if (tipo === 'apagada') {
     const str = m.texto || (lado === 'eu' ? 'Você apagou esta mensagem' : 'Esta mensagem foi apagada');
-    const ic = tam * 1.05;
-    const b = bloco(ctx, str, { w: larguraMax - ic - 8 * u, tamanho: tam, cor: suave, italico: true, maxLinhas: 3 });
+    const ic = tam * 0.95;
+    const gap = 8 * u;
+    const b = bloco(ctx, str, { w: larguraMax - ic - gap, tamanho: tam, cor: suave, italico: true, maxLinhas: 3 });
     const h = Math.max(b.h, ic);
     return {
-      w: ic + 8 * u + b.w, h,
-      fazer: (x, y) => [icone('bloqueado', x, y + (h - ic) / 2, ic, suave), b.fazer(x + ic + 8 * u, y + (h - b.h) / 2)],
+      w: ic + gap + b.w, h, ultima: ic + gap + b.ultima,
+      fazer: (x, y) => [icone('bloqueado', x, y + (tam * p.alturaLinha - ic) / 2, ic, suave), b.fazer(x + ic + gap, y)],
     };
   }
+
   if (tipo === 'audio') {
-    const w = Math.min(larguraMax, 400 * u);
-    const h = 64 * u;
-    const dur = bloco(ctx, m.duracao ?? '0:00', { w: 120 * u, tamanho: p.tamanhoHora * u, cor: suave, lh: 1.2 });
+    // [avatar com microfone] [play] [onda ··········]
+    //                                 0:47          02:04 ✓✓
+    const seg = segundosDe(m.duracao);
+    const w = Math.min(larguraMax, (380 + Math.min(100, seg * 1.2)) * u);
+    const av = 76 * u;
+    const ondaH = 40 * u;
+    const corAtiva = lado === 'eu' && c.horaEu ? c.textoEu : c.icone;
+    const corBolinha = lado === 'eu' && c.horaEu ? c.textoEu : c.barraCitacao;
+    const dur = bloco(ctx, m.duracao ?? '0:00', { w: 120 * u, tamanho: p.tamanhoHora * u, cor: suave, lh: 1.3 });
+    const h = Math.max(av, ondaH + 8 * u + dur.h);
+    const xPlay = av + 14 * u;
+    const xOnda = xPlay + 44 * u;
     return {
-      w, h,
+      w, h, ultima: xOnda + dur.w,
       fazer: (x, y, iw) => {
         const largura = Math.max(w, iw);
-        const trilhaX = x + 64 * u;
-        const trilhaW = largura - 64 * u - dur.w - 12 * u;
-        return [
-          circulo(x, y, h, c.barraCitacao),
-          icone('play', x + h * 0.27, y + h * 0.27, h * 0.46, '#ffffff'),
-          rect(trilhaX, y + h / 2 - 2 * u, Math.max(0, trilhaW), 4 * u, suave, 2 * u, { opacidade: 0.5 }),
-          circulo(trilhaX, y + h / 2 - 7 * u, 14 * u, c.barraCitacao),
-          dur.fazer(x + largura - dur.w, y + h - dur.h - 2 * u),
-        ];
-      },
-    };
-  }
-  if (tipo === 'foto') {
-    const w = Math.min(larguraMax, 440 * u);
-    const hImg = w * 0.75;
-    const leg = m.texto ? textoSimples(m.texto, { w, maxLinhas: Math.min(maxLinhas, 4) }) : null;
-    const gap = leg ? 8 * u : 0;
-    return {
-      w: Math.max(w, leg?.w ?? 0), h: hImg + gap + (leg?.h ?? 0), semHoraInline: true,
-      fazer: (x, y) => [
-        { tipo: 'imagem', x, y, w, h: hImg, src: m.imagem ?? null, raio: p.raioBalao * u * 0.6, rotulo: 'foto', preenche: c.separador },
-        ...(leg ? [leg.fazer(x, y + hImg + gap)] : []),
-      ],
-    };
-  }
-  if (tipo === 'chamada-perdida') {
-    const ic = tam * 1.2;
-    const b = bloco(ctx, m.texto || 'Chamada de voz perdida', { w: larguraMax - ic - 8 * u, tamanho: tam, cor, maxLinhas: 2 });
-    const h = Math.max(b.h, ic);
-    return {
-      w: ic + 8 * u + b.w, h,
-      fazer: (x, y) => [icone('telefone-perdido', x, y + (h - ic) / 2, ic, '#d93025'), b.fazer(x + ic + 8 * u, y + (h - b.h) / 2)],
-    };
-  }
-  if (tipo === 'localizacao') {
-    const w = Math.min(larguraMax, 440 * u);
-    const hMapa = w * 0.5;
-    const end = m.texto ? textoSimples(m.texto, { w, maxLinhas: Math.min(maxLinhas, 3) }) : null;
-    const gap = end ? 8 * u : 0;
-    return {
-      w: Math.max(w, end?.w ?? 0), h: hMapa + gap + (end?.h ?? 0), semHoraInline: true,
-      fazer: (x, y) => [
-        rect(x, y, w, hMapa, ctx.p.tema === 'escuro' ? '#252b2f' : '#e4e9e1', p.raioBalao * u * 0.6, { padrao: 'mapa', corPadrao: ctx.p.tema === 'escuro' ? '#3a4247' : '#ffffff' }),
-        icone('pino', x + w / 2 - 22 * u, y + hMapa / 2 - 40 * u, 44 * u, '#d93025'),
-        ...(end ? [end.fazer(x, y + hMapa + gap)] : []),
-      ],
-    };
-  }
-  if (tipo === 'link') {
-    const w = Math.min(larguraMax, 440 * u);
-    const imgH = m.link?.imagem ? w * 0.5 : 0;
-    const titulo = m.link?.titulo ? bloco(ctx, m.link.titulo, { w: w - 24 * u, tamanho: tam, peso: 700, cor, maxLinhas: 2 }) : null;
-    const dom = m.link?.dominio || m.link?.url ? bloco(ctx, m.link.dominio ?? m.link.url, { w: w - 24 * u, tamanho: p.tamanhoHora * u, cor: suave, maxLinhas: 1, lh: 1.25 }) : null;
-    const corpo = m.texto ? textoSimples(m.texto, { w, maxLinhas: Math.min(maxLinhas, 4) }) : null;
-    const hCartao = imgH + 12 * u + (titulo?.h ?? 0) + (titulo && dom ? 4 * u : 0) + (dom?.h ?? 0) + 12 * u;
-    const gap = corpo ? 8 * u : 0;
-    return {
-      w: Math.max(w, corpo?.w ?? 0), h: hCartao + gap + (corpo?.h ?? 0), semHoraInline: true,
-      fazer: (x, y) => {
-        const out = [rect(x, y, w, hCartao, lado === 'eu' ? c.citacaoEu : c.citacaoEle, p.raioBalao * u * 0.5)];
-        let yy = y;
-        if (imgH) out.push({ tipo: 'imagem', x, y, w, h: imgH, src: m.link.imagem, raio: p.raioBalao * u * 0.5, rotulo: 'link', preenche: c.separador });
-        yy += imgH + 12 * u;
-        if (titulo) { out.push(titulo.fazer(x + 12 * u, yy)); yy += titulo.h + (dom ? 4 * u : 0); }
-        if (dom) out.push(dom.fazer(x + 12 * u, yy));
-        if (corpo) out.push(corpo.fazer(x, y + hCartao + gap));
+        const ondaW = largura - xOnda - 4 * u;
+        const yOnda = y + 6 * u;
+        const out = [...avatarDe(ctx, m.de, x, y + (h - av) / 2, av)];
+        // selo do microfone no canto do avatar
+        const selo = 30 * u;
+        const sx = x + av - selo + 4 * u;
+        const sy = y + (h - av) / 2 + av - selo + 2 * u;
+        out.push(circulo(sx - 2 * u, sy - 2 * u, selo + 4 * u, lado === 'eu' ? c.balaoEu : c.balaoEle));
+        out.push(icone('microfone', sx, sy, selo, m.estado === 'lida' ? (c.vistoLido ?? corBolinha) : corBolinha));
+        out.push(icone('play', x + xPlay, yOnda + ondaH / 2 - 20 * u, 40 * u, corAtiva));
+        // a onda: barras finas, suavizadas, com ataque e cauda; a semente é a da mensagem
+        const rnd = sorteio(semente);
+        const passo = 7 * u;
+        const barra = 3.6 * u;
+        const n = Math.max(8, Math.floor(ondaW / passo));
+        let v = rnd();
+        for (let i = 0; i < n; i++) {
+          v = v * 0.45 + rnd() * 0.55;
+          const t = i / (n - 1);
+          const envelope = Math.min(1, t * 6 + 0.25) * Math.min(1, (1 - t) * 4 + 0.35);
+          const amp = Math.max(0.12, Math.pow(v, 1.4) * envelope);
+          const bh = Math.max(barra, amp * ondaH);
+          out.push(rect(x + xOnda + i * passo, yOnda + (ondaH - bh) / 2, barra, bh, corAtiva, barra / 2, { opacidade: 0.42 }));
+        }
+        out.push(circulo(x + xOnda - 6 * u, yOnda + ondaH / 2 - 8 * u, 16 * u, corBolinha));
+        out.push(dur.fazer(x + xOnda, y + h - dur.h));
         return out;
       },
     };
   }
-  // figurinha: sem balão, só a imagem.
-  const lado2 = Math.min(larguraMax, 200 * u);
+
+  if (tipo === 'foto') {
+    const w = Math.min(larguraMax, 480 * u);
+    const hImg = Math.round(w * 0.78);
+    const leg = m.texto ? textoSimples(m.texto, { w: w - 2 * recuo, maxLinhas: Math.min(maxLinhas, 6) }) : null;
+    const gap = leg ? 10 * u : 0;
+    return {
+      w, h: hImg + gap + (leg?.h ?? 0), justo: true, horaSobre: !leg,
+      ultima: leg ? recuo + leg.ultima : undefined,
+      cortadas: leg?.cortadas ?? 0,
+      fazer: (x, y, iw) => [
+        { tipo: 'imagem', x, y, w: iw, h: hImg, src: m.imagem ?? null, raio: raioMidia, rotulo: 'foto', preenche: fundoMidia },
+        ...(leg ? [leg.fazer(x + recuo, y + hImg + gap)] : []),
+      ],
+    };
+  }
+
+  if (tipo === 'chamada-perdida') {
+    const video = /v[íi]deo/i.test(m.texto ?? '');
+    const titulo = m.texto || (lado === 'eu' ? 'Chamada de voz não atendida' : 'Chamada de voz perdida');
+    const d = 64 * u;
+    const gap = 14 * u;
+    const tt = bloco(ctx, titulo, { w: larguraMax - d - gap, tamanho: tam * 0.95, peso: 600, cor, maxLinhas: 2, lh: 1.25 });
+    const sub = bloco(ctx, lado === 'eu' ? 'Toque para ligar de novo' : 'Toque para retornar', { w: larguraMax - d - gap, tamanho: p.tamanhoHora * u * 1.05, cor: suave, maxLinhas: 1, lh: 1.3 });
+    const hTexto = tt.h + 2 * u + sub.h;
+    const h = Math.max(d, hTexto);
+    return {
+      w: d + gap + Math.max(tt.w, sub.w), h, ultima: d + gap + sub.w,
+      fazer: (x, y) => [
+        circulo(x, y + (h - d) / 2, d, fundoMidia),
+        icone(video ? 'video-perdido' : 'telefone-perdido', x + d * 0.22, y + (h - d) / 2 + d * 0.22, d * 0.56, c.perdida ?? '#d93025'),
+        tt.fazer(x + d + gap, y + (h - hTexto) / 2),
+        sub.fazer(x + d + gap, y + (h - hTexto) / 2 + tt.h + 2 * u),
+      ],
+    };
+  }
+
+  if (tipo === 'localizacao') {
+    // primeira linha do texto em negrito quando há mais de uma (nome do lugar + endereço)
+    const w = Math.min(larguraMax, 480 * u);
+    const hMapa = Math.round(w * 0.52);
+    const partes = String(m.texto ?? '').split(/\r\n|\r|\n/).map(s => s.trim()).filter(Boolean);
+    const lugar = partes.length > 1 ? bloco(ctx, partes[0], { w: w - 2 * recuo, tamanho: tam, peso: 600, cor, maxLinhas: 2 }) : null;
+    const resto = partes.length > 1 ? partes.slice(1).join(' ') : partes[0];
+    const end = resto ? bloco(ctx, resto, { w: w - 2 * recuo, tamanho: lugar ? p.tamanhoHora * u * 1.1 : tam, cor: lugar ? suave : cor, maxLinhas: 3, lh: lugar ? 1.3 : p.alturaLinha }) : null;
+    const gap = lugar || end ? 10 * u : 0;
+    const hTexto = (lugar?.h ?? 0) + (end?.h ?? 0);
+    const escuro = p.tema === 'escuro';
+    return {
+      w, h: hMapa + gap + hTexto, justo: true, horaSobre: !hTexto,
+      ultima: end ? recuo + end.ultima : lugar ? recuo + lugar.ultima : undefined,
+      fazer: (x, y, iw) => {
+        const pino = 52 * u;
+        const cx = x + iw / 2;
+        const cy = y + hMapa / 2;
+        const out = [
+          rect(x, y, iw, hMapa, escuro ? '#252b2f' : '#e8ebe3', raioMidia, { padrao: 'mapa', corPadrao: escuro ? '#3a4247' : '#ffffff', semente }),
+          rect(cx - 13 * u, cy - 4 * u, 26 * u, 9 * u, '#000000', 5 * u, { opacidade: 0.22 }),
+          icone('pino', cx - pino / 2, cy - pino + 4 * u, pino, c.perdida ?? '#d93025'),
+        ];
+        let yy = y + hMapa + gap;
+        if (lugar) { out.push(lugar.fazer(x + recuo, yy)); yy += lugar.h; }
+        if (end) out.push(end.fazer(x + recuo, yy));
+        return out;
+      },
+    };
+  }
+
+  if (tipo === 'link') {
+    const w = Math.min(larguraMax, 480 * u);
+    const pad = 14 * u;
+    const imgH = m.link?.imagem ? Math.round(w * 0.5) : 0;
+    const titulo = m.link?.titulo ? bloco(ctx, m.link.titulo, { w: w - 2 * pad, tamanho: tam * 0.95, peso: 700, cor, maxLinhas: 2, lh: 1.25 }) : null;
+    const dominio = m.link?.dominio || (m.link?.url ? m.link.url.replace(/^\w+:\/\//, '').split('/')[0] : '');
+    const dom = dominio ? bloco(ctx, dominio, { w: w - 2 * pad, tamanho: p.tamanhoHora * u, cor: suave, maxLinhas: 1, lh: 1.3 }) : null;
+    const hCartao = imgH + pad + (titulo?.h ?? 0) + (titulo && dom ? 4 * u : 0) + (dom?.h ?? 0) + pad;
+    const corpo = m.texto ? textoSimples(m.texto, { w: w - 2 * recuo, maxLinhas: Math.min(maxLinhas, 5) }) : null;
+    const url = m.link?.url && !(m.texto ?? '').includes(m.link.url)
+      ? bloco(ctx, m.link.url, { w: w - 2 * recuo, tamanho: tam * 0.92, cor: corLink, maxLinhas: 2 })
+      : null;
+    const gap = corpo || url ? 10 * u : 0;
+    const ult = url ?? corpo;
+    return {
+      w, h: hCartao + gap + (corpo?.h ?? 0) + (url?.h ?? 0), justo: true,
+      ultima: ult ? recuo + ult.ultima : undefined,
+      fazer: (x, y, iw) => {
+        const out = [rect(x, y, iw, hCartao, fundoMidia, raioMidia)];
+        if (imgH) out.push({ tipo: 'imagem', x, y, w: iw, h: imgH, src: m.link.imagem, raio: raioMidia, rotulo: 'link', preenche: c.separador });
+        let yy = y + imgH + pad;
+        if (titulo) { out.push(titulo.fazer(x + pad, yy)); yy += titulo.h + (dom ? 4 * u : 0); }
+        if (dom) out.push(dom.fazer(x + pad, yy));
+        yy = y + hCartao + gap;
+        if (corpo) { out.push(corpo.fazer(x + recuo, yy)); yy += corpo.h; }
+        if (url) out.push(url.fazer(x + recuo, yy));
+        return out;
+      },
+    };
+  }
+
+  // figurinha: sem balão, só a imagem (um elemento ou foto da casa).
+  const lado2 = Math.min(larguraMax, 220 * u);
   return {
-    w: lado2, h: lado2, semBalao: true, semHoraInline: true,
-    fazer: (x, y) => [{ tipo: 'imagem', x, y, w: lado2, h: lado2, src: m.imagem ?? null, raio: 0, rotulo: 'figurinha', preenche: null }],
+    w: lado2, h: lado2, semBalao: true,
+    fazer: (x, y) => [{ tipo: 'imagem', x, y, w: lado2, h: lado2, src: m.imagem ?? null, raio: 0, rotulo: 'figurinha', preenche: null, ajuste: 'conter' }],
   };
 }
 
 /** Um balão: `{ w, h, semBalao, cortadas, fazer(x, y) }` com `x` na esquerda do balão. */
-function balao(ctx, m, { lado, nomeVisivel, rabinho, continua = false, larguraCorpo, alturaMax }) {
+function balao(ctx, m, { lado, nomeVisivel, rabinho, continua = false, larguraCorpo, alturaMax, semente }) {
   const { p, u, c } = ctx;
   const padH = p.padH * u;
   const padV = p.padV * u;
+  const J = (p.padMidia ?? 5) * u; // folga fina em volta da mídia
   const maxBalao = larguraCorpo * p.larguraBalao;
   const maxInterno = maxBalao - 2 * padH;
-  const tipo = m.tipo ?? 'texto';
   const linhas = []; // cabeçalhos do balão: nome, encaminhada, resposta
   const tamNome = p.tamanhoNome * u;
   const tamHora = p.tamanhoHora * u;
+  const grupo = ctx.tela.dados.grupo;
 
-  let nome = null;
   if (nomeVisivel) {
-    nome = bloco(ctx, m.de, { w: maxInterno, tamanho: tamNome, peso: 700, cor: corDoRemetente(m.de, ctx.tela.dados.grupo?.membros), maxLinhas: 1, lh: 1.2 });
-    linhas.push({ h: nome.h + 2 * u, w: nome.w, fazer: (x, y) => [nome.fazer(x, y)] });
+    const nome = bloco(ctx, m.de, { w: maxInterno, tamanho: tamNome, peso: 700, cor: corDoRemetente(m.de, grupo?.membros), maxLinhas: 1, lh: 1.2 });
+    linhas.push({ h: nome.h + 4 * u, w: nome.w, fazer: (x, y) => [nome.fazer(x, y)] });
   }
   if (m.encaminhada) {
     const txt = m.encaminhada === 'frequente' ? 'Encaminhada com frequência' : 'Encaminhada';
-    const ic = tamHora * 1.1;
-    const b = bloco(ctx, txt, { w: maxInterno - ic - 4 * u, tamanho: tamHora, cor: c.hora, italico: true, lh: 1.25, maxLinhas: 1 });
-    linhas.push({ h: Math.max(b.h, ic) + 4 * u, w: ic + 4 * u + b.w, fazer: (x, y) => [icone('encaminhado', x, y, ic, c.hora), b.fazer(x + ic + 4 * u, y)] });
+    const ic = tamHora * 1.15;
+    const corEnc = lado === 'eu' && c.horaEu ? c.horaEu : c.hora;
+    const b = bloco(ctx, txt, { w: maxInterno - ic - 4 * u, tamanho: tamHora * 1.05, cor: corEnc, italico: true, lh: 1.25, maxLinhas: 1 });
+    linhas.push({
+      h: Math.max(b.h, ic) + 4 * u, w: ic + 4 * u + b.w,
+      fazer: (x, y) => [icone(m.encaminhada === 'frequente' ? 'encaminhado' : 'encaminhar', x, y + (b.h - ic) / 2, ic, corEnc), b.fazer(x + ic + 4 * u, y)],
+    });
   }
   if (m.resposta) {
-    const rn = bloco(ctx, m.resposta.de, { w: maxInterno - 20 * u, tamanho: tamNome, peso: 700, cor: c.barraCitacao, maxLinhas: 1, lh: 1.2 });
-    const rt = bloco(ctx, m.resposta.texto ?? '', { w: maxInterno - 20 * u, tamanho: tamHora * 1.2, cor: lado === 'eu' ? c.textoEu : c.textoEle, maxLinhas: 2, lh: 1.25 });
-    const h = 8 * u + rn.h + rt.h + 8 * u;
-    const wNat = Math.max(rn.w, rt.w) + 20 * u;
+    // a citação leva a cor de quem foi citado (no grupo, a do membro); "eu" vira "Você"
+    const deCitado = m.resposta.de === 'eu' ? 'Você' : m.resposta.de;
+    const corCitada = m.resposta.de === 'eu' ? (c.citacaoVoce ?? c.barraCitacao)
+      : grupo ? corDoRemetente(m.resposta.de, grupo.membros) : c.barraCitacao;
+    const rn = bloco(ctx, deCitado, { w: maxInterno - 24 * u, tamanho: tamNome, peso: 700, cor: lado === 'eu' && c.horaEu ? c.textoEu : corCitada, maxLinhas: 1, lh: 1.2 });
+    const rt = bloco(ctx, m.resposta.texto ?? '', { w: maxInterno - 24 * u, tamanho: tamHora * 1.2, cor: lado === 'eu' && c.horaEu ? c.horaEu : c.hora, maxLinhas: 2, lh: 1.25 });
+    const h = 10 * u + rn.h + 2 * u + rt.h + 10 * u;
     linhas.push({
-      h: h + 6 * u, w: wNat, estica: true,
+      h: h + 8 * u, w: Math.max(rn.w, rt.w) + 24 * u,
       fazer: (x, y, iw) => [
-        rect(x, y, iw, h, lado === 'eu' ? c.citacaoEu : c.citacaoEle, 8 * u),
-        rect(x, y, 5 * u, h, c.barraCitacao, 2 * u),
-        rn.fazer(x + 14 * u, y + 8 * u),
-        rt.fazer(x + 14 * u, y + 8 * u + rn.h),
+        rect(x, y, iw, h, lado === 'eu' ? c.citacaoEu : c.citacaoEle, 10 * u),
+        rect(x, y, 6 * u, h, lado === 'eu' && c.horaEu ? c.textoEu : corCitada, 0, { cantos: [10 * u, 0, 0, 10 * u] }),
+        rn.fazer(x + 18 * u, y + 10 * u),
+        rt.fazer(x + 18 * u, y + 12 * u + rn.h),
       ],
     });
   }
 
   const hora = horaDe(ctx, m, lado);
   const folgaFixa = linhas.reduce((s, l) => s + l.h, 0);
-  const alturaConteudo = (alturaMax === Infinity ? Infinity : alturaMax - 2 * padV - folgaFixa - hora.h);
-  const cont = conteudoDaMensagem(ctx, m, lado, { larguraMax: maxInterno, alturaMax: alturaConteudo });
+  const recuo = padH - J;
+  const provavelJusto = ['foto', 'localizacao', 'link'].includes(m.tipo);
+  const padC = provavelJusto ? J : padH;
+  const alturaConteudo = alturaMax === Infinity ? Infinity : alturaMax - 2 * padV - folgaFixa - hora.h;
+  const cont = conteudoDaMensagem(ctx, m, lado, { larguraMax: maxBalao - 2 * padC, alturaMax: alturaConteudo, recuo, semente });
   const gapHora = 6 * u;
-  const inline = !cont.semHoraInline && cont.ultima !== undefined && cont.ultima + gapHora * 2 + hora.w <= maxInterno;
+  const sobre = Boolean(cont.horaSobre);
+  const inline = !sobre && cont.ultima !== undefined && padC + cont.ultima + gapHora * 2 + hora.w + padH <= maxBalao;
   const wLinhas = Math.max(0, ...linhas.map(l => l.w));
-  const wHoraLinha = hora.w;
-  let wInterno;
-  let hCont = cont.h;
-  if (inline) {
-    wInterno = Math.max(wLinhas, cont.w, cont.ultima + gapHora * 2 + hora.w);
-  } else {
-    wInterno = Math.max(wLinhas, cont.w, wHoraLinha);
-    hCont += 2 * u + hora.h;
-  }
-  wInterno = Math.min(wInterno, maxInterno);
-  const hTotal = padV * 2 + folgaFixa + hCont;
+
+  let wTotal = Math.max(cont.w + 2 * padC, linhas.length ? wLinhas + 2 * padH : 0, sobre ? 0 : hora.w + 2 * padH);
+  if (inline) wTotal = Math.max(wTotal, padC + cont.ultima + gapHora * 2 + hora.w + padH);
+  wTotal = Math.min(wTotal, maxBalao);
+  const topo = linhas.length ? padV + folgaFixa : (cont.justo ? J : padV);
+  const fundo = sobre ? J : padV;
+  const hHoraLinha = inline || sobre ? 0 : 2 * u + hora.h;
+  const hTotal = topo + cont.h + hHoraLinha + fundo;
   const semBalao = Boolean(cont.semBalao);
-  const wTotal = semBalao ? Math.max(cont.w, hora.w) : wInterno + 2 * padH;
+
+  if (semBalao) {
+    const pilulaW = hora.w + 20 * u;
+    const pilulaH = hora.h + 8 * u;
+    const w = Math.max(cont.w, pilulaW);
+    return {
+      w, h: cont.h + 6 * u + pilulaH, semBalao, cortadas: 0,
+      fazer(x, y) {
+        const xc = lado === 'eu' ? x + w - cont.w : x;
+        const xp = lado === 'eu' ? x + w - pilulaW : x + cont.w - pilulaW;
+        return [
+          ...cont.fazer(xc, y, cont.w),
+          rect(xp, y + cont.h + 6 * u, pilulaW, pilulaH, c.separador, pilulaH / 2, { opacidade: 0.92 }),
+          ...hora.fazer(xp + pilulaW - 10 * u, y + cont.h + 10 * u, { cor: c.textoSeparador }),
+        ];
+      },
+    };
+  }
 
   return {
     w: wTotal,
-    h: semBalao ? cont.h + 2 * u + hora.h : hTotal,
+    h: hTotal,
     semBalao,
     cortadas: cont.cortadas ?? 0,
     fazer(x, y) {
       const out = [];
-      if (semBalao) {
-        out.push(...cont.fazer(x, y, wTotal));
-        out.push(...hora.fazer(x + wTotal, y + cont.h + 2 * u));
-        return out;
-      }
       const cor = lado === 'eu' ? c.balaoEu : c.balaoEle;
       const raio = Math.min(p.raioBalao * u, hTotal / 2);
       const extra = {};
@@ -354,16 +489,26 @@ function balao(ctx, m, { lado, nomeVisivel, rabinho, continua = false, larguraCo
       out.push(rect(x, y, wTotal, hTotal, cor, raio, extra));
       if (rabinho && p.estiloRabinho !== 'nenhum') out.push(rabinhoDo(p, u, lado, x, y, wTotal, hTotal, raio, cor));
       let yy = y + padV;
-      const xi = x + padH;
       for (const l of linhas) {
-        out.push(...l.fazer(xi, yy, wInterno));
+        out.push(...l.fazer(x + padH, yy, wTotal - 2 * padH));
         yy += l.h;
       }
-      out.push(...cont.fazer(xi, yy, wInterno));
-      if (inline) {
-        out.push(...hora.fazer(xi + wInterno, y + hTotal - padV - hora.h));
+      if (!linhas.length) yy = y + topo;
+      const iw = wTotal - 2 * padC;
+      out.push(...cont.fazer(x + padC, yy, iw));
+      const direita = x + wTotal - padH;
+      if (sobre) {
+        // sem legenda: a hora vai por cima da mídia, numa pílula escura
+        const pw = hora.w + 20 * u;
+        const ph = hora.h + 8 * u;
+        const px = x + wTotal - padC - pw - 10 * u;
+        const py = yy + cont.h - ph - 10 * u;
+        out.push(rect(px, py, pw, ph, '#000000', ph / 2, { opacidade: 0.42 }));
+        out.push(...hora.fazer(px + pw - 10 * u, py + 4 * u, { cor: '#ffffff' }));
+      } else if (inline) {
+        out.push(...hora.fazer(direita, y + hTotal - padV - hora.h));
       } else {
-        out.push(...hora.fazer(xi + wInterno, yy + cont.h + 2 * u));
+        out.push(...hora.fazer(direita, yy + cont.h + 2 * u));
       }
       return out;
     },
@@ -396,16 +541,38 @@ function rabinhoDo(p, u, lado, x, y, w, h, raio, cor) {
   return { tipo: 'caminho', x: x0, y: yb - alto, w: x1 - x0, h: alto + rb * 0.05, d, preenche: cor };
 }
 
-function pilula(ctx, str, { fundo, cor, larguraMax }) {
+function pilula(ctx, str, { fundo, cor, larguraMax, ic = null }) {
   const { p, u } = ctx;
   const tam = p.tamanhoHora * u * 1.1;
-  const b = bloco(ctx, str, { w: larguraMax - 32 * u, tamanho: tam, cor, align: 'center', lh: 1.3 });
-  const w = b.w + 32 * u;
+  const tamIc = ic ? tam * 1.05 : 0;
+  const gapIc = ic ? 8 * u : 0;
+  const b = bloco(ctx, str, { w: larguraMax - 32 * u - tamIc - gapIc, tamanho: tam, cor, align: 'center', lh: 1.3 });
+  const w = b.w + tamIc + gapIc + 32 * u;
   const h = b.h + 16 * u;
   return {
     w, h, cortadas: 0, semBalao: true,
-    fazer: (xCentro, y) => [rect(xCentro - w / 2, y, w, h, fundo, Math.min(h / 2, 18 * u)), b.fazer(xCentro - w / 2 + 16 * u, y + 8 * u)],
+    fazer: (xCentro, y) => {
+      const x = xCentro - w / 2;
+      const out = [rect(x, y, w, h, fundo, Math.min(h / 2, 18 * u))];
+      if (ic) out.push(icone(ic, x + 16 * u, y + 8 * u + (tam * 1.3 - tamIc) / 2, tamIc, cor));
+      out.push(b.fazer(x + 16 * u + tamIc + gapIc, y + 8 * u));
+      return out;
+    },
   };
+}
+
+/** A linha de baixo do nome no cabeçalho: digitando > online > visto por último > status livre. */
+function statusDoContato(dados) {
+  const grupo = dados.grupo;
+  if (dados.digitando) return grupo ? `${dados.digitando} digitando…` : 'digitando…';
+  if (grupo) return (grupo.membros ?? []).map(m => (m.nome === 'eu' ? 'Você' : m.nome)).join(', ');
+  const ct = dados.contato;
+  if (ct.online) return 'online';
+  if (ct.visto) {
+    const v = ct.visto.trim();
+    return /^\d{1,2}:\d{2}$/.test(v) ? `visto por último às ${v}` : `visto por último ${v}`;
+  }
+  return ct.status;
 }
 
 function cabecalhoConversa(ctx, dados, caixa) {
@@ -444,8 +611,7 @@ function cabecalhoConversa(ctx, dados, caixa) {
     out.push(icone(nomeIc, xi, cy - 14 * u, 28 * u, c.textoTopo));
   }
   const larguraTexto = Math.max(40 * u, xi - 8 * u - x);
-  const status = dados.digitando ? (grupo ? `${dados.digitando} digitando…` : 'digitando…')
-    : grupo ? (grupo.membros ?? []).map(m => m.nome).join(', ') : dados.contato.status;
+  const status = statusDoContato(dados);
   const tn = bloco(ctx, nome, { w: larguraTexto, tamanho: 30 * u, peso: 700, cor: c.textoTopo, maxLinhas: 1, lh: 1.2 });
   const ts = status ? bloco(ctx, status, { w: larguraTexto, tamanho: 22 * u, cor: c.textoTopoSuave, maxLinhas: 1, lh: 1.2 }) : null;
   const hTexto = tn.h + (ts?.h ?? 0);
@@ -518,12 +684,13 @@ function diagramarConversa(ctx, dados, caixa) {
         ...it, w, h, cortadas: 0,
         fazer: (x, y) => [
           rect(x, y, w, h, c.balaoEle, h / 2),
-          ...[0, 1, 2].map(n => circulo(x + w / 2 - 22 * u + n * 22 * u - 5 * u, y + h / 2 - 5 * u, 10 * u, c.hora)),
+          // os três pontos parados no meio do pulo: um cheio, dois sumindo
+          ...[0, 1, 2].map(n => rect(x + w / 2 - 22 * u + n * 22 * u - 6 * u, y + h / 2 - 6 * u - (n === 0 ? 3 * u : 0), 12 * u, 12 * u, c.hora, 6 * u, { opacidade: [0.95, 0.6, 0.35][n] })),
         ],
       };
     }
     if (ehSistema(it.m)) {
-      const pl = pilula(ctx, it.m.texto, { fundo: c.sistema, cor: c.textoSistema, larguraMax: larguraCorpo * 0.9 });
+      const pl = pilula(ctx, it.m.texto, { fundo: c.sistema, cor: c.textoSistema, larguraMax: larguraCorpo * 0.9, ic: iconeDoSistema(it.m.texto) });
       return { ...it, ...pl, centro: true };
     }
     const b = balao(ctx, it.m, {
@@ -533,6 +700,7 @@ function diagramarConversa(ctx, dados, caixa) {
       continua: it.continua,
       larguraCorpo,
       alturaMax: alturaCorpo,
+      semente: sementeDe(`${it.i}|${it.m.de}|${it.m.hora}|${it.m.duracao ?? ''}|${it.m.texto ?? ''}`),
     });
     return { ...it, ...b };
   });

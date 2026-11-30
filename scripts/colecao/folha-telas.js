@@ -94,6 +94,32 @@ const post = (pele, tema) => ({
   },
 });
 
+/** T5: uma tela alta com cada tipo de mensagem, dos dois lados, para conferir o desenho de perto. */
+const MENSAGENS_T5 = [
+  { de: 'eu', tipo: 'sistema', texto: 'As mensagens e as ligações são protegidas com criptografia de ponta a ponta.' },
+  { de: 'Rita', texto: 'Tá acordado?', hora: '01:58', data: 'Hoje' },
+  { de: 'Rita', tipo: 'audio', duracao: '0:47', hora: '02:04' },
+  { de: 'eu', tipo: 'audio', duracao: '1:52', hora: '02:05', estado: 'lida' },
+  { de: 'Rita', tipo: 'foto', imagem: foto('lugar-casa-branca-inverno'), hora: '02:06' },
+  { de: 'Rita', tipo: 'foto', imagem: foto('lugar-estacao-trilhos'), texto: 'a bicicleta continua lá', hora: '02:06' },
+  { de: 'Rita', tipo: 'apagada', hora: '02:07' },
+  { de: 'eu', tipo: 'apagada', hora: '02:07', estado: 'lida' },
+  { de: 'Rita', tipo: 'chamada-perdida', hora: '02:08' },
+  { de: 'eu', tipo: 'chamada-perdida', texto: 'Chamada de vídeo não atendida', hora: '02:09', estado: 'entregue' },
+  { de: 'eu', tipo: 'sistema', texto: 'Rita ativou as mensagens temporárias.' },
+  { de: 'Rita', tipo: 'localizacao', texto: 'Capela Velha\nRua das Acácias, 214 · Vila Aurora', hora: '02:10' },
+  { de: 'eu', tipo: 'localizacao', hora: '02:10', estado: 'lida' },
+  { de: 'Rita', tipo: 'link', link: { url: 'https://folhadavila.com.br/desaparecimento', titulo: 'Estudante some a caminho de casa em Vila Aurora', dominio: 'folhadavila.com.br', imagem: foto('lugar-estrada-arvores') }, hora: '02:11', encaminhada: 'frequente' },
+  { de: 'eu', texto: 'quem mandou isso?', hora: '02:12', estado: 'lida', resposta: { de: 'Rita', texto: 'Estudante some a caminho de casa em Vila Aurora' } },
+  { de: 'Rita', texto: 'eu mesma. você perguntou primeiro', hora: '02:12', resposta: { de: 'eu', texto: 'quem mandou isso?' }, encaminhada: true },
+  { de: 'eu', tipo: 'figurinha', imagem: { library: 'casa-carimbo-urgente' }, hora: '02:13', estado: 'lida' },
+];
+
+const mensagensT5 = (pele, tema) => ({
+  tipo: 'conversa', pele, tema,
+  dados: { contato: { nome: 'Rita Moraes', visto: '03:12', avatar: foto('retrato-mulher-jovem-franja') }, mensagens: MENSAGENS_T5, digitando: 'Rita', naoLidas: 12 },
+});
+
 const celulas = [
   ...['tucano', 'correio-azul', 'bolha', 'sms'].flatMap(p => ['claro', 'escuro'].map(t => [`${p} · ${t}`, conversa(p, t)])),
   ['tucano · grupo', grupo('tucano', 'claro')],
@@ -105,10 +131,10 @@ const celulas = [
   ...['retrato', 'mural'].flatMap(p => ['claro', 'escuro'].map(t => [`${p} · ${t}`, post(p, t)])),
 ];
 
-const documento = (nome, tela) => {
+const documento = (nome, tela, altura = 1440) => {
   const doc = createHandout({ name: nome });
-  doc.page = { ...doc.page, width: 720, height: 1440, background: '#00000000' };
-  doc.layers = [telaLayer({ name: 'Tela', x: 0, y: 0, tela })];
+  doc.page = { ...doc.page, width: 720, height: altura, background: '#00000000' };
+  doc.layers = [{ ...telaLayer({ name: 'Tela', x: 0, y: 0, tela }), height: altura }];
   validateHandout(doc);
   return doc;
 };
@@ -136,6 +162,10 @@ try {
   }
   for (const [nome, tela] of [['conversa', conversa('tucano', 'claro')], ['bolha', conversa('bolha', 'escuro')], ['email', email('vila-mail', 'claro')], ['post', post('mural', 'claro')]]) {
     const { url } = await render(documento(nome, tela), 1);
+    await fs.writeFile(path.join(refDir, `telas-detalhe-${nome}.png`), Buffer.from(url.split(',')[1], 'base64'));
+  }
+  for (const [nome, tela] of [['mensagens', mensagensT5('tucano', 'claro')], ['mensagens-escuro', mensagensT5('correio-azul', 'escuro')], ['mensagens-bolha', mensagensT5('bolha', 'claro')]]) {
+    const { url } = await render(documento(nome, tela, 4096), 1);
     await fs.writeFile(path.join(refDir, `telas-detalhe-${nome}.png`), Buffer.from(url.split(',')[1], 'base64'));
   }
 

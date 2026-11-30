@@ -102,7 +102,7 @@ export const TELA_ESQUEMAS = Object.freeze({
   conversa: {
     pele: 'tucano',
     dados: {
-      contato: obj({ nome: nome({ obrig: true, padrao: 'Contato' }), status: texto(80), avatar: imagem() }, { obrig: true }),
+      contato: obj({ nome: nome({ obrig: true, padrao: 'Contato' }), status: texto(80), visto: texto(40), online: bool(false), avatar: imagem() }, { obrig: true }),
       grupo: obj({ nome: nome({ obrig: true }), membros: lista(obj({ nome: nome({ obrig: true }), cor: cor() }), 40) }),
       mensagens: lista(mensagem, L.mensagens),
       separadores: escolha(['auto', 'nenhum'], 'auto'),

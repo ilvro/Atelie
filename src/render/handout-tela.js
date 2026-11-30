@@ -135,13 +135,25 @@ function pintarPadrao(ctx, p, u) {
       }
     }
   } else if (p.padrao === 'mapa') {
-    // um pedaço de cidade: avenidas largas, ruas finas e um quarteirão de parque
-    let semente = 11;
+    // um pedaço de cidade: avenidas largas, ruas finas, um parque e, às vezes, um rio; a semente é a da mensagem
+    let semente = ((p.semente ?? 11) % 2147483646) + 1;
     const rnd = () => { semente = (semente * 16807) % 2147483647; return semente / 2147483647; };
     ctx.lineCap = 'butt';
     ctx.globalAlpha = 0.5;
     ctx.fillStyle = '#9fc79a';
-    ctx.fillRect(p.x + p.w * 0.62, p.y + p.h * 0.1, p.w * 0.22, p.h * 0.32);
+    const px = 0.05 + rnd() * 0.6;
+    const py = 0.05 + rnd() * 0.5;
+    ctx.fillRect(p.x + p.w * px, p.y + p.h * py, p.w * (0.14 + rnd() * 0.12), p.h * (0.22 + rnd() * 0.16));
+    if (rnd() < 0.45) {
+      ctx.strokeStyle = '#8ec3e6';
+      ctx.lineWidth = 22 * u;
+      const y0 = p.y + p.h * (rnd() < 0.5 ? 0.12 : 0.88);
+      ctx.beginPath();
+      ctx.moveTo(p.x - 10 * u, y0);
+      ctx.bezierCurveTo(p.x + p.w * 0.3, y0 + (rnd() - 0.5) * p.h * 0.4, p.x + p.w * 0.7, y0 + (rnd() - 0.5) * p.h * 0.4, p.x + p.w + 10 * u, y0);
+      ctx.stroke();
+      ctx.strokeStyle = p.corPadrao;
+    }
     ctx.globalAlpha = 1;
     const ruas = (n, larg, inclinada) => {
       ctx.lineWidth = larg * u;
@@ -280,9 +292,15 @@ function pintarImagem(ctx, p, imagens, faltando, u) {
     pintarVazio(ctx, p, u);
     return;
   }
-  // cobre a caixa (como `object-fit: cover`), recortada nos cantos
   const iw = img.width;
   const ih = img.height;
+  if (p.ajuste === 'conter') {
+    // figurinha: a imagem inteira, centrada, sem recorte (como `object-fit: contain`)
+    const k = Math.min(p.w / iw, p.h / ih);
+    ctx.drawImage(img, p.x + (p.w - iw * k) / 2, p.y + (p.h - ih * k) / 2, iw * k, ih * k);
+    return;
+  }
+  // cobre a caixa (como `object-fit: cover`), recortada nos cantos
   const k = Math.max(p.w / iw, p.h / ih);
   const sw = p.w / k;
   const sh = p.h / k;

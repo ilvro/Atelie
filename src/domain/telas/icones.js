@@ -36,6 +36,8 @@ export const ICONES = Object.freeze({
   documento: { modo: 'traco', largura: 1.9, d: 'M6 3 H14 L19 8 V20.5 C19 20.8 18.8 21 18.5 21 H6.5 C6.2 21 6 20.8 6 20.5 Z M14 3 V8 H19' },
   imagem: { modo: 'traco', largura: 1.9, d: 'M4.5 5 H19.5 C19.8 5 20 5.2 20 5.5 V18.5 C20 18.8 19.8 19 19.5 19 H4.5 C4.2 19 4 18.8 4 18.5 V5.5 C4 5.2 4.2 5 4.5 5 Z M4.5 16.5 L9 11.5 L13 15.5 L15.5 13 L20 17.5' },
   encaminhado: { modo: 'traco', largura: 2, d: 'M12 7 L17 12 L12 17 M6 7 L11 12 L6 17' },
+  pessoa: { modo: 'preenche', d: 'M12 3.5 A4.2 4.2 0 1 0 12.01 3.5 Z M3.8 20.5 C3.8 15.9 7.5 13.4 12 13.4 C16.5 13.4 20.2 15.9 20.2 20.5 Z' },
+  'video-perdido': { modo: 'traco', largura: 2, d: 'M4 7 H14 C14.6 7 15 7.4 15 8 V16 C15 16.6 14.6 17 14 17 H4 C3.4 17 3 16.6 3 16 V8 C3 7.4 3.4 7 4 7 Z M15 10.5 L21 7.5 V16.5 L15 13.5 M3 3.5 L20.5 21' },
   bloqueado: { modo: 'traco', largura: 2, d: 'M12 3.5 A8.5 8.5 0 1 0 12.01 3.5 Z M6 6 L18 18' },
 });
 
