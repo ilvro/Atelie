@@ -73,12 +73,18 @@ const FAMILIAS = {
       avatar: '#5b7bd5', textoAvatar: '#ffffff', citacao: '#6a727c', barraCitacao: '#c3c9d1',
       aviso: '#fff4d6', textoAviso: '#6b4b00', perigo: '#fde2e0', textoPerigo: '#8a1c13',
       anexo: '#f1f3f6', link: '#1a62c4', icone: '#4a525c',
+      marca: '#5b7bd5', campo: '#eef1f5', lateral: '#f6f8fb', selecao: '#dfe6f7', textoSelecao: '#1d2f63',
+      lido: '#f5f6f8', destaqueBusca: '#ffe27a', estrela: '#e3a21a', importante: '#e8b33a',
+      chip: '#eceff3', textoChip: '#3d444d', escrever: '#dfe6f7', textoEscrever: '#1d2f63', botao: '#c9ced6',
     },
     escuro: {
       fundo: '#16181c', topo: '#1e2126', textoTopo: '#e8eaed', texto: '#e3e5e8', suave: '#9aa1ab', linha: '#2a2e35',
       avatar: '#4a67b8', textoAvatar: '#ffffff', citacao: '#9aa1ab', barraCitacao: '#3a4049',
       aviso: '#3a3012', textoAviso: '#f0d98a', perigo: '#3d1b18', textoPerigo: '#f2b1ab',
       anexo: '#23272d', link: '#8ab4f8', icone: '#b4bac3',
+      marca: '#8ea8ef', campo: '#262a31', lateral: '#1b1e23', selecao: '#2c3a5c', textoSelecao: '#dbe4ff',
+      lido: '#1b1d21', destaqueBusca: '#7a6514', estrela: '#f2c14e', importante: '#f2c14e',
+      chip: '#2a2e35', textoChip: '#c9ced6', escrever: '#2c3a5c', textoEscrever: '#dbe4ff', botao: '#3a4049',
     },
   },
   social: {
@@ -180,14 +186,30 @@ const AJUSTES = {
     escuro: { topo: '#1b1c1f', textoTopo: '#e3e3e3', textoTopoSuave: '#9aa0a6', fundo: '#131314', balaoEu: '#0842a0', balaoEle: '#2d2e30', textoEu: '#d3e3fd', textoEle: '#e3e3e3', hora: '#9aa0a6', icone: '#c4c7c5', emblema: '#a8c7fa', textoEmblema: '#062e6f', separador: '#131314', textoSeparador: '#9aa0a6', rodape: '#131314', campo: '#2d2e30', textoCampo: '#9aa0a6', avatar: '#b37a25', barraCitacao: '#a8c7fa', citacaoEu: '#06357d', citacaoEle: '#3a3b3e', sistema: '#131314', textoSistema: '#9aa0a6', vistoLido: '#a8c7fa', link: '#a8c7fa' },
   },
   'vila-mail': {
-    claro: { avatar: '#c5543a', marca: '#c5543a', fundo: '#ffffff', topo: '#fbf8f6', anexo: '#f6f1ee' },
-    escuro: { avatar: '#a8442f', marca: '#e07b62', fundo: '#17181b', topo: '#1f2024', anexo: '#25262b' },
+    claro: {
+      avatar: '#c5543a', marca: '#c5543a', fundo: '#ffffff', topo: '#fbf8f6', anexo: '#f6f1ee', lateral: '#fbf8f6', campo: '#f1ebe7',
+      selecao: '#f8dcd2', textoSelecao: '#6e2412', escrever: '#f8dcd2', textoEscrever: '#6e2412', lido: '#f8f6f4',
+    },
+    escuro: {
+      avatar: '#a8442f', marca: '#e07b62', fundo: '#17181b', topo: '#1f2024', anexo: '#25262b', lateral: '#1f2024', campo: '#2a2b30',
+      selecao: '#4a2a22', textoSelecao: '#ffd9cc', escrever: '#4a2a22', textoEscrever: '#ffd9cc', lido: '#1b1c20',
+    },
   },
   impresso: {
-    tamanho: 26,
+    // a página que o navegador imprime: tinta preta no papel do documento (o fundo é transparente)
+    tamanho: 24,
+    tamanhoAssunto: 32,
+    tamanhoPequeno: 19,
+    alturaLinha: 1.38,
+    margem: 60,
     alturaStatus: 0,
-    claro: { fundo: '#ffffff', topo: '#ffffff', textoTopo: '#000000', texto: '#111111', suave: '#555555', linha: '#999999', avatar: '#777777', anexo: '#f2f2f2' },
-    escuro: { fundo: '#ffffff', topo: '#ffffff', textoTopo: '#000000', texto: '#111111', suave: '#555555', linha: '#999999', avatar: '#777777', anexo: '#f2f2f2' },
+    alturaTopo: 0,
+    soClaro: true,
+    claro: {
+      fundo: '#ffffff00', topo: '#ffffff00', textoTopo: '#000000', texto: '#141414', suave: '#4f4f4f', linha: '#8a8a8a', avatar: '#777777',
+      anexo: '#00000000', citacao: '#3c3c3c', barraCitacao: '#9a9a9a', marca: '#a8483a', chip: '#00000000', textoChip: '#333333',
+      aviso: '#00000000', textoAviso: '#333333', perigo: '#00000000', textoPerigo: '#7a1d14', icone: '#333333', botao: '#8a8a8a',
+    },
   },
   retrato: {
     fotoSangrada: true,
@@ -236,7 +258,8 @@ export function peleDe(id, tema = 'claro') {
     tema,
     ...metricasBase,
     ...metricasAj,
-    cores: { ...base[tema], ...(aj[tema] ?? {}) },
+    // papel não tem tema escuro: a pele `soClaro` usa as cores claras nos dois temas
+    cores: aj.soClaro ? { ...base.claro, ...(aj.claro ?? {}) } : { ...base[tema], ...(aj[tema] ?? {}) },
   };
 }
 

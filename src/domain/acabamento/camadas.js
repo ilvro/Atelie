@@ -11,6 +11,8 @@ export function normalizeHex(c) {
   return c;
 }
 
+import { normalizarTela } from '../telas/esquema.js';
+
 /** `spec` = { slug?, layers }, `page` = { width, height } (padrão: spec.page). */
 export function camadasDe(spec, page = spec.page) {
   let layerCounter = 1;
@@ -106,6 +108,8 @@ export function camadasDe(spec, page = spec.page) {
         const { edge, remove, holes, char, fiber } = layerSpec.effect;
         Object.assign(base.effect, { edge, remove: remove ?? [], holes: holes ?? [], char: char ?? 0.5, fiber: fiber ?? 0.5 });
       }
+    } else if (layerSpec.kind === 'tela') {
+      base.tela = normalizarTela({ ...layerSpec.tela, dados: layerSpec.tela?.dados ?? {} });
     }
 
     return base;

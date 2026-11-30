@@ -14556,6 +14556,29 @@
       "addedIn": "2026-10-27"
     },
     {
+      "id": "casa-tpl-email-corrente-impressa",
+      "kind": "template",
+      "name": "Corrente de e-mails impressa",
+      "category": "Tecnologia",
+      "license": "CC0-1.0",
+      "file": "modelos/email-corrente-impressa.json",
+      "preview": "previews/casa-tpl-email-corrente-impressa.webp",
+      "fields": [
+        "E-mail"
+      ],
+      "texto": "",
+      "era": "hoje",
+      "tom": "investigação",
+      "tags": [
+        "e-mail",
+        "impresso",
+        "corrente",
+        "encaminhado",
+        "tela"
+      ],
+      "addedIn": "2026-10-27"
+    },
+    {
       "id": "casa-set-caso-sanatorio-serra-do-mar",
       "kind": "set",
       "name": "Caso do Sanatório da Serra do Mar",

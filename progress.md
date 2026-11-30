@@ -2136,3 +2136,12 @@ O Ateliê agora fala o barramento da plataforma da mesa (`Atlas/docs/PLATAFORMA.
 - Todos os tipos de mensagem desenhados (`src/domain/telas/diagramar.js`): áudio com onda pela semente da mensagem, avatar e selo de microfone; foto e localização encostadas no balão, com a hora por cima quando não há texto; mapa procedural com semente (ruas, parque, às vezes rio); link com cartão, domínio e URL em cor de link; chamada perdida em cartão (voz e vídeo); mensagem de sistema com ícone pelo assunto; resposta citada na cor de quem foi citado; encaminhada com uma ou duas setas; figurinha inteira (qualquer elemento da casa); digitando; contato com `visto` e `online`.
 - Validação: `npm test` 441 passando (11 casos novos em `tests/telas-diagramar.test.js`). Folha `docs/referencias/telas-detalhe-mensagens*.png` (`node scripts/colecao/folha-telas.js`, depois de `npm run build`).
 - Pendência: revisão pelo usuário. Foto sempre 4:3; sem a barra "N mensagens não lidas" no meio da conversa.
+
+### T6, e-mail
+- `src/domain/telas/email.js`: leitura, caixa de entrada e página impressa no Vila Mail. `formato` `auto` (desktop a partir de 1000 pt de largura), `celular` ou `desktop`. No desktop: barra com logotipo e busca, pastas na lateral com contagem e a pasta atual destacada, botão Escrever, a mensagem ou a lista num cartão. No celular: busca em pílula, lista em três linhas, botão Escrever flutuante.
+- Leitura: estrela, etiquetas de pasta e de rótulo, avisos de spam, phishing e remetente externo, anexos com selo da extensão ou miniatura, botões Responder e Encaminhar e a `corrente` (resposta citada "Em …, Fulano escreveu:" com uma barra por nível; encaminhada com o bloco De, Data, Assunto e Para).
+- Caixa: lido e não lido (negrito), estrela, importante, anexo, rótulo, prévia, `total` e a busca destacada sem acento nem caixa.
+- Impresso (pele `impresso`): data e título no alto, endereço e página no rodapé, tinta preta sobre fundo transparente (vai em `multiply` sobre o papel).
+- Modelo novo `email-corrente-impressa` (`scripts/colecao/modelos/lote-t.js`), feito com `tela`; o `camadasDe` passou a levar os dados da camada `tela`.
+- Validação: `npm test` 447 passando (8 casos novos). Folha `docs/referencias/telas-detalhe-email-*.png` (`node scripts/colecao/folha-telas.js`, depois de `npm run build`).
+- Pendência: revisão pelo usuário. O `email-impresso` antigo só é refeito na T10.

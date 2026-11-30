@@ -94,6 +94,47 @@ const post = (pele, tema) => ({
   },
 });
 
+/** T6: a corrente de uma investigação (da mais antiga para a mais recente) e uma caixa de entrada com busca. */
+const CORRENTE = [
+  { de: { nome: 'Inês Valadares', endereco: 'ines.valadares@arquivo.va.gov' }, data: '13 de mar. de 1999 23:47', corpo: 'Otávio, preciso das fotos originais da cena.\nA cópia do arquivo está ilegível.' },
+  { de: { nome: 'Arquivo Central', endereco: 'arquivo@policiacivil.va.gov' }, data: '14 de mar. de 1999 01:12', para: ['Delegado Otávio Prates'], assunto: 'Fotografias — caso Marques (processo 0417/99)', encaminhada: true, corpo: 'Seguem as 12 fotografias digitalizadas do rolo 3.\nO negativo da foto 7 não foi encontrado.' },
+];
+
+const emailCorrente = (pele, tema, formato = 'auto') => ({
+  tipo: 'email-leitura', pele, tema,
+  dados: {
+    pasta: 'Caixa de entrada', formato, estrela: true,
+    assunto: 'Re: Arquivo do caso Marques — NÃO encaminhar',
+    de: { nome: 'Delegado Otávio Prates', endereco: 'o.prates@policiacivil.va.gov' },
+    para: ['ines.valadares@arquivo.va.gov'],
+    cc: ['Arquivo Central'],
+    data: '14 de mar. de 1999 03:08',
+    externo: pele !== 'impresso',
+    corpo: 'Inês,\n\nAs fotografias que você pediu estão anexadas. Repare na terceira: a janela do porão está aberta, e o laudo diz que estava trancada por dentro.\n\nNão fale disso com a família ainda. Ninguém além de nós dois viu essas imagens.\n\n— O. P.',
+    corrente: CORRENTE,
+    anexos: [{ nome: 'cena_porao_03.jpg', tamanho: '2,4 MB', imagem: foto('lugar-casa-branca-inverno') }, { nome: 'laudo_pericial.pdf', tamanho: '880 KB' }, { nome: 'rolo3_negativos.zip', tamanho: '31 MB' }],
+    impressao: { data: '15/03/1999 08:41' },
+  },
+});
+
+const EMAILS = [
+  { de: 'Delegado Otávio Prates', assunto: 'Re: Arquivo do caso Marques — NÃO encaminhar', previa: 'Inês, as fotografias que você pediu estão anexadas. Repare na terceira: a janela do porão', data: '03:08', estrela: true, anexo: true, importante: true },
+  { de: 'Júlia Andrade', assunto: 'não conta pra ninguém', previa: 'eu vi de novo a luz na capela velha. dessa vez tinha alguém lá dentro, parado na janela', data: '02:51' },
+  { de: 'Banco Aurora', assunto: 'Transferência recebida: R$ 4.800,00', previa: 'Você recebeu uma transferência de CARLOS M. ME — chave ***.417.***-** às 02:14', data: '02:14', lido: true, rotulo: 'Finanças' },
+  { de: 'Arquivo Central', assunto: 'Fotografias — caso Marques (processo 0417/99)', previa: 'Seguem as 12 fotografias digitalizadas do rolo 3. O negativo da foto 7 não foi encontrado.', data: '01:12', lido: true, anexo: true },
+  { de: 'Folha da Vila', assunto: 'Estudante some a caminho de casa em Vila Aurora', previa: 'A polícia pede informações sobre Júlia Andrade, 17, vista pela última vez na linha do trem', data: '13 mar', lido: true },
+  { de: 'Paróquia de Vila Aurora', assunto: 'Sino da capela velha', previa: 'Prezados moradores, informamos que a capela velha está fechada desde 1987 e o sino foi', data: '12 mar', lido: true, estrela: true },
+  { de: 'Clínica São Lázaro', assunto: 'Resultado de exame disponível', previa: 'O resultado do seu exame está disponível. Por segurança, ele só pode ser visto no portal', data: '11 mar', lido: true },
+  { de: 'Marta Queiroz', assunto: 'o depósito da rua do Cais', previa: 'Você disse que não havia ninguém. Eu disse que ninguém foi visto. É diferente.', data: '9 mar', lido: true, anexo: true },
+  { de: 'Correios', assunto: 'Seu objeto está aguardando retirada', previa: 'O objeto PX 0417 99 BR está aguardando retirada há 7 dias e será devolvido ao remetente', data: '8 mar', lido: true, rotulo: 'Pacotes' },
+  { de: 'Júlia Andrade', assunto: 'trabalho de história', previa: 'oi! mandei a parte da capela, mas a bibliotecária disse que o livro de registros sumiu', data: '6 mar', lido: true },
+];
+
+const caixa = (pele, tema, extra = {}) => ({
+  tipo: 'email-caixa', pele, tema,
+  dados: { conta: 'Inês Valadares', pasta: 'Caixa de entrada', emails: EMAILS, total: 2318, ...extra },
+});
+
 /** T5: uma tela alta com cada tipo de mensagem, dos dois lados, para conferir o desenho de perto. */
 const MENSAGENS_T5 = [
   { de: 'eu', tipo: 'sistema', texto: 'As mensagens e as ligações são protegidas com criptografia de ponta a ponta.' },
@@ -128,13 +169,17 @@ const celulas = [
   ['sms · grupo', grupo('sms', 'escuro')],
   ...['vila-mail'].flatMap(p => ['claro', 'escuro'].map(t => [`${p} · ${t}`, email(p, t)])),
   ['impresso', email('impresso', 'claro')],
+  ['vila-mail · corrente', emailCorrente('vila-mail', 'claro')],
+  ['vila-mail · caixa', caixa('vila-mail', 'claro')],
+  ['vila-mail · caixa escuro', caixa('vila-mail', 'escuro')],
+  ['vila-mail · busca', caixa('vila-mail', 'claro', { busca: 'capela' })],
   ...['retrato', 'mural'].flatMap(p => ['claro', 'escuro'].map(t => [`${p} · ${t}`, post(p, t)])),
 ];
 
-const documento = (nome, tela, altura = 1440) => {
+const documento = (nome, tela, altura = 1440, largura = 720, fundo = '#00000000') => {
   const doc = createHandout({ name: nome });
-  doc.page = { ...doc.page, width: 720, height: altura, background: '#00000000' };
-  doc.layers = [{ ...telaLayer({ name: 'Tela', x: 0, y: 0, tela }), height: altura }];
+  doc.page = { ...doc.page, width: largura, height: altura, background: fundo };
+  doc.layers = [{ ...telaLayer({ name: 'Tela', x: 0, y: 0, tela }), width: largura, height: altura }];
   validateHandout(doc);
   return doc;
 };
@@ -166,6 +211,21 @@ try {
   }
   for (const [nome, tela] of [['mensagens', mensagensT5('tucano', 'claro')], ['mensagens-escuro', mensagensT5('correio-azul', 'escuro')], ['mensagens-bolha', mensagensT5('bolha', 'claro')]]) {
     const { url } = await render(documento(nome, tela, 4096), 1);
+    await fs.writeFile(path.join(refDir, `telas-detalhe-${nome}.png`), Buffer.from(url.split(',')[1], 'base64'));
+  }
+
+  // T6: e-mail no celular, no desktop e impresso
+  for (const [nome, tela, w, h, fundo] of [
+    ['email-corrente', emailCorrente('vila-mail', 'claro'), 720, 2600],
+    ['email-caixa', caixa('vila-mail', 'claro'), 720, 1440],
+    ['email-busca', caixa('vila-mail', 'escuro', { busca: 'capela' }), 720, 1440],
+    ['email-desktop', emailCorrente('vila-mail', 'claro'), 1600, 1000],
+    ['email-desktop-escuro', emailCorrente('vila-mail', 'escuro'), 1600, 1000],
+    ['email-caixa-desktop', caixa('vila-mail', 'claro', { pastas: [{ nome: 'Caixa de entrada', contagem: 2 }, { nome: 'Com estrela' }, { nome: 'Enviados' }, { nome: 'Rascunhos', contagem: 3 }, { nome: 'Spam', contagem: 41 }, { nome: 'Lixeira' }, { nome: 'Caso Marques' }] }), 1600, 1000],
+    ['email-caixa-desktop-busca', caixa('vila-mail', 'escuro', { busca: 'júlia' }), 1600, 1000],
+    ['email-impresso', emailCorrente('impresso', 'claro'), 1240, 1754, '#ffffff'],
+  ]) {
+    const { url } = await render(documento(nome, tela, h, w, fundo), 1);
     await fs.writeFile(path.join(refDir, `telas-detalhe-${nome}.png`), Buffer.from(url.split(',')[1], 'base64'));
   }
 

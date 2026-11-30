@@ -1,0 +1,410 @@
+{
+  "schema": 1,
+  "id": "casa-tpl-email-corrente-impressa",
+  "revision": 0,
+  "name": "Corrente de e-mails impressa",
+  "category": "Tecnologia",
+  "tags": [
+    "tecnologia"
+  ],
+  "folder": null,
+  "favorite": false,
+  "guides": {
+    "x": [],
+    "y": []
+  },
+  "page": {
+    "width": 1240,
+    "height": 1754,
+    "background": "#ffffff"
+  },
+  "layers": [
+    {
+      "id": "l-1-email-corrente-impressa",
+      "name": "Papel",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 0,
+      "y": 0,
+      "width": 1240,
+      "height": 1754,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-papel-oficio-branco-novo"
+        },
+        "fit": "stretch",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-2-email-corrente-impressa",
+      "name": "Amassado leve",
+      "kind": "effect",
+      "visible": true,
+      "locked": false,
+      "opacity": 0.44,
+      "blend": "soft-light",
+      "x": 0,
+      "y": 0,
+      "width": 1240,
+      "height": 1754,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "effect": {
+        "type": "crumple",
+        "seed": 2604,
+        "amount": 0.35,
+        "params": {
+          "creases": 10
+        }
+      }
+    },
+    {
+      "id": "l-3-email-corrente-impressa",
+      "name": "Dobra",
+      "kind": "effect",
+      "visible": true,
+      "locked": false,
+      "opacity": 0.24,
+      "blend": "multiply",
+      "x": 0,
+      "y": 0,
+      "width": 1240,
+      "height": 1754,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "effect": {
+        "type": "fold",
+        "seed": 2621,
+        "amount": 0.4,
+        "params": {
+          "horizontal": 1,
+          "vertical": 0
+        }
+      }
+    },
+    {
+      "id": "l-4-email-corrente-impressa",
+      "name": "Poeira",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 0.08,
+      "blend": "multiply",
+      "x": 0,
+      "y": 0,
+      "width": 1240,
+      "height": 1754,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-sujeira-3"
+        },
+        "fit": "stretch",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-5-email-corrente-impressa",
+      "name": "Bordas escurecidas",
+      "kind": "effect",
+      "visible": true,
+      "locked": false,
+      "opacity": 0.24,
+      "blend": "multiply",
+      "x": 0,
+      "y": 0,
+      "width": 1240,
+      "height": 1754,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "effect": {
+        "type": "damp",
+        "seed": 2655,
+        "amount": 0.4,
+        "params": {
+          "color": "#a58f63"
+        }
+      }
+    },
+    {
+      "id": "l-6-email-corrente-impressa",
+      "name": "Dobras em três",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 0.55,
+      "blend": "multiply",
+      "x": 0,
+      "y": 0,
+      "width": 1240,
+      "height": 1754,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-dobras-2"
+        },
+        "fit": "stretch",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-7-email-corrente-impressa",
+      "name": "E-mail impresso",
+      "kind": "tela",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "multiply",
+      "x": 0,
+      "y": 0,
+      "width": 1240,
+      "height": 1754,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "tela": {
+        "tipo": "email-leitura",
+        "pele": "impresso",
+        "tema": "claro",
+        "escala": 1,
+        "dados": {
+          "assunto": "RES: ENC: Amostra B-12 — resultados da terceira rodada",
+          "de": {
+            "nome": "Beatriz Lima",
+            "endereco": "beatriz.lima@laboratorios-bio.com.br",
+            "avatar": null
+          },
+          "para": [
+            "carlos.mendonca@nucleo-pesquisa.org"
+          ],
+          "cc": [
+            "diretoria@laboratorios-bio.com.br"
+          ],
+          "data": "15 de out. de 2004 07:58",
+          "corpo": "Carlos,\n\nNão encaminhe mais nada para a diretoria. O Dr. Avelar mandou recolher os HDs do laboratório 3 hoje às 6h, antes de qualquer um chegar.\n\nA amostra não está mais no freezer. O lacre está intacto.\n\nMe liga do orelhão da praça, não do ramal.\n\nBia",
+          "anexos": [
+            {
+              "nome": "B12_espectro_rodada3.pdf",
+              "tamanho": "4,1 MB",
+              "imagem": null
+            },
+            {
+              "nome": "B12_reads.fastq.gz",
+              "tamanho": "212 MB",
+              "imagem": null
+            }
+          ],
+          "externo": false,
+          "rotulo": null,
+          "estrela": false,
+          "corrente": [
+            {
+              "de": {
+                "nome": "Carlos Mendonça",
+                "endereco": "carlos.mendonca@nucleo-pesquisa.org",
+                "avatar": null
+              },
+              "para": [
+                "beatriz.lima@laboratorios-bio.com.br"
+              ],
+              "cc": [],
+              "data": "14 de out. de 2004 03:42",
+              "assunto": "URGENTE: Anomalia nos testes de sequenciamento — Amostra B-12",
+              "corpo": "Concluímos a terceira rodada de análise espectral na amostra recolhida no poço da fazenda Santa Rita.\n\nA cadeia de nucleotídeos se replica em temperatura ambiente, sem polimerase externa, e emite luz coerente em 520 nm.\n\nGuardei uma cópia dos arquivos FASTQ no meu diretório pessoal.",
+              "encaminhada": true
+            },
+            {
+              "de": {
+                "nome": "Diretoria",
+                "endereco": "diretoria@laboratorios-bio.com.br",
+                "avatar": null
+              },
+              "para": [],
+              "cc": [],
+              "data": "14 de out. de 2004 22:10",
+              "corpo": "Todos os relatórios brutos da B-12 seguem para quarentena nível 4.\nNenhuma cópia fora do servidor.",
+              "encaminhada": false
+            }
+          ],
+          "formato": "auto",
+          "impressao": {
+            "data": "15/10/2004 08:03"
+          }
+        }
+      }
+    },
+    {
+      "id": "l-8-email-corrente-impressa",
+      "name": "Marca de café",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 0.45,
+      "blend": "multiply",
+      "x": 840,
+      "y": 1380,
+      "width": 300,
+      "height": 300,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-manchas-cafe-2"
+        },
+        "fit": "stretch",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-9-email-corrente-impressa",
+      "name": "Grampo",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 0.85,
+      "blend": "normal",
+      "x": 40,
+      "y": 30,
+      "width": 110,
+      "height": 70,
+      "rotation": 45,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-prendedor-grampo"
+        },
+        "fit": "stretch",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-10-email-corrente-impressa",
+      "name": "Anotação na margem",
+      "kind": "text",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 720,
+      "y": 1260,
+      "width": 440,
+      "height": 100,
+      "rotation": -4,
+      "clip": false,
+      "light": "both",
+      "text": {
+        "content": "quem mais leu isto?\nperguntar ao vigia da noite",
+        "font": {
+          "family": "Nothing You Could Do",
+          "library": "casa-font-nothingyoucoulddo",
+          "weight": 400,
+          "italic": false
+        },
+        "size": 30,
+        "color": "#1f3a8a",
+        "align": "left",
+        "valign": "top",
+        "lineHeight": 1.25,
+        "letterSpacing": 0,
+        "box": "area",
+        "fit": "overflow",
+        "ink": {
+          "style": "clean",
+          "wear": 0,
+          "seed": 7
+        }
+      }
+    }
+  ],
+  "fields": [
+    {
+      "layerId": "l-7-email-corrente-impressa",
+      "label": "E-mail"
+    }
+  ],
+  "source": {
+    "kind": "blank"
+  },
+  "back": null
+}

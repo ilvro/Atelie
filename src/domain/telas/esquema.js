@@ -59,6 +59,9 @@ const L = TELA_LIMITES;
 const nome = (opts) => texto(L.nome, opts);
 const pessoa = (opts) => obj({ nome: nome({ obrig: true, padrao: 'Remetente' }), endereco: texto(L.curto), avatar: imagem() }, opts);
 
+/** `auto`: desktop quando a tela tem 1000 pt ou mais de largura (na escala dela); celular abaixo disso. */
+const FORMATO_EMAIL = escolha(['auto', 'celular', 'desktop'], 'auto');
+
 const ESTADOS = ['enviando', 'enviada', 'entregue', 'lida'];
 const TIPOS_MENSAGEM = ['texto', 'audio', 'foto', 'apagada', 'sistema', 'chamada-perdida', 'localizacao', 'link', 'figurinha'];
 
@@ -135,10 +138,24 @@ export const TELA_ESQUEMAS = Object.freeze({
       cc: textos(20),
       data: texto(60),
       corpo: texto(L.corpo),
-      anexos: lista(obj({ nome: texto(L.curto, { obrig: true }), tamanho: texto(20), tipo: texto(20) }), 12),
+      anexos: lista(obj({ nome: texto(L.curto, { obrig: true }), tamanho: texto(20), tipo: texto(20), imagem: imagem() }), 12),
       externo: bool(false),
       rotulo: escolha([null, 'spam', 'phishing'], null),
       pasta: texto(L.nome),
+      estrela: bool(false),
+      /** Mensagens anteriores da corrente, da mais antiga para a mais recente; aparecem citadas sob o corpo. */
+      corrente: lista(obj({
+        de: pessoa({ obrig: true }),
+        para: textos(20),
+        cc: textos(20),
+        data: texto(60),
+        assunto: texto(200),
+        corpo: texto(L.corpo),
+        encaminhada: bool(false),
+      }), 12),
+      formato: FORMATO_EMAIL,
+      /** Cabeçalho e rodapé que o navegador põe na impressão (pele `impresso`). */
+      impressao: obj({ data: texto(60), titulo: texto(200), url: texto(300), pagina: texto(20), conta: texto(L.curto) }),
     },
   },
   'email-caixa': {
@@ -157,7 +174,10 @@ export const TELA_ESQUEMAS = Object.freeze({
         estrela: bool(false),
         anexo: bool(false),
         rotulo: texto(30),
+        importante: bool(false),
       }), L.itens),
+      total: num(0, 1e7, { inteiro: true }),
+      formato: FORMATO_EMAIL,
     },
   },
   bloqueio: {

@@ -39,6 +39,16 @@ export const ICONES = Object.freeze({
   pessoa: { modo: 'preenche', d: 'M12 3.5 A4.2 4.2 0 1 0 12.01 3.5 Z M3.8 20.5 C3.8 15.9 7.5 13.4 12 13.4 C16.5 13.4 20.2 15.9 20.2 20.5 Z' },
   'video-perdido': { modo: 'traco', largura: 2, d: 'M4 7 H14 C14.6 7 15 7.4 15 8 V16 C15 16.6 14.6 17 14 17 H4 C3.4 17 3 16.6 3 16 V8 C3 7.4 3.4 7 4 7 Z M15 10.5 L21 7.5 V16.5 L15 13.5 M3 3.5 L20.5 21' },
   bloqueado: { modo: 'traco', largura: 2, d: 'M12 3.5 A8.5 8.5 0 1 0 12.01 3.5 Z M6 6 L18 18' },
+  menu: { modo: 'traco', largura: 2.2, d: 'M4 7 H20 M4 12 H20 M4 17 H20' },
+  'caixa-entrada': { modo: 'traco', largura: 1.9, d: 'M4 13 L6.2 5.6 C6.4 5.2 6.8 5 7.2 5 H16.8 C17.2 5 17.6 5.2 17.8 5.6 L20 13 V18.5 C20 18.8 19.8 19 19.5 19 H4.5 C4.2 19 4 18.8 4 18.5 Z M4 13 H8.5 L10 15.5 H14 L15.5 13 H20' },
+  'estrela-cheia': { modo: 'preenche', d: 'M12 3 L14.8 8.8 L21 9.6 L16.4 13.9 L17.6 20.2 L12 17 L6.4 20.2 L7.6 13.9 L3 9.6 L9.2 8.8 Z' },
+  lapis: { modo: 'traco', largura: 1.9, d: 'M4.5 19.5 L5.4 15.4 L15.6 5.2 C16.4 4.4 17.6 4.4 18.4 5.2 L18.8 5.6 C19.6 6.4 19.6 7.6 18.8 8.4 L8.6 18.6 Z M14 6.8 L17.2 10' },
+  alerta: { modo: 'traco', largura: 2, d: 'M12 3.8 L21 19.5 H3 Z M12 9.5 V14 M12 16.8 L12.01 16.8' },
+  quadrado: { modo: 'traco', largura: 1.8, d: 'M6 5 H18 C18.6 5 19 5.4 19 6 V18 C19 18.6 18.6 19 18 19 H6 C5.4 19 5 18.6 5 18 V6 C5 5.4 5.4 5 6 5 Z' },
+  importante: { modo: 'preenche', d: 'M3.5 6.5 H15.5 L20.5 12 L15.5 17.5 H3.5 L8 12 Z' },
+  arquivar: { modo: 'traco', largura: 1.9, d: 'M4 5 H20 V9 H4 Z M5.5 9 V18.5 C5.5 18.8 5.7 19 6 19 H18 C18.3 19 18.5 18.8 18.5 18.5 V9 M10 12.5 H14' },
+  impressora: { modo: 'traco', largura: 1.9, d: 'M7 9 V4 H17 V9 M7 16 H5 C4.4 16 4 15.6 4 15 V10 C4 9.4 4.4 9 5 9 H19 C19.6 9 20 9.4 20 10 V15 C20 15.6 19.6 16 19 16 H17 M7 13 H17 V20 H7 Z' },
+  'responder-todos': { modo: 'traco', largura: 2, d: 'M8 6 L3 11.5 L8 17 M13 6 L7 11.5 L13 17 M7.5 11.5 H15 C18.2 11.5 20.5 13.6 20.5 18' },
 });
 
 export const ICONE_NOMES = Object.freeze(Object.keys(ICONES));

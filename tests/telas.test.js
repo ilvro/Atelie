@@ -43,10 +43,10 @@ const EXEMPLOS = {
   ],
   'lista-conversas': [{ conversas: [{ nome: 'Ana', previa: 'cadê você?', hora: '03:10', naoLidas: 3, fixada: true }] }, { conversas: [{ previa: 'sem nome' }] }],
   'email-leitura': [
-    { assunto: 'Re: o arquivo', de: { nome: 'R. Prado', endereco: 'rprado@exemplo.test' }, para: ['eu@exemplo.test'], corpo: '> citado\nresposta', anexos: [{ nome: 'ata.pdf', tamanho: '2 MB' }], externo: true, rotulo: 'phishing' },
-    { de: { nome: 'X' }, rotulo: 'virus' },
+    { assunto: 'Re: o arquivo', de: { nome: 'R. Prado', endereco: 'rprado@exemplo.test' }, para: ['eu@exemplo.test'], corpo: '> citado\nresposta', anexos: [{ nome: 'ata.pdf', tamanho: '2 MB', imagem: { library: 'casa-foto-x' } }], externo: true, rotulo: 'phishing', estrela: true, formato: 'desktop', corrente: [{ de: { nome: 'Ana' }, data: 'ontem', corpo: 'oi', encaminhada: true }], impressao: { data: '15/03/1999', pagina: '1/3' } },
+    { de: { nome: 'X' }, corrente: [{ corpo: 'sem remetente', de: null }], formato: 'tablet' },
   ],
-  'email-caixa': [{ emails: [{ de: 'Banco', assunto: 'Aviso', lido: false, estrela: true }], pastas: [{ nome: 'Spam', contagem: 4 }] }, { emails: [{ de: 'Banco' }] }],
+  'email-caixa': [{ emails: [{ de: 'Banco', assunto: 'Aviso', lido: false, estrela: true }], pastas: [{ nome: 'Spam', contagem: 4 }], total: 2318, formato: 'celular' }, { emails: [{ de: 'Banco', assunto: 'x' }], formato: 'relogio' }],
   bloqueio: [{ hora: '03:12', bateria: 3, chamadasPerdidas: 14, notificacoes: [{ app: 'Tucano', texto: 'não conta pra ninguém' }] }, { bateria: 140 }],
   chamadas: [{ chamadas: [{ nome: 'Desconhecido', hora: '02:58', tipo: 'perdida', vezes: 6 }, { numero: '+55 11 9...', hora: '03:01', duracao: '1:12' }] }, { chamadas: [{ hora: '02:58' }] }],
   post: [{ autor: { nome: 'Lia', usuario: '@lia' }, texto: 'última foto', curtidas: 12 }, { autor: { nome: 'Lia' }, curtidas: -1 }],

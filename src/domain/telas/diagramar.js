@@ -19,110 +19,15 @@
  * Mensagens: a tela mostra as ÚLTIMAS (um print rolado até o fim). `cortadas` conta o que ficou de fora:
  * mensagens na conversa, linhas e itens nos tipos que leem de cima para baixo (e-mail, post).
  */
-import { layoutText } from '../handout-text-layout.js';
 import { normalizarTela } from './esquema.js';
-import { peleDe, corDoRemetente } from './peles.js';
-
-const medirPadrao = (s, px) => String(s).length * px * 0.5;
-const formataNumero = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-const inicial = nome => (String(nome ?? '?').trim()[0] ?? '?').toUpperCase();
+import { corDoRemetente } from './peles.js';
+import {
+  medirPadrao, formataNumero, inicial, criarContexto, rect, icone, circulo, bloco, centrado, linhasQueCabem, horaDoPrint, barraStatus,
+} from './base.js';
+import { diagramarEmailLeitura, diagramarEmailCaixa } from './email.js';
 
 /** Tipos com diagramação pronta. Os outros devolvem só o fundo (`suportado: false`) até suas fichas. */
-export const TIPOS_DIAGRAMADOS = Object.freeze(['conversa', 'email-leitura', 'post']);
-
-// ── Contexto e blocos de texto ───────────────────────────────────────────────
-
-function criarContexto(tela, caixa, medir) {
-  const p = peleDe(tela.pele, tela.tema);
-  const u = tela.escala;
-  const fator = peso => (peso >= 600 ? 1.06 : 1);
-  const sabePeso = medir.length >= 3;
-  return {
-    p, u, c: p.cores, caixa, tela,
-    /** Altura da barra de status do aparelho (hora, sinal, bateria) no alto da tela. */
-    status: (p.alturaStatus ?? 0) * u,
-    larg: sabePeso ? (s, px, peso = 400) => medir(s, px, peso) : (s, px, peso = 400) => medir(s, px) * fator(peso),
-  };
-}
-
-const rect = (x, y, w, h, preenche, raio = 0, extra = {}) => ({ tipo: 'rect', x, y, w, h, raio, preenche, ...extra });
-const icone = (nome, x, y, tam, cor) => ({ tipo: 'icone', nome, x, y, w: tam, h: tam, cor });
-const circulo = (x, y, d, preenche) => rect(x, y, d, d, preenche, d / 2);
-
-/**
- * Texto diagramado numa largura. Devolve `{ w, h, linhas, cortadas, fazer(x, y) }`, onde `w` é a largura real
- * da linha mais larga e `h` a altura (a do texto, sem folga). `maxLinhas` corta com reticências.
- */
-function bloco(ctx, str, { w, tamanho, peso = 400, cor, align = 'left', italico = false, lh, maxLinhas = Infinity }) {
-  const alturaLinha = lh ?? ctx.p.alturaLinha;
-  const vazio = { w: 0, h: 0, linhas: 0, cortadas: 0, ultima: 0, fazer: () => null };
-  if (!str || w <= 0) return vazio;
-  const larg = (s, px) => ctx.larg(s, px, peso);
-  const r = layoutText(String(str), { measure: larg, width: w, height: 1e9, size: tamanho, lineHeight: alturaLinha, align, box: 'area' });
-  let linhas = r.lines;
-  let cortadas = 0;
-  if (linhas.length > maxLinhas) {
-    cortadas = linhas.length - maxLinhas;
-    linhas = linhas.slice(0, Math.max(0, maxLinhas));
-    if (linhas.length) {
-      const ult = linhas[linhas.length - 1];
-      let t = ult.text;
-      while (t.length > 1 && larg(`${t}…`, tamanho) > w) t = t.slice(0, -1);
-      const lw = larg(`${t.trimEnd()}…`, tamanho);
-      linhas[linhas.length - 1] = { ...ult, text: `${t.trimEnd()}…`, width: lw, x: align === 'center' ? (w - lw) / 2 : align === 'right' ? w - lw : 0 };
-    }
-  }
-  if (!linhas.length) return { ...vazio, cortadas };
-  const real = Math.min(w, Math.max(...linhas.map(l => l.width)));
-  // a caixa do texto tem a largura real; o alinhamento vale dentro dela (quem quiser centrar a caixa o faz por fora)
-  const xDe = lw => (align === 'center' ? (real - lw) / 2 : align === 'right' ? real - lw : 0);
-  const h = linhas.length * tamanho * alturaLinha;
-  return {
-    w: real,
-    h,
-    linhas: linhas.length,
-    cortadas,
-    ultima: linhas[linhas.length - 1].width,
-    fazer: (x, y) => ({
-      tipo: 'texto', x, y, w: real, h, tamanho, peso, italico, cor, fonte: ctx.p.fonte, align,
-      linhas: linhas.map(l => ({ texto: l.text, x: align === 'left' ? l.x : xDe(l.width), y: l.y })),
-    }),
-  };
-}
-
-/** Texto numa linha, centrado em `[x, x + largura]`. */
-const centrado = (b, x, largura, y) => b.fazer(x + (largura - b.w) / 2, y);
-
-/** Linhas que cabem em `altura` (pelo menos uma, se couber alguma). */
-const linhasQueCabem = (altura, tamanho, lh) => Math.max(0, Math.floor(altura / (tamanho * lh)));
-
-/** A hora do print: a primeira `HH:MM` que aparecer nos textos dados, ou uma hora qualquer da tarde. */
-function horaDoPrint(...fontes) {
-  for (const f of fontes) {
-    const m = /\b([01]?\d|2[0-3]):[0-5]\d\b/.exec(String(f ?? ''));
-    if (m) return m[0];
-  }
-  return '14:32';
-}
-
-/** Barra de status do aparelho: hora à esquerda; sinal, wi-fi e bateria à direita. */
-function barraStatus(ctx, caixa, hora, fundo, cor) {
-  const { u } = ctx;
-  const h = ctx.status;
-  if (!(h > 0)) return [];
-  const tam = 22 * u;
-  const out = [rect(caixa.x, caixa.y, caixa.w, h, fundo)];
-  const b = bloco(ctx, hora, { w: 120 * u, tamanho: tam, peso: 600, cor, maxLinhas: 1, lh: 1.2 });
-  out.push(b.fazer(caixa.x + 32 * u, caixa.y + (h - b.h) / 2));
-  const ic = 26 * u;
-  let x = caixa.x + caixa.w - 28 * u;
-  for (const nome of ['bateria', 'wifi', 'sinal']) {
-    x -= ic;
-    out.push(icone(nome, x, caixa.y + (h - ic) / 2, ic, cor));
-    x -= 6 * u;
-  }
-  return out;
-}
+export const TIPOS_DIAGRAMADOS = Object.freeze(['conversa', 'email-leitura', 'email-caixa', 'post']);
 
 // ── Conversa ─────────────────────────────────────────────────────────────────
 
@@ -753,141 +658,6 @@ function diagramarConversa(ctx, dados, caixa) {
   return { primitivas: prims, alturaUsada: caixa.h, cortadas, suportado: true };
 }
 
-// ── E-mail (leitura) ─────────────────────────────────────────────────────────
-
-function diagramarEmailLeitura(ctx, dados, caixa) {
-  const { p, u, c } = ctx;
-  const margem = p.margem * u;
-  const larg = caixa.w - 2 * margem;
-  const fim = caixa.y + caixa.h;
-  const prims = [rect(caixa.x, caixa.y, caixa.w, caixa.h, c.fundo)];
-  const corpoPrims = [];
-  let cortadas = 0;
-  let y = caixa.y + ctx.status + p.alturaTopo * u;
-  const x0 = caixa.x + margem;
-  let cheio = false;
-
-  const cabe = h => y + h <= fim - margem / 2 + 1e-6;
-
-  // faixa de aviso (spam, phishing, externo)
-  const aviso = (txt, fundo, cor, ic) => {
-    const tam = 24 * u;
-    const b = bloco(ctx, txt, { w: larg - 2 * 18 * u - tam - 10 * u, tamanho: tam, cor, maxLinhas: 3, lh: 1.3 });
-    const h = Math.max(b.h, tam) + 24 * u;
-    if (!cabe(h)) { cheio = true; cortadas += 1; return; }
-    corpoPrims.push(rect(x0, y, larg, h, fundo, 10 * u), icone(ic, x0 + 18 * u, y + (h - tam) / 2, tam, cor), b.fazer(x0 + 18 * u + tam + 10 * u, y + (h - b.h) / 2));
-    y += h + 14 * u;
-  };
-  if (dados.rotulo === 'phishing') aviso('Esta mensagem parece ser uma tentativa de phishing. Não clique em links nem abra anexos.', c.perigo, c.textoPerigo, 'bloqueado');
-  else if (dados.rotulo === 'spam') aviso('Esta mensagem foi marcada como spam.', c.aviso, c.textoAviso, 'bloqueado');
-
-  // assunto
-  const assunto = bloco(ctx, dados.assunto, { w: larg, tamanho: p.tamanhoAssunto * u, peso: 700, cor: c.texto, maxLinhas: 3, lh: 1.25 });
-  if (cabe(assunto.h)) { corpoPrims.push(assunto.fazer(x0, y)); y += assunto.h + 20 * u; } else { cheio = true; cortadas += 1; }
-
-  // remetente
-  if (!cheio) {
-    const av = 68 * u;
-    const dataB = dados.data ? bloco(ctx, dados.data, { w: larg * 0.4, tamanho: p.tamanhoPequeno * u, cor: c.suave, align: 'right', maxLinhas: 2, lh: 1.25 }) : null;
-    const wTexto = larg - av - 16 * u - (dataB ? dataB.w + 12 * u : 0);
-    const nome = bloco(ctx, dados.de.nome, { w: wTexto, tamanho: p.tamanho * u, peso: 700, cor: c.texto, maxLinhas: 1, lh: 1.25 });
-    const end = dados.de.endereco ? bloco(ctx, dados.de.endereco, { w: wTexto, tamanho: p.tamanhoPequeno * u, cor: c.suave, maxLinhas: 1, lh: 1.25 }) : null;
-    const hTexto = nome.h + (end?.h ?? 0);
-    const h = Math.max(av, hTexto);
-    if (cabe(h)) {
-      if (dados.de.avatar) corpoPrims.push({ tipo: 'imagem', x: x0, y, w: av, h: av, src: dados.de.avatar, raio: av / 2, rotulo: 'avatar', preenche: c.anexo });
-      else {
-        corpoPrims.push(circulo(x0, y, av, c.avatar));
-        corpoPrims.push(centrado(bloco(ctx, inicial(dados.de.nome), { w: av, tamanho: 32 * u, peso: 700, cor: c.textoAvatar, lh: 1.1 }), x0, av, y + av / 2 - 17 * u));
-      }
-      const tx = x0 + av + 16 * u;
-      const ty = y + (h - hTexto) / 2;
-      corpoPrims.push(nome.fazer(tx, ty));
-      if (end) corpoPrims.push(end.fazer(tx, ty + nome.h));
-      if (dataB) corpoPrims.push(dataB.fazer(x0 + larg - dataB.w, ty));
-      y += h + 10 * u;
-    } else { cheio = true; cortadas += 1; }
-
-    const dest = [];
-    if (dados.para.length) dest.push(`para ${dados.para.join(', ')}`);
-    if (dados.cc.length) dest.push(`cc: ${dados.cc.join(', ')}`);
-    if (!cheio && dest.length) {
-      const b = bloco(ctx, dest.join('  ·  '), { w: larg, tamanho: p.tamanhoPequeno * u, cor: c.suave, maxLinhas: 2, lh: 1.3 });
-      if (cabe(b.h)) { corpoPrims.push(b.fazer(x0, y)); y += b.h + 14 * u; } else { cheio = true; cortadas += 1; }
-    }
-    if (!cheio && dados.externo) aviso('Este remetente é externo à sua organização.', c.aviso, c.textoAviso, 'cadeado');
-    if (!cheio) {
-      corpoPrims.push(rect(x0, y, larg, Math.max(1, u), c.linha));
-      y += 18 * u;
-    }
-  }
-
-  // corpo, linha de origem por linha de origem; citações com `>` ganham recuo e barra
-  if (!cheio && dados.corpo) {
-    const fonte = p.tamanho * u;
-    const origem = String(dados.corpo).split(/\r\n|\r|\n/);
-    for (let i = 0; i < origem.length; i++) {
-      const bruta = origem[i];
-      const m = /^(\s*>)+/.exec(bruta);
-      const nivel = m ? (m[0].match(/>/g) ?? []).length : 0;
-      const txt = (nivel ? bruta.slice(m[0].length) : bruta).trim();
-      if (!txt) { y += fonte * p.alturaLinha * 0.55; continue; }
-      const recuo = nivel * 26 * u;
-      const b = bloco(ctx, txt, { w: larg - recuo, tamanho: fonte, cor: nivel ? c.citacao : c.texto, lh: p.alturaLinha });
-      const livre = fim - margem / 2 - y;
-      if (b.h <= livre + 1e-6) {
-        corpoPrims.push(b.fazer(x0 + recuo, y));
-        for (let k = 0; k < nivel; k++) corpoPrims.push(rect(x0 + k * 26 * u + 4 * u, y, 4 * u, b.h, c.barraCitacao, 2 * u));
-        y += b.h;
-      } else {
-        const n = linhasQueCabem(livre, fonte, p.alturaLinha);
-        if (n >= 1) {
-          const parcial = bloco(ctx, txt, { w: larg - recuo, tamanho: fonte, cor: nivel ? c.citacao : c.texto, lh: p.alturaLinha, maxLinhas: n });
-          corpoPrims.push(parcial.fazer(x0 + recuo, y));
-          for (let k = 0; k < nivel; k++) corpoPrims.push(rect(x0 + k * 26 * u + 4 * u, y, 4 * u, parcial.h, c.barraCitacao, 2 * u));
-          y += parcial.h;
-          cortadas += parcial.cortadas;
-        } else cortadas += b.linhas;
-        cortadas += origem.slice(i + 1).filter(s => s.replace(/^(\s*>)+/, '').trim()).length;
-        cheio = true;
-        break;
-      }
-    }
-    if (!cheio) y += 16 * u;
-  }
-
-  // anexos
-  if (!cheio && dados.anexos.length) {
-    const h = 76 * u;
-    for (let i = 0; i < dados.anexos.length; i++) {
-      if (!cabe(h)) { cortadas += dados.anexos.length - i; cheio = true; break; }
-      const a = dados.anexos[i];
-      const ic = 34 * u;
-      corpoPrims.push(rect(x0, y, larg, h, c.anexo, 12 * u));
-      corpoPrims.push(icone('documento', x0 + 18 * u, y + (h - ic) / 2, ic, c.icone));
-      const tam = a.tamanho ? bloco(ctx, a.tamanho, { w: larg * 0.25, tamanho: p.tamanhoPequeno * u, cor: c.suave, align: 'right', maxLinhas: 1, lh: 1.2 }) : null;
-      const nome = bloco(ctx, a.nome, { w: larg - 18 * u - ic - 14 * u - (tam ? tam.w + 28 * u : 18 * u), tamanho: p.tamanho * u * 0.9, cor: c.texto, maxLinhas: 1, lh: 1.25 });
-      corpoPrims.push(nome.fazer(x0 + 18 * u + ic + 14 * u, y + (h - nome.h) / 2));
-      if (tam) corpoPrims.push(tam.fazer(x0 + larg - 18 * u - tam.w, y + (h - tam.h) / 2));
-      y += h + 10 * u;
-    }
-  }
-
-  // barra do topo por cima
-  const topoH = p.alturaTopo * u;
-  const yT = caixa.y + ctx.status;
-  const barra = [
-    rect(caixa.x, yT, caixa.w, topoH, c.topo),
-    rect(caixa.x, yT + topoH - Math.max(1, u), caixa.w, Math.max(1, u), c.linha),
-    icone('seta-esquerda', caixa.x + 20 * u, yT + topoH / 2 - 15 * u, 30 * u, c.textoTopo),
-    icone('mais', caixa.x + caixa.w - 54 * u, yT + topoH / 2 - 14 * u, 28 * u, c.textoTopo),
-    icone('lixeira', caixa.x + caixa.w - 108 * u, yT + topoH / 2 - 14 * u, 28 * u, c.textoTopo),
-  ];
-  if (dados.pasta) barra.push(bloco(ctx, dados.pasta, { w: caixa.w - 220 * u, tamanho: 28 * u, cor: c.textoTopo, maxLinhas: 1, lh: 1.2 }).fazer(caixa.x + 70 * u, yT + topoH / 2 - 17 * u));
-  prims.push(...corpoPrims, ...barra, ...barraStatus(ctx, caixa, horaDoPrint(dados.data), c.topo, c.textoTopo));
-  return { primitivas: prims, alturaUsada: Math.min(caixa.h, y - caixa.y), cortadas, suportado: true };
-}
-
 // ── Post ─────────────────────────────────────────────────────────────────────
 
 function diagramarPost(ctx, dados, caixa) {
@@ -1024,6 +794,7 @@ function diagramarPost(ctx, dados, caixa) {
 const DIAGRAMADORES = {
   conversa: diagramarConversa,
   'email-leitura': diagramarEmailLeitura,
+  'email-caixa': diagramarEmailCaixa,
   post: diagramarPost,
 };
 

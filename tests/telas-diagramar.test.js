@@ -344,6 +344,96 @@ test('e-mail: rótulo de phishing e tema escuro', () => {
   assert.equal(r.primitivas[0].preenche, peleDe('vila-mail', 'escuro').cores.fundo);
 });
 
+const CORRENTE = [
+  { de: { nome: 'Inês', endereco: 'ines@arquivo.test' }, data: '13 mar 1999 23:47', corpo: 'Preciso das fotos originais.' },
+  { de: { nome: 'Arquivo Central' }, data: '14 mar 1999 01:12', assunto: 'Fotografias do rolo 3', para: ['Otávio'], encaminhada: true, corpo: 'Seguem as 12 fotografias.' },
+  { de: { nome: 'Otávio' }, data: '14 mar 1999 02:00', corpo: 'Recebi.' },
+];
+
+test('e-mail: a corrente cita a anterior por níveis e mostra o bloco da encaminhada', () => {
+  const r = tela({ ...EMAIL, dados: { ...EMAIL.dados, corpo: 'Ok.', corrente: CORRENTE, anexos: [] } });
+  dentro(r);
+  assert.equal(r.cortadas, 0);
+  const txt = todosOsTextos(r);
+  for (const s of ['Em 14 mar 1999 02:00, Otávio', 'Mensagem encaminhada', 'De:', 'Assunto:', 'Fotografias do rolo 3', 'Em 13 mar 1999 23:47, Inês', 'Preciso das fotos']) {
+    assert.ok(txt.includes(s), s);
+  }
+  // "Recebi." (nível 1), a encaminhada (nível 1) e a de Inês (nível 2)
+  const corpoDe = trecho => textos(r).find(t => t.linhas.some(l => l.texto.includes(trecho)));
+  assert.ok(corpoDe('Preciso').x > corpoDe('Recebi').x, 'a mais antiga tem mais recuo');
+  assert.equal(corpoDe('Seguem').x, corpoDe('Recebi').x, 'a encaminhada não ganha recuo');
+});
+
+test('e-mail: anexo com imagem vira miniatura; sem imagem, selo da extensão', () => {
+  const r = tela({ ...EMAIL, dados: { ...EMAIL.dados, anexos: [{ nome: 'foto.jpg', imagem: { library: 'casa-foto-x' } }, { nome: 'laudo.pdf' }] } });
+  assert.equal(r.primitivas.filter(p => p.tipo === 'imagem' && p.rotulo === 'anexo').length, 1);
+  assert.ok(todosOsTextos(r).includes('PDF'));
+});
+
+test('e-mail: formato automático vira desktop pela largura, com pastas na lateral', () => {
+  const caixaLarga = { x: 0, y: 0, w: 1600, h: 1000 };
+  const r = tela(EMAIL, caixaLarga);
+  dentro(r, caixaLarga);
+  const txt = todosOsTextos(r);
+  for (const s of ['Vila Mail', 'Escrever', 'Caixa de entrada', 'Lixeira', 'Pesquisar e-mails']) assert.ok(txt.includes(s), s);
+  const celular = tela({ ...EMAIL, dados: { ...EMAIL.dados, formato: 'celular' } }, caixaLarga);
+  assert.ok(!todosOsTextos(celular).includes('Lixeira'));
+  const desktopEstreito = tela({ ...EMAIL, dados: { ...EMAIL.dados, formato: 'desktop' } });
+  assert.ok(todosOsTextos(desktopEstreito).includes('Escrever'));
+  dentro(desktopEstreito);
+});
+
+test('e-mail impresso: cabeçalho e rodapé do navegador, fundo transparente, sem avisos', () => {
+  const pagina = { x: 0, y: 0, w: 1240, h: 1754 };
+  const r = tela({ ...EMAIL, pele: 'impresso', dados: { ...EMAIL.dados, impressao: { data: '15/03/1999 08:41' } } }, pagina);
+  dentro(r, pagina);
+  const txt = todosOsTextos(r);
+  for (const s of ['15/03/1999 08:41', 'Vila Mail - Re: Re: Sobre', 'https://vilamail.com.br/mail/', '1/1', 'Para: voce@exemplo.test', '1 anexo']) assert.ok(txt.includes(s), s);
+  assert.ok(!txt.includes('externo'), 'a impressão não tem o aviso da tela');
+  assert.match(txt, /th=[0-9a-f]{16}/);
+  assert.equal(r.primitivas[0].preenche, '#ffffff00');
+  const longo = tela({ ...EMAIL, pele: 'impresso', dados: { ...EMAIL.dados, corpo: 'linha\n'.repeat(200) } }, pagina);
+  assert.ok(longo.cortadas > 0);
+  assert.ok(todosOsTextos(longo).includes('1/2'));
+});
+
+const CAIXA_ENTRADA = {
+  tipo: 'email-caixa',
+  dados: {
+    conta: 'Inês',
+    busca: 'capela',
+    emails: [
+      { de: 'Júlia', assunto: 'a Capela velha', previa: 'vi luz na capéla', data: '02:51', estrela: true, anexo: true },
+      { de: 'Banco', assunto: 'Transferência', previa: 'R$ 4.800,00', data: '02:14', lido: true, rotulo: 'Finanças' },
+      ...Array.from({ length: 20 }, (_, i) => ({ de: `Remetente ${i}`, assunto: `Assunto ${i}`, lido: true })),
+    ],
+  },
+};
+
+test('caixa de entrada: lido e não lido, estrela, anexo, rótulo, busca destacada e corte', () => {
+  for (const caixa of [CAIXA, { x: 0, y: 0, w: 1600, h: 1000 }]) {
+    const r = tela(CAIXA_ENTRADA, caixa);
+    assert.equal(r.suportado, true);
+    dentro(r, caixa);
+    assert.ok(r.cortadas > 0 && r.cortadas < 22, 'o que não cabe é contado');
+    const txt = todosOsTextos(r);
+    for (const s of ['Júlia', 'Transferência', 'Finanças']) assert.ok(txt.includes(s), s);
+    const peso = trecho => textos(r).find(t => t.linhas.some(l => l.texto.includes(trecho))).peso;
+    assert.equal(peso('Júlia'), 700, 'não lido em negrito');
+    assert.equal(peso('Banco'), 400);
+    assert.ok(r.primitivas.some(p => p.tipo === 'icone' && p.nome === 'estrela-cheia'));
+    assert.ok(r.primitivas.some(p => p.tipo === 'icone' && p.nome === 'clipe'));
+    const cor = peleDe('vila-mail', 'claro').cores.destaqueBusca;
+    assert.equal(r.primitivas.filter(p => p.tipo === 'rect' && p.preenche === cor).length, 2, 'Capela e capéla, sem caixa nem acento');
+  }
+});
+
+test('caixa de entrada: vazia e no tema escuro não quebra', () => {
+  const r = tela({ tipo: 'email-caixa', tema: 'escuro', dados: { formato: 'desktop' } });
+  dentro(r);
+  assert.ok(todosOsTextos(r).includes('Nenhuma conversa'));
+});
+
 const POST = {
   tipo: 'post',
   dados: {
