@@ -223,6 +223,23 @@ export function adjustLayer(patch = {}) {
   };
 }
 
+const DEDO_CANTOS = ['inferior-esquerdo', 'inferior-direito', 'superior-esquerdo', 'superior-direito', 'nenhum'];
+
+/** Parâmetros da tela rachada e da foto da tela: `[campo, motivo]` do primeiro erro, ou null. */
+function telaEffectParamsError(type, params) {
+  const fraction = k => params[k] === undefined || (typeof params[k] === 'number' && params[k] >= 0 && params[k] <= 1);
+  if (type === 'tela-rachada') {
+    for (const k of ['x', 'y']) if (!fraction(k)) return [k, 'O ponto do impacto vai de 0 a 1.'];
+    if (params.raios !== undefined && !(Number.isInteger(params.raios) && params.raios >= 3 && params.raios <= 32)) return ['raios', 'De 3 a 32 rachaduras.'];
+    if (params.raio !== undefined && !(typeof params.raio === 'number' && params.raio >= 0 && params.raio <= 400)) return ['raio', 'O raio do canto vai de 0 a 400.'];
+    return null;
+  }
+  for (const k of ['moire', 'reflexo', 'perspectiva', 'desfoque']) if (!fraction(k)) return [k, 'Vai de 0 a 1.'];
+  if (params.dedo !== undefined && typeof params.dedo !== 'boolean' && !DEDO_CANTOS.includes(params.dedo)) return ['dedo', `Use true, false ou um canto (${DEDO_CANTOS.join(', ')}).`];
+  if (params.fundo !== undefined && !(typeof params.fundo === 'string' && HEX_RGB_RE.test(params.fundo))) return ['fundo', 'Cor em #rrggbb.'];
+  return null;
+}
+
 export function effectLayer(patch = {}) {
   const { effect: effectPatch, ...layerPatch } = patch;
   return {
@@ -767,13 +784,17 @@ export function validateHandout(value) {
       }
     } else if (layer.kind === 'effect') {
       const eff = layer.effect;
-      const effectTypes = ['crumple', 'fold', 'stain', 'burn', 'tear', 'damp', 'fade', 'blood', 'grain', 'cut'];
+      const effectTypes = ['crumple', 'fold', 'stain', 'burn', 'tear', 'damp', 'fade', 'blood', 'grain', 'tela-rachada', 'foto-de-tela', 'cut'];
       if (!effectTypes.includes(eff.type)) fail(`${path}.effect.type`, 'Tipo de efeito inválido.');
       if (!Number.isInteger(eff.seed)) fail(`${path}.effect.seed`, 'seed deve ser inteiro.');
       if (typeof eff.amount !== 'number' || eff.amount < 0 || eff.amount > 1) {
         fail(`${path}.effect.amount`, 'amount deve estar entre 0 e 1.');
       }
       if (!isPlainObject(eff.params)) fail(`${path}.effect.params`, 'params deve ser um objeto.');
+      if (eff.type === 'tela-rachada' || eff.type === 'foto-de-tela') {
+        const problem = telaEffectParamsError(eff.type, eff.params);
+        if (problem) fail(`${path}.effect.params.${problem[0]}`, problem[1]);
+      }
       if (eff.type === 'cut') {
         const problem = cutError(eff, value.page.width, value.page.height);
         if (problem) fail(`${path}.effect`, problem);

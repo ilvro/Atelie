@@ -2124,3 +2124,10 @@ O Ateliê agora fala o barramento da plataforma da mesa (`Atlas/docs/PLATAFORMA.
 - Worker de assado: agora recebe as imagens decodificadas e as URLs das fontes do thread principal (antes buscava rotas que não existem e assava sem imagens nem fontes).
 - Validação: `npm test` 424 passando; folha `docs/referencias/telas-peles.png` (`node scripts/colecao/folha-telas.js`, depois de `npm run build`).
 - Pendência: revisão das peles pelo usuário. Fórum Aurora e Navegador têm só a paleta, porque fórum, busca e histórico ainda não são diagramados (T6/T7).
+
+### T4, molduras de aparelho e foto da tela
+- Elementos `casa-aparelho-*` (`scripts/colecao/vectors/aparelhos.js`): celular moderno grafite, prata e coral, cada um com e sem capinha (verde-musgo, azul-marinho, rosa), celular de abrir, celular de teclas, notebook aberto, monitor CRT bege, tablet e pager. A tela é uma janela transparente, marcada em `meta.tela`, que o build agora leva ao `library.json`. As molduras antigas de celular e o monitor moderno também ganharam `meta.tela`.
+- `encaixarTela(handout, aparelho, item)` e `areaDaTela` (`src/domain/telas/encaixar.js`): a camada `tela` vai para a janela, logo abaixo do aparelho, seguindo tamanho, `fit`, `crop`, espelho e giro, com a escala da interface proporcional à largura nova.
+- Efeitos `tela-rachada` (raios, galhos, teia, lascas e brilho, recortados no raio do canto) e `foto-de-tela` (`src/render/efeitos-tela.js`). A foto reprocessa o que está por baixo: perspectiva leve, borda desfocada, pretos levantados, luz fria ou quente, moiré, reflexo, dedo fora de foco, vinheta e ruído. Os dois têm controles no painel de propriedades.
+- Validação: `npm test` 430 passando (`tests/telas-aparelhos.test.js`). Folha `docs/referencias/aparelhos-cenas.png` (`node scripts/colecao/folha-aparelhos.js`, depois de `npm run build`), com o mesmo chat como print limpo, num celular rachado sobre a mesa e na foto da tela de um notebook.
+- Pendência: revisão das cenas pelo usuário. A ponte e o editor ainda não oferecem o encaixe (T9).

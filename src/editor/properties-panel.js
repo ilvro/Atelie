@@ -276,6 +276,12 @@ export function createPropertiesPanel(container, { state, api, fonts } = {}) {
       }
     } else if (path === 'effect.params.smear') {
       parsed = Boolean(rawValue);
+    } else if (path === 'effect.params.dedo') {
+      parsed = rawValue === 'nenhum' ? false : rawValue === 'auto' ? true : rawValue;
+    } else if (['effect.params.x', 'effect.params.y', 'effect.params.moire', 'effect.params.reflexo', 'effect.params.perspectiva', 'effect.params.desfoque'].includes(path)) {
+      parsed = Math.max(0, Math.min(100, Number(rawValue) || 0)) / 100;
+    } else if (path === 'effect.params.raios' || path === 'effect.params.raio') {
+      parsed = Math.max(0, Math.round(Number(rawValue) || 0));
     } else if (path.endsWith('.depth') || ['effect.char', 'effect.fiber', 'effect.params.rough'].includes(path)) {
       parsed = Math.max(0, Math.min(100, Number(rawValue) || 0)) / 100;
     } else if (['effect.seed', 'effect.params.creases', 'effect.params.horizontal', 'effect.params.vertical', 'effect.params.count', 'effect.params.drops', 'effect.params.size'].includes(path)) {
@@ -803,6 +809,29 @@ export function createPropertiesPanel(container, { state, api, fonts } = {}) {
             `;
           case 'grain':
             return numberField('h:effect.params.size', 'Tamanho do grão · px', p.size ?? 1.5, { min: 0.5, max: 10, step: 0.5, disabled: locked });
+          case 'tela-rachada':
+            return `
+              ${numberField('h:effect.params.x', 'Impacto · horizontal %', Math.round((p.x ?? 0.68) * 100), { min: 0, max: 100, step: 1, disabled: locked })}
+              ${numberField('h:effect.params.y', 'Impacto · vertical %', Math.round((p.y ?? 0.3) * 100), { min: 0, max: 100, step: 1, disabled: locked })}
+              ${numberField('h:effect.params.raios', 'Rachaduras', p.raios ?? 14, { min: 3, max: 32, step: 1, disabled: locked })}
+              ${numberField('h:effect.params.raio', 'Canto da tela · px', p.raio ?? 0, { min: 0, max: 400, step: 1, disabled: locked })}
+            `;
+          case 'foto-de-tela':
+            return `
+              ${numberField('h:effect.params.moire', 'Moiré · %', Math.round((p.moire ?? 0.5) * 100), { min: 0, max: 100, step: 5, disabled: locked })}
+              ${numberField('h:effect.params.reflexo', 'Reflexo · %', Math.round((p.reflexo ?? 0.5) * 100), { min: 0, max: 100, step: 5, disabled: locked })}
+              ${numberField('h:effect.params.perspectiva', 'Perspectiva · %', Math.round((p.perspectiva ?? 0.5) * 100), { min: 0, max: 100, step: 5, disabled: locked })}
+              ${numberField('h:effect.params.desfoque', 'Desfoque da borda · %', Math.round((p.desfoque ?? 0.5) * 100), { min: 0, max: 100, step: 5, disabled: locked })}
+              ${choiceField('h:effect.params.dedo', 'Dedo na frente', p.dedo === false ? 'nenhum' : typeof p.dedo === 'string' ? p.dedo : 'auto', [
+                ['auto', 'Num canto de baixo'],
+                ['inferior-esquerdo', 'Inferior esquerdo'],
+                ['inferior-direito', 'Inferior direito'],
+                ['superior-esquerdo', 'Superior esquerdo'],
+                ['superior-direito', 'Superior direito'],
+                ['nenhum', 'Sem dedo'],
+              ], { disabled: locked })}
+              ${colorField('h:effect.params.fundo', 'Em volta da tela', p.fundo || '#141416')}
+            `;
           default:
             return '<p class="empty-hint">Nenhum parâmetro extra.</p>';
         }

@@ -22,6 +22,7 @@ import * as symbols from './vectors/symbols.js';
 import * as marks from './vectors/marks.js';
 import * as objetos from './vectors/objetos.js';
 import * as interfaces from './vectors/interfaces.js';
+import * as aparelhos from './vectors/aparelhos.js';
 import * as codigos from './vectors/codigos.js';
 import * as postal from './vectors/postal.js';
 import * as emblemasUniverso from './vectors/emblemas-universo.js';
@@ -54,6 +55,7 @@ const VECTOR_MODULES = [
   marks,
   objetos,
   interfaces,
+  aparelhos,
   codigos,
   postal,
   emblemasUniverso,
@@ -206,6 +208,7 @@ async function main() {
         width: dims.width,
         height: dims.height,
         license: 'própria',
+        ...(it.meta ? { meta: it.meta } : {}),
       });
     }
     console.log(`[colecao] Concluídos ${allVectors.length} elementos vetoriais.`);

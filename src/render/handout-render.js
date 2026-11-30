@@ -1,7 +1,8 @@
 import { canvasOperation, DEFAULT_PAGE_UV } from '../domain/handouts.js';
 import { cssFilter, applyAdjustPixels } from '../domain/handout-pixels.js';
 import { drawTextLayer } from './handout-text.js';
-import { drawEffect, drawCutMask, getEffectCanvas } from './handout-effects.js';
+import { drawEffect, drawCutMask, getEffectCanvas, createRng, EFEITOS_DE_COMPOSICAO } from './handout-effects.js';
+import { fotografarTela } from './efeitos-tela.js';
 import { drawPathShape } from './handout-path.js';
 import { drawTelaLayer, imagensParaCarregar, limparMedidasTela, TELA_FONTES } from './handout-tela.js';
 
@@ -192,6 +193,38 @@ export function drawEmptyImagePlaceholder(ctx, w, h, scale) {
 
 export function isCutEffect(layer) {
   return layer?.kind === 'effect' && (layer.effect?.type === 'burn' || layer.effect?.type === 'tear' || layer.effect?.type === 'cut');
+}
+
+/** Efeito que reprocessa o que já foi desenhado por baixo (a foto da tela), em vez de só sobrepor. */
+export function isCompositionEffect(layer) {
+  return layer?.kind === 'effect' && EFEITOS_DE_COMPOSICAO.includes(layer.effect?.type);
+}
+
+/**
+ * A foto da tela: recorta o que está sob a caixa da camada (no referencial dela, girada ou não),
+ * fotografa e devolve no lugar. Fora da caixa, nada muda. A opacidade da camada mistura com o original.
+ */
+export function applyCompositionEffect(ctx, layer, pw, ph, scale) {
+  const w = Math.max(1, Math.round(layer.width * scale));
+  const h = Math.max(1, Math.round(layer.height * scale));
+  const { translate, rotation } = layerMatrix(layer, scale);
+  const recorte = createPageCanvas(w, h);
+  const rc = recorte.getContext('2d');
+  rc.translate(w / 2, h / 2);
+  rc.rotate(-rotation);
+  rc.translate(-translate[0], -translate[1]);
+  rc.drawImage(ctx.canvas, 0, 0);
+  const foto = fotografarTela(recorte, w, h, layer.effect, scale, createRng);
+  ctx.save();
+  ctx.translate(translate[0], translate[1]);
+  ctx.rotate(rotation);
+  ctx.beginPath();
+  ctx.rect(-w / 2, -h / 2, w, h);
+  ctx.clip();
+  ctx.globalAlpha = layer.opacity ?? 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(foto, -w / 2, -h / 2);
+  ctx.restore();
 }
 
 export function applyCutEffect(targetCtx, layer, pw, ph, scale) {
@@ -462,6 +495,10 @@ export function renderHandoutSync(
 
       // Simple layer without clipping
       if (clipped.length === 0) {
+        if (isCompositionEffect(base)) {
+          applyCompositionEffect(ctx, base, pw, ph, scale);
+          continue;
+        }
         if (isCutEffect(base)) {
           applyCutEffect(ctx, base, pw, ph, scale);
           // Scorched band and torn fibre only go where paper is left: never over the desk or an earlier cut

@@ -106,7 +106,8 @@ const celulas = [
 ];
 
 const documento = (nome, tela) => {
-  const doc = createHandout({ name: nome, page: { width: 720, height: 1440, background: '#00000000' } });
+  const doc = createHandout({ name: nome });
+  doc.page = { ...doc.page, width: 720, height: 1440, background: '#00000000' };
   doc.layers = [telaLayer({ name: 'Tela', x: 0, y: 0, tela })];
   validateHandout(doc);
   return doc;

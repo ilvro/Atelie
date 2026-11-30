@@ -3,6 +3,9 @@ import { f, svg, shadowDef, linearDef, item } from './svgkit.js';
 const CAT = 'Interfaces';
 const T = { claro: { bg: '#ffffff', bar: '#f1f1f4', ink: '#1c1c1e', mute: '#8e8e93', line: '#d8d8dc', bubbleIn: '#e9e9ee', bubbleOut: '#2f7cf6' }, escuro: { bg: '#111114', bar: '#1c1c20', ink: '#f2f2f5', mute: '#8a8a90', line: '#2c2c31', bubbleIn: '#2a2a30', bubbleOut: '#2b6ad0' } };
 
+/** A moldura declara a janela da tela (`meta.tela`) para o encaixe automático da camada `tela`. */
+const withScreen = (tela, it) => ({ ...it, meta: { tela } });
+
 /** Phone frame: the screen is a transparent window, so the page or a chat shows through. */
 function phone(kind, mode) {
   const w = 560; const h = 1140;
@@ -22,7 +25,7 @@ function phone(kind, mode) {
   const screen = `M ${sx} ${sy + screenR} Q ${sx} ${sy} ${sx + screenR} ${sy} H ${sx + sw - screenR} Q ${sx + sw} ${sy} ${sx + sw} ${sy + screenR} V ${sy + sh - screenR} Q ${sx + sw} ${sy + sh} ${sx + sw - screenR} ${sy + sh} H ${sx + screenR} Q ${sx} ${sy + sh} ${sx} ${sy + sh - screenR} Z`;
   const bottom = kind === 'iphone' ? '' : '';
   const body = `<g filter="url(#s)"><path fill-rule="evenodd" d="${frame} ${screen}" fill="${body_}"/><path d="${frame}" fill="none" stroke="${rim}" stroke-width="3" opacity="0.8"/><path d="${screen}" fill="none" stroke="#050506" stroke-width="5"/>${notch}${side}${bottom}</g>`;
-  return item(`casa-interface-celular-${kind}-${mode}`, `Interface · celular ${kind === 'iphone' ? 'tipo iPhone' : 'Android'} (${mode})`, CAT, ['interface', 'celular', 'moldura', kind === 'iphone' ? 'iphone' : 'android', mode], svg(560, h, body, shadowDef('s', 6, 6, 0.4)), 560, h);
+  return withScreen({ x: sx, y: sy, w: sw, h: sh, raio: screenR }, item(`casa-interface-celular-${kind}-${mode}`, `Interface · celular ${kind === 'iphone' ? 'tipo iPhone' : 'Android'} (${mode})`, CAT, ['interface', 'celular', 'moldura', kind === 'iphone' ? 'iphone' : 'android', mode], svg(560, h, body, shadowDef('s', 6, 6, 0.4)), 560, h));
 }
 
 function statusBar(mode) {
@@ -77,7 +80,7 @@ function crt() {
 function monitor() {
   const w = 1000; const h = 760;
   const body = `<g filter="url(#s)"><rect x="20" y="20" width="960" height="580" rx="22" fill="#26272b"/><rect x="48" y="48" width="904" height="524" rx="6" fill="#050506"/><path d="M 400 600 L 360 700 H 640 L 600 600 Z" fill="#3a3b40"/><rect x="300" y="700" width="400" height="34" rx="14" fill="#2d2e33"/><circle cx="500" cy="586" r="5" fill="#4a4b50"/></g>`;
-  return item('casa-interface-monitor-moderno', 'Interface · monitor moderno', CAT, ['interface', 'monitor', 'computador', 'moderno', 'tela'], svg(w, h, body, shadowDef('s', 8, 8, 0.4)), w, h);
+  return withScreen({ x: 48, y: 48, w: 904, h: 524, raio: 6 }, item('casa-interface-monitor-moderno', 'Interface · monitor moderno', CAT, ['interface', 'monitor', 'computador', 'moderno', 'tela'], svg(w, h, body, shadowDef('s', 8, 8, 0.4)), w, h));
 }
 
 function notification(mode) {

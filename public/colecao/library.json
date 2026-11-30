@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-10-27T22:23:47.379Z",
+  "generatedAt": "2026-11-25T00:00:56.613Z",
   "items": [
     {
       "id": "casa-manchas-cafe-1",
@@ -6121,7 +6121,16 @@
       "preview": "previews/casa-interface-celular-android-claro.webp",
       "width": 560,
       "height": 1140,
-      "license": "própria"
+      "license": "própria",
+      "meta": {
+        "tela": {
+          "x": 38,
+          "y": 40,
+          "w": 484,
+          "h": 1060,
+          "raio": 40
+        }
+      }
     },
     {
       "id": "casa-interface-celular-android-escuro",
@@ -6139,7 +6148,16 @@
       "preview": "previews/casa-interface-celular-android-escuro.webp",
       "width": 560,
       "height": 1140,
-      "license": "própria"
+      "license": "própria",
+      "meta": {
+        "tela": {
+          "x": 38,
+          "y": 40,
+          "w": 484,
+          "h": 1060,
+          "raio": 40
+        }
+      }
     },
     {
       "id": "casa-interface-celular-iphone-claro",
@@ -6157,7 +6175,16 @@
       "preview": "previews/casa-interface-celular-iphone-claro.webp",
       "width": 560,
       "height": 1140,
-      "license": "própria"
+      "license": "própria",
+      "meta": {
+        "tela": {
+          "x": 38,
+          "y": 40,
+          "w": 484,
+          "h": 1060,
+          "raio": 72
+        }
+      }
     },
     {
       "id": "casa-interface-celular-iphone-escuro",
@@ -6175,7 +6202,16 @@
       "preview": "previews/casa-interface-celular-iphone-escuro.webp",
       "width": 560,
       "height": 1140,
-      "license": "própria"
+      "license": "própria",
+      "meta": {
+        "tela": {
+          "x": 38,
+          "y": 40,
+          "w": 484,
+          "h": 1060,
+          "raio": 72
+        }
+      }
     },
     {
       "id": "casa-interface-barra-status-claro",
@@ -6409,7 +6445,16 @@
       "preview": "previews/casa-interface-monitor-moderno.webp",
       "width": 1000,
       "height": 760,
-      "license": "própria"
+      "license": "própria",
+      "meta": {
+        "tela": {
+          "x": 48,
+          "y": 48,
+          "w": 904,
+          "h": 524,
+          "raio": 6
+        }
+      }
     },
     {
       "id": "casa-interface-notificacao-claro",
@@ -6446,6 +6491,363 @@
       "width": 460,
       "height": 130,
       "license": "própria"
+    },
+    {
+      "id": "casa-aparelho-celular-grafite",
+      "kind": "element",
+      "name": "Aparelho · celular moderno grafite",
+      "category": "Interfaces",
+      "tags": [
+        "interface",
+        "aparelho",
+        "moldura",
+        "celular",
+        "smartphone",
+        "moderno",
+        "grafite"
+      ],
+      "file": "elementos/casa-aparelho-celular-grafite.svg",
+      "preview": "previews/casa-aparelho-celular-grafite.webp",
+      "width": 600,
+      "height": 1220,
+      "license": "própria",
+      "meta": {
+        "tela": {
+          "x": 44,
+          "y": 46,
+          "w": 512,
+          "h": 1128,
+          "raio": 70
+        }
+      }
+    },
+    {
+      "id": "casa-aparelho-celular-grafite-capinha",
+      "kind": "element",
+      "name": "Aparelho · celular moderno grafite com capinha verde-musgo",
+      "category": "Interfaces",
+      "tags": [
+        "interface",
+        "aparelho",
+        "moldura",
+        "celular",
+        "smartphone",
+        "moderno",
+        "grafite",
+        "capinha",
+        "verde-musgo"
+      ],
+      "file": "elementos/casa-aparelho-celular-grafite-capinha.svg",
+      "preview": "previews/casa-aparelho-celular-grafite-capinha.webp",
+      "width": 660,
+      "height": 1280,
+      "license": "própria",
+      "meta": {
+        "tela": {
+          "x": 74,
+          "y": 76,
+          "w": 512,
+          "h": 1128,
+          "raio": 70
+        }
+      }
+    },
+    {
+      "id": "casa-aparelho-celular-prata",
+      "kind": "element",
+      "name": "Aparelho · celular moderno prata",
+      "category": "Interfaces",
+      "tags": [
+        "interface",
+        "aparelho",
+        "moldura",
+        "celular",
+        "smartphone",
+        "moderno",
+        "prata"
+      ],
+      "file": "elementos/casa-aparelho-celular-prata.svg",
+      "preview": "previews/casa-aparelho-celular-prata.webp",
+      "width": 600,
+      "height": 1220,
+      "license": "própria",
+      "meta": {
+        "tela": {
+          "x": 44,
+          "y": 46,
+          "w": 512,
+          "h": 1128,
+          "raio": 70
+        }
+      }
+    },
+    {
+      "id": "casa-aparelho-celular-prata-capinha",
+      "kind": "element",
+      "name": "Aparelho · celular moderno prata com capinha azul-marinho",
+      "category": "Interfaces",
+      "tags": [
+        "interface",
+        "aparelho",
+        "moldura",
+        "celular",
+        "smartphone",
+        "moderno",
+        "prata",
+        "capinha",
+        "azul-marinho"
+      ],
+      "file": "elementos/casa-aparelho-celular-prata-capinha.svg",
+      "preview": "previews/casa-aparelho-celular-prata-capinha.webp",
+      "width": 660,
+      "height": 1280,
+      "license": "própria",
+      "meta": {
+        "tela": {
+          "x": 74,
+          "y": 76,
+          "w": 512,
+          "h": 1128,
+          "raio": 70
+        }
+      }
+    },
+    {
+      "id": "casa-aparelho-celular-coral",
+      "kind": "element",
+      "name": "Aparelho · celular moderno coral",
+      "category": "Interfaces",
+      "tags": [
+        "interface",
+        "aparelho",
+        "moldura",
+        "celular",
+        "smartphone",
+        "moderno",
+        "coral"
+      ],
+      "file": "elementos/casa-aparelho-celular-coral.svg",
+      "preview": "previews/casa-aparelho-celular-coral.webp",
+      "width": 600,
+      "height": 1220,
+      "license": "própria",
+      "meta": {
+        "tela": {
+          "x": 44,
+          "y": 46,
+          "w": 512,
+          "h": 1128,
+          "raio": 70
+        }
+      }
+    },
+    {
+      "id": "casa-aparelho-celular-coral-capinha",
+      "kind": "element",
+      "name": "Aparelho · celular moderno coral com capinha rosa",
+      "category": "Interfaces",
+      "tags": [
+        "interface",
+        "aparelho",
+        "moldura",
+        "celular",
+        "smartphone",
+        "moderno",
+        "coral",
+        "capinha",
+        "rosa"
+      ],
+      "file": "elementos/casa-aparelho-celular-coral-capinha.svg",
+      "preview": "previews/casa-aparelho-celular-coral-capinha.webp",
+      "width": 660,
+      "height": 1280,
+      "license": "própria",
+      "meta": {
+        "tela": {
+          "x": 74,
+          "y": 76,
+          "w": 512,
+          "h": 1128,
+          "raio": 70
+        }
+      }
+    },
+    {
+      "id": "casa-aparelho-celular-de-abrir",
+      "kind": "element",
+      "name": "Aparelho · celular de abrir (aberto)",
+      "category": "Interfaces",
+      "tags": [
+        "interface",
+        "aparelho",
+        "moldura",
+        "celular",
+        "flip",
+        "de abrir",
+        "anos 2000",
+        "antigo"
+      ],
+      "file": "elementos/casa-aparelho-celular-de-abrir.svg",
+      "preview": "previews/casa-aparelho-celular-de-abrir.webp",
+      "width": 440,
+      "height": 1040,
+      "license": "própria",
+      "meta": {
+        "tela": {
+          "x": 88,
+          "y": 98,
+          "w": 264,
+          "h": 330,
+          "raio": 8
+        }
+      }
+    },
+    {
+      "id": "casa-aparelho-celular-de-teclas",
+      "kind": "element",
+      "name": "Aparelho · celular de teclas (tela monocromática)",
+      "category": "Interfaces",
+      "tags": [
+        "interface",
+        "aparelho",
+        "moldura",
+        "celular",
+        "teclas",
+        "antigo",
+        "anos 2000",
+        "monocromático"
+      ],
+      "file": "elementos/casa-aparelho-celular-de-teclas.svg",
+      "preview": "previews/casa-aparelho-celular-de-teclas.webp",
+      "width": 400,
+      "height": 960,
+      "license": "própria",
+      "meta": {
+        "tela": {
+          "x": 104,
+          "y": 142,
+          "w": 192,
+          "h": 160,
+          "raio": 4
+        }
+      }
+    },
+    {
+      "id": "casa-aparelho-notebook",
+      "kind": "element",
+      "name": "Aparelho · notebook aberto",
+      "category": "Interfaces",
+      "tags": [
+        "interface",
+        "aparelho",
+        "moldura",
+        "notebook",
+        "computador",
+        "laptop",
+        "moderno"
+      ],
+      "file": "elementos/casa-aparelho-notebook.svg",
+      "preview": "previews/casa-aparelho-notebook.webp",
+      "width": 1400,
+      "height": 1000,
+      "license": "própria",
+      "meta": {
+        "tela": {
+          "x": 206,
+          "y": 58,
+          "w": 988,
+          "h": 592,
+          "raio": 4
+        }
+      }
+    },
+    {
+      "id": "casa-aparelho-monitor-crt-bege",
+      "kind": "element",
+      "name": "Aparelho · monitor CRT bege",
+      "category": "Interfaces",
+      "tags": [
+        "interface",
+        "aparelho",
+        "moldura",
+        "monitor",
+        "crt",
+        "computador",
+        "anos 90",
+        "retrô",
+        "bege"
+      ],
+      "file": "elementos/casa-aparelho-monitor-crt-bege.svg",
+      "preview": "previews/casa-aparelho-monitor-crt-bege.webp",
+      "width": 1000,
+      "height": 1000,
+      "license": "própria",
+      "meta": {
+        "tela": {
+          "x": 150,
+          "y": 126,
+          "w": 700,
+          "h": 520,
+          "raio": 48
+        }
+      }
+    },
+    {
+      "id": "casa-aparelho-tablet",
+      "kind": "element",
+      "name": "Aparelho · tablet",
+      "category": "Interfaces",
+      "tags": [
+        "interface",
+        "aparelho",
+        "moldura",
+        "tablet",
+        "moderno",
+        "tela grande"
+      ],
+      "file": "elementos/casa-aparelho-tablet.svg",
+      "preview": "previews/casa-aparelho-tablet.webp",
+      "width": 1040,
+      "height": 1400,
+      "license": "própria",
+      "meta": {
+        "tela": {
+          "x": 70,
+          "y": 72,
+          "w": 900,
+          "h": 1256,
+          "raio": 22
+        }
+      }
+    },
+    {
+      "id": "casa-aparelho-pager",
+      "kind": "element",
+      "name": "Aparelho · pager",
+      "category": "Interfaces",
+      "tags": [
+        "interface",
+        "aparelho",
+        "moldura",
+        "pager",
+        "bipe",
+        "anos 90",
+        "retrô"
+      ],
+      "file": "elementos/casa-aparelho-pager.svg",
+      "preview": "previews/casa-aparelho-pager.webp",
+      "width": 640,
+      "height": 380,
+      "license": "própria",
+      "meta": {
+        "tela": {
+          "x": 80,
+          "y": 98,
+          "w": 360,
+          "h": 136,
+          "raio": 6
+        }
+      }
     },
     {
       "id": "casa-codigo-barras-curto",

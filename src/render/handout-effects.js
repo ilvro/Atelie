@@ -4,6 +4,7 @@
  * Deterministic PRNG: same seed, same pixels; never Math.random().
  */
 import { cutHash } from '../domain/cut.js';
+import { drawTelaRachada, drawVeusFotoDeTela } from './efeitos-tela.js';
 
 export const EFFECTS = [
   // [type, nome, mesclagem inicial, parâmetros com padrão]
@@ -16,7 +17,12 @@ export const EFFECTS = [
   ['fade', 'Desbotado', 'screen', { color: '#efe6cf' }],
   ['blood', 'Sangue', 'multiply', { drops: 12, smear: true, color: '#6e0b0b' }],
   ['grain', 'Grão', 'overlay', { size: 1.5 }],
+  ['tela-rachada', 'Tela rachada', 'normal', { x: 0.68, y: 0.3, raios: 14, raio: 0 }],
+  ['foto-de-tela', 'Foto da tela', 'normal', { moire: 0.5, reflexo: 0.5, perspectiva: 0.5, desfoque: 0.5, dedo: true, fundo: '#141416' }],
 ];
+
+/** Efeitos que reprocessam o que está por baixo (não são só uma sobreposição): o render os compõe à parte. */
+export const EFEITOS_DE_COMPOSICAO = Object.freeze(['foto-de-tela']);
 
 /**
  * Deterministic pseudo-random number generator (Mulberry32).
@@ -99,6 +105,12 @@ function renderEffectDirect(ctx, W, H, type, amt, params, rand, scale) {
       break;
     case 'grain':
       drawGrain(ctx, W, H, amt, params, rand, scale);
+      break;
+    case 'tela-rachada':
+      drawTelaRachada(ctx, W, H, amt, params, rand, scale);
+      break;
+    case 'foto-de-tela':
+      drawVeusFotoDeTela(ctx, W, H, amt, params, rand, scale);
       break;
     default:
       break;

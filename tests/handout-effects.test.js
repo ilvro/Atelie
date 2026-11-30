@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { EFFECTS, drawEffect, drawCutMask } from '../src/render/handout-effects.js';
 import { createHandout, effectLayer, validateHandout } from '../src/domain/handouts.js';
 
-test('handout effects: EFFECTS table has all 9 types with valid defaults', () => {
-  const expectedTypes = ['crumple', 'fold', 'stain', 'burn', 'tear', 'damp', 'fade', 'blood', 'grain'];
-  assert.equal(EFFECTS.length, 9, 'Should have exactly 9 effects');
+test('handout effects: EFFECTS table has all 11 types with valid defaults', () => {
+  const expectedTypes = ['crumple', 'fold', 'stain', 'burn', 'tear', 'damp', 'fade', 'blood', 'grain', 'tela-rachada', 'foto-de-tela'];
+  assert.equal(EFFECTS.length, 11, 'Should have exactly 11 effects');
 
   const registeredTypes = EFFECTS.map(e => e[0]);
-  assert.deepEqual(registeredTypes.sort(), expectedTypes.sort(), 'All 9 expected types must be registered');
+  assert.deepEqual(registeredTypes.sort(), expectedTypes.sort(), 'All expected types must be registered');
 
   // Verify each effect passes validateHandout with its default params
   for (const [type, name, initialBlend, defaultParams] of EFFECTS) {

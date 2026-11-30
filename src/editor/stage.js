@@ -595,7 +595,7 @@ export function createStage(container, { images, fonts, api, onSelect = () => {}
         l.visible && (
           (l.blend && l.blend !== 'normal') ||
           l.kind === 'adjust' ||
-          (l.kind === 'effect' && (l.effect?.type === 'burn' || l.effect?.type === 'tear' || l.effect?.type === 'cut'))
+          (l.kind === 'effect' && (l.effect?.type === 'burn' || l.effect?.type === 'tear' || l.effect?.type === 'cut' || l.effect?.type === 'foto-de-tela'))
         )
       );
 
