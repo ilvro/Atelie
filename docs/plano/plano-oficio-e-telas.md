@@ -111,7 +111,7 @@ Nota: novo `src/editor/pending-template.js` com `buscarPsdPendente` (a gaveta ai
 
 ## Frente R · Retoque em tempo de execução
 
-### R1 — Acabamento no domínio  ⬜
+### R1 — Acabamento no domínio  ✅
 Objetivo: receitas de envelhecimento, silhuetas e peças do kit disponíveis no runtime.
 Depende de: —.
 Ler: `scripts/colecao/kit.js`, `scripts/colecao/silhouettes.js`, `scripts/colecao/modelos/montagem.js` (`T`, `IMG`, `fontRef`, `base`), `src/domain/cut.js`.
@@ -121,6 +121,7 @@ Não fazer: ferramentas da ponte (R3 e R4).
 Testes: `npm run colecao:modelos` gera os JSON **idênticos** (diff 0, como na C2); testes de receitas e silhuetas passam no novo caminho.
 Pronto quando: diff 0 nos modelos e testes verdes.
 Commit: `(refactor) move aging recipes, silhouettes and kit pieces to the domain`
+Nota: `camadasDe(spec, page)` vive em `acabamento/camadas.js` (com `normalizeHex`) e `buildHandoutFromSpec` a usa; `lib` virou export de `pecas.js`. `kit.js` e `silhouettes.js` só reexportam. `npm run colecao:modelos` deu diff 0 (JSON, prévias e folhas). `montagem.js` (`T`, `IMG`) ficou onde estava, pois depende de `measureApprox` e das fontes do build; o Atelie é JS puro, sem `typecheck`.
 
 ### R2 — Variação por instância  ⬜
 Objetivo: dois documentos do mesmo modelo nunca saem idênticos.

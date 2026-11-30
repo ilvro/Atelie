@@ -1,0 +1,4 @@
+export * from './receitas.js';
+export * from './silhuetas.js';
+export * from './pecas.js';
+export * from './camadas.js';
