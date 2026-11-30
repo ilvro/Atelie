@@ -2,6 +2,7 @@ import { ValidationError } from './errors.js';
 import { pointsError, brushError } from './brush.js';
 import { adjustMarks, marksError } from './text-marks.js';
 import { cutError } from './cut.js';
+import { normalizarTela, erroTela, dadosPadrao, imagensDaTela } from './telas/esquema.js';
 
 export const HANDOUT_LIMITS = {
   layers: 200,
@@ -236,6 +237,20 @@ export function effectLayer(patch = {}) {
   };
 }
 
+/**
+ * Camada de interface digital (conversa, e-mail, post, retrô…), com dados que refluem.
+ * Os dados são normalizados pelo esquema do tipo (padrões preenchidos); dados inválidos lançam.
+ */
+export function telaLayer(patch = {}) {
+  const { tela: telaPatch = {}, ...layerPatch } = patch;
+  const tipo = telaPatch.tipo ?? 'conversa';
+  const tela = normalizarTela({ ...telaPatch, tipo, dados: telaPatch.dados ?? dadosPadrao(tipo) });
+  return {
+    ...baseLayer('tela', 'Tela', { width: 720, height: 1440, ...layerPatch }),
+    tela,
+  };
+}
+
 export function createHandout({
   name = 'Documento sem nome',
   preset = 'a4',
@@ -440,6 +455,9 @@ export function fillFields(handout, values = {}) {
       layer.text.content = content;
     } else if (layer.kind === 'image' && layer.image) {
       layer.image.src = value;
+    } else if (layer.kind === 'tela' && layer.tela && isPlainObject(value)) {
+      // A tela é preenchida com um objeto: os dados novos substituem os antigos.
+      layer.tela = { ...layer.tela, dados: structuredClone(value) };
     }
   }
   return cloned;
@@ -453,6 +471,9 @@ export function libraryRefs(handout) {
     }
     if (layer.kind === 'text' && layer.text?.font?.library) {
       refs.add(layer.text.font.library);
+    }
+    if (layer.kind === 'tela' && layer.tela) {
+      for (const ref of imagensDaTela(layer.tela)) refs.add(ref);
     }
   }
   return Array.from(refs);
@@ -551,7 +572,7 @@ export function validateHandout(value) {
   }
 
   const seenIds = new Set();
-  const validKinds = ['image', 'text', 'shape', 'adjust', 'effect'];
+  const validKinds = ['image', 'text', 'shape', 'adjust', 'effect', 'tela'];
   const blendIds = BLEND_MODES.map(([b]) => b);
 
   value.layers.forEach((layer, i) => {
@@ -757,6 +778,9 @@ export function validateHandout(value) {
         const problem = cutError(eff, value.page.width, value.page.height);
         if (problem) fail(`${path}.effect`, problem);
       }
+    } else if (layer.kind === 'tela') {
+      const problem = erroTela(layer.tela);
+      if (problem) fail(problem.caminho ? `${path}.tela.${problem.caminho}` : `${path}.tela`, problem.motivo);
     }
   });
 
@@ -772,7 +796,7 @@ export function validateHandout(value) {
       fail(`${fPath}.label`, 'Rótulo do campo deve ter até 120 caracteres.');
     }
     const target = value.layers.find(l => l.id === field.layerId);
-    if (!target || !['text', 'image'].includes(target.kind)) {
+    if (!target || !['text', 'image', 'tela'].includes(target.kind)) {
       fail(`${fPath}.layerId`, 'Campo aponta para camada inexistente ou inválida.');
     }
   });

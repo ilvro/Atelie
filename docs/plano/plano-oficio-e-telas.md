@@ -245,7 +245,7 @@ Nota: `compor(spec, { catalogo, medir })` em `acabamento/compor.js` (puro; a pon
 
 ## Frente T · Telas (módulo digital)
 
-### T1 — Camada `tela`: modelo de dados  ⬜
+### T1 — Camada `tela`: modelo de dados  ✅
 Objetivo: um tipo de camada com dados estruturados de interface.
 Depende de: —.
 Ler: `handouts.js` (fábricas, `validateHandout`, `HANDOUT_LIMITS`), `CONTRATO-TABLETOP.md` (confirmar que o Tabletop só vê PNG).
@@ -259,6 +259,7 @@ Como:
 Testes: validação de cada tipo (válido e inválido); limites.
 Pronto quando: o handout com camada `tela` valida e passa no `summaryOf` do contrato.
 Commit: `(feature) tela layer kind with per-type structured data`
+Nota: o esquema é declarativo (`TELA_ESQUEMAS` em `telas/esquema.js`: texto, escolha, número, booleano, hora, duração, imagem, cor, lista e objeto, com regras por item). `normalizarTela` valida e preenche os padrões; `erroTela` devolve `{ caminho, motivo }` (ex.: `dados.mensagens[3].estado`), que o `validateHandout` prefixa com `layers[i].tela.`. Campo desconhecido é erro (pega erro de digitação do assistente). Os 23 tipos têm esquema, e os dados vazios de qualquer tipo são válidos. Desvios: `separadores` é `'auto' | 'nenhum'`; a mensagem ganhou `data` (texto livre, como "Ontem", para o separador saber quando o dia muda), `editada`, `link: { url, titulo, dominio, imagem }`, e `encaminhada` aceita `false | true | 'frequente'`. `hora` é obrigatória, menos na mensagem de sistema; `texto` e `sistema` pedem texto; `audio` pede `duracao` (M:SS); `link` pede texto ou `link.url`. Imagens são `null | { library } | { upload }`, como o `src` da camada de imagem, e entram no `libraryRefs`. As peles valem por id conhecido (`TELA_PELES`, 15, com padrão por tipo); a aparência é da T3. A camada nasce com 720 × 1440. `fillFields` aceita objeto numa camada `tela` (substitui os dados). Até a T3, a camada valida mas não desenha nada.
 
 ### T2 — Motor de diagramação das telas  ⬜
 Objetivo: dados viram uma lista de primitivas (retângulos arredondados, texto diagramado, ícones, imagens) com alturas calculadas.
@@ -603,3 +604,4 @@ Commit (Atlas): `(docs) assistant catalog and guide for finishing, marks and scr
 - **R4:** ~~o lugar (`onde`) não sabe onde está o texto do modelo~~ **resolvido depois da R5**: `posicionar` recebe obstáculos (as linhas diagramadas de cada texto, as peças que o modelo já traz, menos as manchas, e as postas na mesma chamada) e procura, perto do lugar pedido, a posição que não os cobre (grade grossa e depois fina). Também ganhou `livre` (o vazio da página, dentro das margens) e `perto:<trecho>`. `sobreTexto: true` volta ao comportamento antigo. A ponte mede com o canvas do navegador; sem ele, uma aproximação pela largura média da letra. Fica: as cantoneiras giram a peça da casa (canto superior esquerdo), então a sombra delas gira junto.
 - **R5:** círculo e caixa sobre um trecho de várias linhas envolvem a união das linhas (pegam palavras vizinhas nas pontas). Os traços não usam a ponta texturizada do pincel.
 - **R6:** não há "entre linhas" como lugar próprio (o `perto:` acha o vão entre linhas quando ele cabe). A seta é reta-curva e atravessa o texto que estiver no caminho, sem desviar. As anotações não entram na variação por instância (R2) nem são editáveis como grupo no painel: texto e seta são camadas soltas, ligadas só pelo `meta`.
+- **T1:** a camada `tela` ainda não aparece no render, nas miniaturas nem no painel de propriedades (T3 e T9). Os limites são por lista (80 mensagens, 120 linhas de terminal ou IRC, 60 itens nas demais), sem teto de texto somado na tela.
