@@ -76,6 +76,15 @@ test('library defaults: Carimbos, Selos, Marcas, Símbolos usam multiply, opacid
   assert.equal(customInk.tint.color, '#2b580c');
 });
 
+test('library defaults: a tinta do carimbo é válida no handout (tem amount)', async () => {
+  const { imageLayer, validateHandout, createHandout } = await import('../src/domain/handouts.js');
+  const d = defaultsFor({ category: 'Carimbos', name: 'RECEBIDO', id: 'casa-carimbo-recebido' });
+  assert.equal(d.tint.amount, 1);
+  const h = createHandout({ name: 'x' });
+  h.layers.push(imageLayer({ image: { src: { library: 'casa-carimbo-recebido' }, tint: d.tint } }));
+  assert.doesNotThrow(() => validateHandout(h));
+});
+
 test('library defaults: Rasgos usam normal com clip desligado e nota explicativa', () => {
   const d = defaultsFor({ category: 'Rasgos', name: 'Rasgo Lateral' });
   assert.equal(d.blend, 'normal');

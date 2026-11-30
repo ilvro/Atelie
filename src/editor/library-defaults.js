@@ -108,6 +108,7 @@ export function defaultsFor(item, { defaultInkColor = null } = {}) {
       opacity: 0.9,
       tint: {
         color: tintColor,
+        amount: 1,
         mode: 'multiply',
       },
       cover: false,
