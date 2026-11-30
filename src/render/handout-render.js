@@ -225,7 +225,7 @@ export function applyCutEffect(targetCtx, layer, pw, ph, scale) {
   targetCtx.restore();
 }
 
-export function drawLayer(ctx, layer, scale, loadedImages = new Map(), missing = [], warnings = [], { emptyImage = 'none' } = {}) {
+export function drawLayer(ctx, layer, scale, loadedImages = new Map(), missing = [], warnings = [], { emptyImage = 'none', light = 'normal' } = {}) {
   if (layer.kind === 'adjust') {
     // Adjust layers are handled at the canvas/group composition level
     return;
@@ -340,7 +340,7 @@ export function drawLayer(ctx, layer, scale, loadedImages = new Map(), missing =
       if (emptyImage === 'placeholder') drawEmptyImagePlaceholder(ctx, w, h, scale);
     }
   } else if (layer.kind === 'text') {
-    drawTextLayer(ctx, layer, scale);
+    drawTextLayer(ctx, layer, scale, { light });
   }
 
   ctx.restore();
@@ -435,7 +435,7 @@ export function renderHandoutSync(
           sctx.setTransform(1, 0, 0, 1, 0, 0);
           sctx.globalCompositeOperation = 'source-over';
           sctx.clearRect(0, 0, pw, ph);
-          drawLayer(sctx, base, scale, loadedImages, missing, warnings, { emptyImage });
+          drawLayer(sctx, base, scale, loadedImages, missing, warnings, { emptyImage, light });
           sctx.globalCompositeOperation = 'destination-in';
           sctx.drawImage(canvas, 0, 0);
           ctx.save();
@@ -448,7 +448,7 @@ export function renderHandoutSync(
         ctx.save();
         ctx.globalAlpha = base.opacity;
         ctx.globalCompositeOperation = canvasOperation(base.blend);
-        drawLayer(ctx, base, scale, loadedImages, missing, warnings, { emptyImage });
+        drawLayer(ctx, base, scale, loadedImages, missing, warnings, { emptyImage, light });
         ctx.restore();
         continue;
       }
@@ -464,7 +464,7 @@ export function renderHandoutSync(
       if (isCutEffect(base)) {
         applyCutEffect(ctx, base, pw, ph, scale);
       }
-      drawLayer(groupCtx, base, scale, loadedImages, missing, warnings, { emptyImage });
+      drawLayer(groupCtx, base, scale, loadedImages, missing, warnings, { emptyImage, light });
       baseCtx.drawImage(groupCanvas, 0, 0);
 
       // 2. Draw each clipped layer
@@ -493,7 +493,7 @@ export function renderHandoutSync(
           if (isCutEffect(clippedLayer)) {
             applyCutEffect(groupCtx, clippedLayer, pw, ph, scale);
           }
-          drawLayer(tempCtx, clippedLayer, scale, loadedImages, missing, warnings, { emptyImage });
+          drawLayer(tempCtx, clippedLayer, scale, loadedImages, missing, warnings, { emptyImage, light });
 
           // Clip by base alpha
           tempCtx.save();

@@ -1,5 +1,6 @@
 import { ValidationError } from './errors.js';
 import { pointsError, brushError } from './brush.js';
+import { adjustMarks, marksError } from './text-marks.js';
 import { cutError } from './cut.js';
 
 export const HANDOUT_LIMITS = {
@@ -370,6 +371,11 @@ export function updateLayer(handout, layerId, patch) {
     };
   }
 
+  // Text marks follow their words when the content changes (unless the patch sets the marks itself).
+  if (current.kind === 'text' && kindPatch && typeof kindPatch.content === 'string' && current.text?.marks?.length && !Object.hasOwn(kindPatch, 'marks')) {
+    updated.text.marks = adjustMarks(current.text.marks, current.text.content, kindPatch.content);
+  }
+
   cloned.layers[idx] = updated;
   return cloned;
 }
@@ -429,7 +435,9 @@ export function fillFields(handout, values = {}) {
     if (!layer) continue;
 
     if (layer.kind === 'text' && layer.text) {
-      layer.text.content = String(value ?? '');
+      const content = String(value ?? '');
+      if (layer.text.marks?.length) layer.text.marks = adjustMarks(layer.text.marks, layer.text.content, content);
+      layer.text.content = content;
     } else if (layer.kind === 'image' && layer.image) {
       layer.image.src = value;
     }
@@ -680,6 +688,8 @@ export function validateHandout(value) {
           fail(`${path}.text.highlight`, 'highlight deve ser null ou ter color hex, opacity 0 a 1 e padding 0 a 100.');
         }
       }
+      const marksProblem = marksError(txt.marks, typeof txt.content === 'string' ? txt.content.length : 0);
+      if (marksProblem) fail(`${path}.text.marks`, marksProblem);
       if (!isPlainObject(txt.ink) || !['clean', 'typewriter', 'handwriting', 'stamp'].includes(txt.ink.style) || typeof txt.ink.wear !== 'number' || txt.ink.wear < 0 || txt.ink.wear > 1 || !Number.isInteger(txt.ink.seed)) {
         fail(`${path}.text.ink`, 'ink inválido.');
       }

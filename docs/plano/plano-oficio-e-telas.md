@@ -168,7 +168,7 @@ Pronto quando: o assistente põe um clipe com polaroide no canto e um carimbo "C
 Commit: `(feature) assistant adds library elements, text stamps, pinned photos and stains`
 Nota: a montagem das camadas ficou em `acabamento/elementos.js` (`acrescentarCamadas`, `listarElementos`, `acharElemento`), pura e determinística pela semente; a ponte só abre, aplica, valida e arquiva. `posicionar` aceita `tamanho` numérico (0,03 a 1) e mede o **lado maior** em fração do menor lado da página (um clipe pequeno não vira uma barra alta). Além do pedido: `foto` aceita `moldura: 'polaroide' | 'serrilhada'` (a foto cobre a janela medida no SVG) e, com `campo`, troca a imagem do campo de imagem e prende por cima; `cor` aceita nome (`vermelho`, `azul`, `roxo`…) ou hex. O carimbo de texto é uma borda à mão (`path` com pincel seco, traço duplo) mais o texto em Stardos Stencil (Courier Prime na `data`) com tinta `stamp`, ambos girados no mesmo centro; texto com NEGADO, CONFIDENCIAL, SECRETO… sai vermelho. Manchas entram logo acima do papel e abaixo do primeiro texto; o resto, no topo, mas abaixo da pilha de acabamento e do corte. Os padrões vêm de `defaultsFor` (o mesmo da gaveta), e isso revelou um defeito à parte (commit próprio): a tinta dos carimbos da gaveta não tinha `amount`, e o documento não arquivava.
 
-### R5 — Marcas por trecho de texto (motor)  ⬜
+### R5 — Marcas por trecho de texto (motor)  ✅
 Objetivo: marca-texto, tarja de censura, risco, sublinhado à mão e círculo sobre **um trecho** do texto, não sobre a camada inteira.
 Depende de: —.
 Ler: `src/render/handout-text.js` (o `highlight` de camada inteira, em torno da linha 108), `src/domain/handout-text-layout.js` (posição dos glifos), validação de texto em `handouts.js`.
@@ -187,6 +187,7 @@ Como:
 Testes: retângulos de intervalo em uma e duas linhas; ajuste ao editar; validação; desenho determinístico por semente (hash do canvas no Node, como nos testes de efeitos).
 Pronto quando: um livro aberto com 3 trechos em marca-texto verde e uma tarja preta num nome sai como nas referências.
 Commit: `(feature) per-range text marks: highlight, redaction, strike, underline, circle`
+Nota: o domínio fica em `src/domain/text-marks.js` (validação, `adjustMarks`, `findExcerpt`, `markStrokes`, a geometria à mão como pontos) e o render só pinta. A diagramação guarda o `start` de cada palavra e ganhou `rangeRects`/`spacedMeasure`. O ajuste ao editar vive em `updateLayer` e `fillFields`, então editor, edição inline, painel e ponte o recebem juntos. Desvios: o campo da tarja chama `uvReveals` no dado (o resto do modelo é em inglês) e `uvRevela` na ponte; a luz agora desce de `drawLayer` até `drawTextLayer`. A busca de trecho é sempre sem caixa e sem acento, em ordem (misturar busca exata e dobrada embaralhava a contagem de `ocorrencia`). Os traços são polilinhas suaves com tremor, não o pincel texturizado de `brush.js`. A ponte ganhou `atelie_texto_marcar` (com `remover` e `limpar`), e `atelie_documento_ler` lista as marcas. No painel de texto, "Marcar seleção" marca o trecho selecionado no conteúdo, e cada marca tem cor, UV (tarja) e ×.
 
 ### R6 — A segunda mão  ⬜
 Objetivo: anotações de outra pessoa no documento (na margem, entre linhas, setas, "?!", "ELE MENTE"), o maior tempero das referências.

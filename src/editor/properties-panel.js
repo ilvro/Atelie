@@ -8,12 +8,48 @@ import {
   normalizeHex,
 } from '../ui/controls.js';
 import { BLEND_MODES, updateLayer, setField } from '../domain/handouts.js';
+import { MARK_KINDS, MARK_NAMES, makeMark } from '../domain/text-marks.js';
 import { boxCorners } from './geometry.js';
 import { BRUSH_KINDS, DEFAULT_GRAIN, brushInfo, brushKindOf, growBoxForWidth, newBrushSeed } from '../domain/brush.js';
 import { EFFECTS } from '../render/handout-effects.js';
 import { mountFontSelector, getCachedFont } from './font-selector.js';
 import { play } from '../ui/sound.js';
 import { wireModal } from '../ui/modal.js';
+
+/** The per-range marks of a text layer: a kind picker for the textarea selection and the list of marks. */
+function marksMarkup(txt, stateAttr) {
+  const marks = Array.isArray(txt.marks) ? txt.marks : [];
+  const content = String(txt.content ?? '');
+  const items = marks.map((m, i) => {
+    const excerpt = content.slice(m.start, m.end);
+    const short = excerpt.length > 28 ? `${excerpt.slice(0, 27)}…` : excerpt;
+    return `
+      <li class="text-mark-item">
+        <input type="color" value="${esc(m.color)}" data-mark-color="${i}" title="Cor da marca" aria-label="Cor da marca" ${stateAttr} />
+        <span class="text-mark-label"><strong>${esc(MARK_NAMES[m.kind] ?? m.kind)}</strong> “${esc(short)}”</span>
+        ${m.kind === 'redact' ? `<label class="text-mark-uv" title="Sob a luz UV, o texto aparece através da tarja"><input type="checkbox" data-mark-uv="${i}" ${m.uvReveals ? 'checked' : ''} ${stateAttr} /> UV</label>` : ''}
+        <button type="button" class="at-btn text-mark-remove" data-mark-remove="${i}" title="Tirar a marca" aria-label="Tirar a marca" ${stateAttr}>×</button>
+      </li>`;
+  }).join('');
+  return `
+    <div class="field text-marks">
+      <span class="field-label">Marcas no trecho</span>
+      <div class="field-row">
+        <select class="at-input" data-mark-kind aria-label="Tipo de marca" ${stateAttr}>
+          ${MARK_KINDS.map(k => `<option value="${k}">${esc(MARK_NAMES[k])}</option>`).join('')}
+        </select>
+        <button type="button" class="at-btn" data-action="mark-selection" title="Marca o trecho selecionado no conteúdo" ${stateAttr}>Marcar seleção</button>
+      </div>
+      ${items ? `<ul class="text-mark-list">${items}</ul>` : '<p class="text-mark-hint">Selecione um trecho no conteúdo e escolha a marca.</p>'}
+    </div>`;
+}
+
+/** Without a selection, point at the content box for a moment. */
+function notifyMarkHint(area) {
+  area.focus();
+  area.classList.add('is-hinting');
+  setTimeout(() => area.classList.remove('is-hinting'), 900);
+}
 
 export function getDocumentColors(handout) {
   const colors = new Set();
@@ -582,6 +618,8 @@ export function createPropertiesPanel(container, { state, api, fonts } = {}) {
             </div>
           ` : ''}
 
+          ${marksMarkup(txt, stateAttr)}
+
           ${choiceField('h:text.align', 'Alinhamento', txt.align, [
             ['left', 'Esquerda', '⟸'],
             ['center', 'Centro', '≡'],
@@ -877,6 +915,48 @@ export function createPropertiesPanel(container, { state, api, fonts } = {}) {
         render();
       });
     }
+
+    // Text marks: mark the textarea selection, recolor, toggle UV, remove.
+    const editMarks = (label, change) => {
+      const cur = getSelectedLayer();
+      if (!cur || cur.locked || cur.kind !== 'text') return;
+      const marks = change([...(cur.text.marks || [])]);
+      state.edit(updateLayer(state.handout, cur.id, { text: { marks: marks.length ? marks : undefined } }), { label });
+      render();
+    };
+    const markBtn = container.querySelector('[data-action="mark-selection"]');
+    if (markBtn) {
+      // Keep the textarea's selection: the button does not take the focus.
+      markBtn.addEventListener('mousedown', event => event.preventDefault());
+      markBtn.addEventListener('click', () => {
+        const area = container.querySelector('textarea[data-field="h:text.content"]');
+        const kind = container.querySelector('[data-mark-kind]')?.value;
+        if (!area || !kind) return;
+        let start = area.selectionStart;
+        let end = area.selectionEnd;
+        // Spaces at the ends of the selection are not part of the mark.
+        while (start < end && /\s/.test(area.value[start])) start++;
+        while (end > start && /\s/.test(area.value[end - 1])) end--;
+        if (!(end > start)) {
+          notifyMarkHint(area);
+          return;
+        }
+        editMarks(`Marcar: ${MARK_NAMES[kind]}`, marks => [...marks, makeMark({ start, end, kind })]);
+      });
+    }
+    container.querySelectorAll('[data-mark-remove]').forEach(btn => {
+      btn.addEventListener('click', () => editMarks('Tirar marca', marks => marks.filter((_, i) => i !== Number(btn.dataset.markRemove))));
+    });
+    container.querySelectorAll('[data-mark-color]').forEach(input => {
+      input.addEventListener('change', () => editMarks('Cor da marca', marks => marks.map((m, i) => (i === Number(input.dataset.markColor) ? { ...m, color: input.value.toLowerCase() } : m))));
+    });
+    container.querySelectorAll('[data-mark-uv]').forEach(input => {
+      input.addEventListener('change', () => editMarks('Tarja sob UV', marks => marks.map((m, i) => {
+        if (i !== Number(input.dataset.markUv)) return m;
+        const { uvReveals, ...rest } = m;
+        return input.checked ? { ...rest, uvReveals: true } : rest;
+      })));
+    });
 
     const rerollBtn = container.querySelector('[data-action="reroll-seed"]');
     if (rerollBtn) {

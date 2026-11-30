@@ -6,6 +6,7 @@ import { json } from '../vendor/mesa-core/ponte.js';
 import { acabar, ENVELHECIMENTOS, SILHUETAS, IDADES } from './domain/acabamento/aplicar.js';
 import { acrescentarCamadas, listarElementos, MAXIMO_DE_ELEMENTOS, CORES, FIXACOES, FORMAS_DE_CARIMBO, MANCHAS, MOLDURAS, TIPOS_DE_PEDIDO } from './domain/acabamento/elementos.js';
 import { TAMANHOS } from './domain/acabamento/posicionar.js';
+import { marcarTrechos, TIPOS_DE_MARCA } from './domain/acabamento/marcas.js';
 import { addLayer, fillFields, inheritedTextStyle, insertionIndex, removeLayer, textLayer, updateLayer, validateHandout } from './domain/handouts.js';
 
 export const MAXIMO_DE_MODELOS = 40;
@@ -48,6 +49,12 @@ export function camposDeImagemDoDocumento(h) {
   return saida;
 }
 
+/** As marcas por trecho: `[{ camada, tipo, trecho }]`. */
+export function marcasDoDocumento(h) {
+  const nomes = Object.fromEntries(Object.entries(TIPOS_DE_MARCA).map(([pt, k]) => [k, pt]));
+  return textoDe(h).flatMap(l => (l.text.marks || []).map(m => ({ camada: l.name, tipo: nomes[m.kind] ?? m.kind, trecho: l.text.content.slice(m.start, m.end) })));
+}
+
 /** Base64 → bytes (`atob` existe no navegador e no Node). Lança se não for base64 válido. */
 function bytesDeBase64(texto) {
   const bin = atob(String(texto ?? '').replace(/\s+/g, ''));
@@ -73,8 +80,7 @@ export function aplicarPedido(handout, { nome, categoria, tags, campos, textoUV 
     for (const [rotulo, valor] of Object.entries(campos)) {
       const alvo = existentes.find(c => c.rotulo === rotulo) ?? existentes.find(c => mesmo(c.rotulo, rotulo));
       if (!alvo) { ignorados.push(rotulo); continue; }
-      const camada = h.layers.find(l => l.id === alvo.layerId);
-      camada.text.content = String(valor ?? '');
+      h = updateLayer(h, alvo.layerId, { text: { content: String(valor ?? '') } });
       mudou = true;
     }
   }
@@ -389,6 +395,46 @@ export function ferramentasDoAtelie(ctx) {
       },
     },
     {
+      nome: 'atelie_texto_marcar',
+      descricao: 'Marca trechos do texto como à mão: marca-texto, tarja de censura, risco, sublinhado, círculo ou caixa. O trecho é o texto literal (a 1ª ocorrência, ou a enésima). As marcas acompanham o texto ao editar. Detalhes: plataforma_guia ferramentas-atelie.',
+      esquema: {
+        type: 'object', required: ['id', 'marcas'], additionalProperties: false,
+        properties: {
+          id: { type: 'string', description: 'De atelie_documentos_listar.' },
+          marcas: {
+            type: 'array', minItems: 1, maxItems: 40,
+            items: {
+              type: 'object', required: ['trecho'], additionalProperties: false,
+              properties: {
+                trecho: { type: 'string', description: 'O texto exato a marcar.' },
+                tipo: { type: 'string', enum: Object.keys(TIPOS_DE_MARCA), description: 'Padrão marca-texto.' },
+                cor: { type: 'string', description: 'amarelo, verde, rosa, vermelho, azul, preto… ou #rrggbb.' },
+                ocorrencia: { type: 'integer', minimum: 1, description: 'Qual ocorrência (padrão 1).' },
+                campo: { type: 'string', description: 'Procura só neste campo.' },
+                uvRevela: { type: 'boolean', description: 'tarja: sob a luz UV o texto aparece.' },
+                remover: { type: 'boolean', description: 'Tira as marcas deste trecho.' },
+              },
+            },
+          },
+          limpar: { type: 'boolean', description: 'Tira todas as marcas antes.' },
+        },
+      },
+      async executar(args) {
+        exigir(Array.isArray(args.marcas) && args.marcas.length, '"marcas" deve ser uma lista com ao menos uma marca.');
+        const atual = await achar(args.id);
+        await ctx.abrir(atual.id);
+        const aberto = ctx.documentoAberto();
+        if (!aberto || aberto.id !== atual.id) throw new Error('Não consegui abrir o documento no Ateliê. Peça ao mestre para abrir o Ateliê e tente de novo.');
+        const { handout, marcadas, removidas } = marcarTrechos(aberto, args.marcas, { semente: 1 + Math.floor(Math.random() * 1e6), limpar: args.limpar === true });
+        const invalido = (() => { try { validateHandout(handout); return null; } catch (e) { return e; } })();
+        if (invalido) throw new Error(`As marcas deixaram o documento inválido (${invalido.message}).`);
+        ctx.aplicar(handout);
+        const salvo = await lerEArquivar(atual.id, 'Não consegui arquivar as marcas (veja o aviso no Ateliê). A mudança ficou na aba, sem arquivar.');
+        const pista = ctx.criados.tem(salvo.id) ? await pistaDe(salvo) : undefined;
+        return [json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), revisao: salvo.revision, marcadas, removidas, ...(pista ? { pista } : {}) })];
+      },
+    },
+    {
       nome: 'atelie_imagem_receber',
       descricao: 'Interna: usada por atelie_imagem_definir.',
       esquema: {
@@ -447,6 +493,7 @@ export function ferramentasDoAtelie(ctx) {
           campos: camposDoDocumento(h).map(({ rotulo, texto }) => ({ rotulo, texto })),
           camposDeImagem: camposDeImagemDoDocumento(h),
           ...(uv.length ? { textoUV: uv.join('\n\n') } : {}),
+          ...(marcasDoDocumento(h).length ? { marcas: marcasDoDocumento(h) } : {}),
           outrosTextos: textoDe(h).filter(l => l.light !== 'uv' && !(h.fields || []).some(f => f.layerId === l.id)).length,
         })];
       },

@@ -53,9 +53,9 @@ function criarContexto({ campanha = true, existentes = [] } = {}) {
   return { ctx, ferramentas, chamar, docs, log };
 }
 
-test('expõe as nove ferramentas, com prefixo atelie_', () => {
+test('expõe as dez ferramentas, com prefixo atelie_', () => {
   const { ferramentas } = criarContexto();
-  assert.deepEqual(Object.keys(ferramentas).sort(), ['atelie_camadas_acrescentar', 'atelie_documento_acabar', 'atelie_documento_criar', 'atelie_documento_editar', 'atelie_documento_ler', 'atelie_documentos_listar', 'atelie_elementos_listar', 'atelie_imagem_receber', 'atelie_modelos_listar']);
+  assert.deepEqual(Object.keys(ferramentas).sort(), ['atelie_camadas_acrescentar', 'atelie_documento_acabar', 'atelie_documento_criar', 'atelie_documento_editar', 'atelie_documento_ler', 'atelie_documentos_listar', 'atelie_elementos_listar', 'atelie_imagem_receber', 'atelie_modelos_listar', 'atelie_texto_marcar']);
 });
 
 test('modelos_listar: filtra por categoria, era (id ou rótulo) e tom, e devolve os campos', async () => {
@@ -378,4 +378,24 @@ test('atelie_camadas_acrescentar: elemento inexistente sugere parecidos e nada m
   const antes = docs.get(criado.id).revision;
   await assert.rejects(chamar('atelie_camadas_acrescentar', { id: criado.id, camadas: [{ tipo: 'elemento', elemento: 'carimbo-confidencia' }] }), /casa-carimbo-confidencial/);
   assert.equal(docs.get(criado.id).revision, antes);
+});
+
+test('atelie_texto_marcar marca por trecho, lista no ler e erra com o trecho que falta', async () => {
+  const { chamar, docs } = criarContexto();
+  const criado = await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Carta', campos: { Corpo: 'Encontre-me na Rua Hanover, 12. Não conte a Hanover.' } });
+  const r = await chamar('atelie_texto_marcar', { id: criado.id, marcas: [
+    { trecho: 'rua hanover', tipo: 'marca-texto', cor: 'verde' },
+    { trecho: 'Hanover', ocorrencia: 2, tipo: 'tarja', uvRevela: true },
+  ] });
+  assert.equal(r.marcadas.length, 2);
+  const corpo = docs.get(criado.id).layers.find(l => l.name === 'Corpo');
+  assert.deepEqual(corpo.text.marks.map(m => [m.kind, corpo.text.content.slice(m.start, m.end)]), [['highlight', 'Rua Hanover'], ['redact', 'Hanover']]);
+  assert.equal(corpo.text.marks[1].uvReveals, true);
+  const lido = await chamar('atelie_documento_ler', { id: criado.id });
+  assert.deepEqual(lido.marcas.map(m => m.tipo), ['marca-texto', 'tarja']);
+  await assert.rejects(chamar('atelie_texto_marcar', { id: criado.id, marcas: [{ trecho: 'Baker Street' }] }), /Baker Street/);
+  // Editar o campo pela ponte mantém a marca no lugar.
+  await chamar('atelie_documento_editar', { id: criado.id, campos: { Corpo: 'URGENTE. Encontre-me na Rua Hanover, 12. Não conte a Hanover.' } });
+  const depois = docs.get(criado.id).layers.find(l => l.name === 'Corpo');
+  assert.equal(depois.text.content.slice(depois.text.marks[0].start, depois.text.marks[0].end), 'Rua Hanover');
 });

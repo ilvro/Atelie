@@ -1,5 +1,6 @@
 import { createOffscreenCanvas } from './offscreen.js';
-import { layoutText, inkJitter, prng } from '../domain/handout-text-layout.js';
+import { layoutText, inkJitter, prng, rangeRects, spacedMeasure } from '../domain/handout-text-layout.js';
+import { markStrokes } from '../domain/text-marks.js';
 
 function getFontFallback(inkStyle) {
   if (inkStyle === 'typewriter') return '"Courier New", "Liberation Mono", monospace';
@@ -7,7 +8,7 @@ function getFontFallback(inkStyle) {
   return 'Georgia, "DejaVu Serif", serif';
 }
 
-function getFontString(font, px, inkStyle) {
+export function getFontString(font, px, inkStyle) {
   const italic = font?.italic ? 'italic ' : '';
   const weight = font?.weight || 400;
   const family = font?.family || 'IM Fell English';
@@ -27,7 +28,52 @@ export function clearTextLayoutCache() {
  * Memorizes computed text line-wrapping layouts by (content, font, box, etc.) so moving
  * a layer avoids recomputing line wraps.
  */
-export function drawTextLayer(ctx, layer, scale = 1) {
+/** Smooth path through the points (quadratic curves through the midpoints), already scaled and offset. */
+function tracePoints(ctx, pts, ox, oy, scale) {
+  const P = pts.map(([x, y]) => [ox + x * scale, oy + y * scale]);
+  ctx.moveTo(P[0][0], P[0][1]);
+  for (let i = 1; i < P.length - 1; i++) {
+    ctx.quadraticCurveTo(P[i][0], P[i][1], (P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2);
+  }
+  if (P.length > 1) ctx.lineTo(P[P.length - 1][0], P[P.length - 1][1]);
+}
+
+/** Paints the pieces of text marks (`markStrokes`) with the text box's top-left at (ox, oy). */
+function paintMarkPieces(ctx, pieces, ox, oy, scale) {
+  for (const p of pieces) {
+    if (!p.points?.length) continue;
+    ctx.save();
+    ctx.globalAlpha = ctx.globalAlpha * (p.alpha ?? 1);
+    if (p.blend) ctx.globalCompositeOperation = p.blend;
+    ctx.beginPath();
+    tracePoints(ctx, p.points, ox, oy, scale);
+    if (p.type === 'fill') {
+      ctx.closePath();
+      ctx.fillStyle = p.color;
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = Math.max(0.5, (p.width ?? 2) * scale);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+/** The pieces of every mark of the layer, memoized on the layout (it changes when the text does). */
+function markPiecesOf(layout, txt, measure, light) {
+  if (!Array.isArray(txt.marks) || !txt.marks.length) return [];
+  const key = `${JSON.stringify(txt.marks)}::${light}`;
+  if (layout._marks?.key === key) return layout._marks.pieces;
+  const measureWidth = spacedMeasure(measure, txt.letterSpacing ?? 0);
+  const pieces = txt.marks.flatMap(m => markStrokes(m, rangeRects(layout, m.start, m.end, measureWidth), layout.size, { light }));
+  layout._marks = { key, pieces };
+  return pieces;
+}
+
+export function drawTextLayer(ctx, layer, scale = 1, { light = 'normal' } = {}) {
   const txt = layer.text;
   if (!txt || !txt.content || String(txt.content).trim() === '') {
     return;
@@ -43,12 +89,12 @@ export function drawTextLayer(ctx, layer, scale = 1) {
   const fontKey = `${txt.font?.family || 'IM Fell English'}:${txt.font?.weight || 400}:${txt.font?.italic ? 'i' : 'n'}:${ink.style}`;
   const layoutKey = `${txt.content}::${fontKey}::${Math.round(layer.width)}::${Math.round(layer.height)}::${txt.size || 16}::${txt.lineHeight ?? 1.25}::${txt.letterSpacing ?? 0}::${txt.align || 'left'}::${txt.valign || 'top'}::${txt.box || 'area'}::${txt.fit || 'overflow'}`;
 
+  const measure = (t, px) => {
+    ctx.font = getFontString(txt.font, px, ink.style);
+    return ctx.measureText(t).width;
+  };
   let layout = textLayoutCache.get(layoutKey);
   if (!layout) {
-    const measure = (t, px) => {
-      ctx.font = getFontString(txt.font, px, ink.style);
-      return ctx.measureText(t).width;
-    };
 
     layout = layoutText(txt.content, {
       measure,
@@ -124,6 +170,11 @@ export function drawTextLayer(ctx, layer, scale = 1) {
     drawCtx.restore();
   }
 
+  // Marks: the highlighter goes behind the ink, everything else over it (after the clip, so a circle can leave the box).
+  const markPieces = markPiecesOf(layout, txt, measure, light);
+  drawCtx.font = getFontString(txt.font, canvasFontSize, ink.style);
+  paintMarkPieces(drawCtx, markPieces.filter(p => p.under), startX, startY, scale);
+
   drawCtx.fillStyle = txt.color || '#1d1b24';
   drawCtx.textBaseline = 'alphabetic';
   drawCtx.textAlign = 'left';
@@ -187,6 +238,7 @@ export function drawTextLayer(ctx, layer, scale = 1) {
   }
 
   drawCtx.restore();
+  paintMarkPieces(drawCtx, markPieces.filter(p => !p.under), startX, startY, scale);
 
   if (tempCanvas) {
     // Stamp erosion with destination-out

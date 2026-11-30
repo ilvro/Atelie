@@ -81,24 +81,43 @@ function splitLongWord(word, px, width, measureWidth) {
   return chunks;
 }
 
+/** Paragraphs of the content with where each one starts in it (any line break ends a paragraph). */
+function paragraphsOf(content) {
+  const src = String(content);
+  const out = [];
+  const re = /\r\n|\r|\n/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(src))) {
+    out.push({ text: src.slice(last, m.index), start: last });
+    last = m.index + m[0].length;
+  }
+  out.push({ text: src.slice(last), start: last });
+  return out;
+}
+
+/** Words of a paragraph with their offset in the content. */
+function wordsOf(paragraph) {
+  return [...paragraph.text.matchAll(/\S+/g)].map(m => ({ text: m[0], start: paragraph.start + m.index }));
+}
+
 /**
  * Breaks content into lines of words for a given font size `px`.
+ * Every word keeps `start`, its offset in the content, so a range of the content maps to the page (text marks).
  */
 function breakContentLines(content, { measureWidth, width, box, px }) {
   if (content == null || content === '') {
     return [];
   }
 
-  const cleanContent = String(content).replace(/\t/g, '    ');
-  const rawParagraphs = cleanContent.replace(/\r\n?/g, '\n').split('\n');
+  const paragraphs = paragraphsOf(content);
   const lines = [];
 
   if (box === 'point') {
-    for (const paragraph of rawParagraphs) {
-      const words = paragraph.split(/\s+/).filter(Boolean);
-      const lineWords = words.map(w => ({ text: w, width: measureWidth(w, px) }));
+    for (const paragraph of paragraphs) {
+      const lineWords = wordsOf(paragraph).map(w => ({ ...w, width: measureWidth(w.text, px) }));
       lines.push({
-        text: paragraph,
+        text: paragraph.text.replace(/\t/g, '    '),
         words: lineWords,
         isLastInParagraph: true,
       });
@@ -110,8 +129,8 @@ function breakContentLines(content, { measureWidth, width, box, px }) {
   }
 
   // box === 'area'
-  for (const paragraph of rawParagraphs) {
-    const rawWords = paragraph.split(/\s+/).filter(Boolean);
+  for (const paragraph of paragraphs) {
+    const rawWords = wordsOf(paragraph);
     if (!rawWords.length) {
       lines.push({
         text: '',
@@ -123,9 +142,12 @@ function breakContentLines(content, { measureWidth, width, box, px }) {
 
     const words = [];
     for (const rawWord of rawWords) {
-      if (measureWidth(rawWord, px) > width && rawWord.length > 1) {
-        const slices = splitLongWord(rawWord, px, width, measureWidth);
-        words.push(...slices);
+      if (measureWidth(rawWord.text, px) > width && rawWord.text.length > 1) {
+        let offset = rawWord.start;
+        for (const slice of splitLongWord(rawWord.text, px, width, measureWidth)) {
+          words.push({ text: slice, start: offset });
+          offset += slice.length;
+        }
       } else {
         words.push(rawWord);
       }
@@ -133,7 +155,7 @@ function breakContentLines(content, { measureWidth, width, box, px }) {
 
     let currentWords = [];
     for (const word of words) {
-      const wordObj = { text: word, width: measureWidth(word, px) };
+      const wordObj = { text: word.text, start: word.start, width: measureWidth(word.text, px) };
       if (currentWords.length === 0) {
         currentWords.push(wordObj);
       } else {
@@ -167,10 +189,47 @@ function breakContentLines(content, { measureWidth, width, box, px }) {
   return lines;
 }
 
+/** Width of a string with the layer's letter spacing (the same rule `layoutText` breaks lines with). */
+export function spacedMeasure(measure, letterSpacing = 0) {
+  return (str, px) => {
+    if (!str) return 0;
+    return measure(str, px) + str.length * (px * (letterSpacing / 1000));
+  };
+}
+
+/**
+ * Boxes of the content range [start, end) on a laid-out text, one per line it touches, in the text box's
+ * coordinates: `[{ line, x, y, width, height, baseline }]`. Spaces between marked words on a line are covered.
+ * `measureWidth(text, px)` must be the one the layout used (see `spacedMeasure`).
+ */
+export function rangeRects(layout, start, end, measureWidth) {
+  const rects = [];
+  if (!(end > start)) return rects;
+  const size = layout.size;
+  layout.lines.forEach((line, index) => {
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    for (const w of line.words) {
+      if (w.start === undefined) continue;
+      const wEnd = w.start + w.text.length;
+      if (wEnd <= start || w.start >= end) continue;
+      const a = Math.max(start, w.start) - w.start;
+      const b = Math.min(end, wEnd) - w.start;
+      const left = w.x + (a > 0 ? measureWidth(w.text.slice(0, a), size) : 0);
+      const right = w.x + (b < w.text.length ? measureWidth(w.text.slice(0, b), size) : w.width);
+      x0 = Math.min(x0, left);
+      x1 = Math.max(x1, right);
+    }
+    if (x1 > x0) rects.push({ line: index, x: x0, y: line.y - size * 0.82, width: x1 - x0, height: size * 1.04, baseline: line.y });
+  });
+  return rects;
+}
+
 /**
  * Lines of a text block. `measure(text, px)` gives the width of a string at a size (the renderer passes the canvas'
  * measureText; tests pass a fake). Sizes in document px.
- * Returns { size, lines: [{ text, x, y, width, words: [{ text, x, width }] }], height, overflow }
+ * Returns { size, lines: [{ text, x, y, width, words: [{ text, x, width, start }] }], height, overflow }
+ *   start: the word's offset in `content`
  *   x, y: start of the line's baseline inside the box (box top-left = 0,0)
  */
 export function layoutText(content, {
@@ -186,12 +245,7 @@ export function layoutText(content, {
   fit = 'overflow',
   minSize = size * 0.4,
 }) {
-  const measureWidth = (str, px) => {
-    if (!str) return 0;
-    const base = measure(str, px);
-    const extra = str.length * (px * (letterSpacing / 1000));
-    return base + extra;
-  };
+  const measureWidth = spacedMeasure(measure, letterSpacing);
 
   const getLinesHeight = (lines, px) => lines.length * px * lineHeight;
 
@@ -265,7 +319,7 @@ export function layoutText(content, {
       const gap = (width - sumWordsW) / (lineWords.length - 1);
       let wx = 0;
       const wordsWithX = lineWords.map(w => {
-        const item = { text: w.text, x: wx, width: w.width };
+        const item = { text: w.text, x: wx, width: w.width, start: w.start };
         wx += w.width + gap;
         return item;
       });
@@ -293,7 +347,7 @@ export function layoutText(content, {
         wordOffset = measureWidth(lineText.slice(0, foundIdx), curSize);
         searchIdx = foundIdx + w.text.length;
       }
-      return { text: w.text, x: lineX + wordOffset, width: w.width };
+      return { text: w.text, x: lineX + wordOffset, width: w.width, start: w.start };
     });
 
     return {
