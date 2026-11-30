@@ -225,6 +225,7 @@ export function ferramentasDoAtelie(ctx) {
           textoUV: { type: 'string', description: 'Visível só sob a luz UV.' },
           categoria: { type: 'string' },
           tags: { type: 'array', items: { type: 'string' } },
+          variar: { type: 'boolean', description: 'Sorteia manchas, carimbos e ângulos; texto fica (padrão: verdadeiro).' },
         },
       },
       async executar(args) {
@@ -235,7 +236,7 @@ export function ferramentasDoAtelie(ctx) {
         const modelo = modelos.find(m => m.id === args.modelo) ?? modelos.find(m => mesmo(m.name, args.modelo));
         if (!modelo) throw new Error(`Não há modelo "${args.modelo}". Use atelie_modelos_listar para ver os ids.`);
 
-        const doc = await ctx.instanciar(modelo.id);
+        const doc = await ctx.instanciar(modelo.id, { variar: args.variar !== false });
         ctx.criados.marcar(doc.id);
         const { handout, ignorados } = aplicarPedido(doc, args);
         const invalido = (() => { try { validateHandout(handout); return null; } catch (e) { return e; } })();
@@ -358,7 +359,7 @@ export async function iniciarPonte(adaptador) {
   const { editor, api } = adaptador;
   const ctx = {
     modelos: async () => ((await api.library.list())?.items ?? []).filter(i => i.kind === 'template'),
-    instanciar: modeloId => editor.instantiateTemplate(modeloId, { newTab: true }),
+    instanciar: (modeloId, { variar = true } = {}) => editor.instantiateTemplate(modeloId, { newTab: true, variar }),
     abrir: id => editor.openDocumentById(id, { newTab: true }),
     documentoAberto: () => editor.state?.handout ?? null,
     aplicar: handout => editor.state.edit(handout, { label: 'Assistente' }),

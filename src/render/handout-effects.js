@@ -368,10 +368,13 @@ function drawFold(ctx, W, H, amt, params, rand, scale) {
   const horiz = Math.max(0, Math.round(params.horizontal ?? 2));
   const vert = Math.max(0, Math.round(params.vertical ?? 1));
   const band = Math.max(6, 14 * scale);
+  // `jitter` (fração da página, opcional): cada vinco sai um pouco fora do terço exato, pela semente.
+  const jitter = Math.min(0.05, Math.max(0, Number(params.jitter) || 0));
+  const desvio = () => (jitter ? (rand() * 2 - 1) * jitter : 0);
 
   // Horizontal folds
   for (let k = 1; k <= horiz; k++) {
-    const y = Math.round(H * (k / (horiz + 1)));
+    const y = Math.round(H * (k / (horiz + 1) + desvio()));
     const g = ctx.createLinearGradient(0, y - band, 0, y + band);
     g.addColorStop(0, '#ffffff');
     g.addColorStop(0.42, '#ffffff');
@@ -387,7 +390,7 @@ function drawFold(ctx, W, H, amt, params, rand, scale) {
 
   // Vertical folds
   for (let k = 1; k <= vert; k++) {
-    const x = Math.round(W * (k / (vert + 1)));
+    const x = Math.round(W * (k / (vert + 1) + desvio()));
     const g = ctx.createLinearGradient(x - band, 0, x + band, 0);
     g.addColorStop(0, '#ffffff');
     g.addColorStop(0.42, '#ffffff');

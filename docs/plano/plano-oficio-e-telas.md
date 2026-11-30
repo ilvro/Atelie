@@ -123,7 +123,7 @@ Pronto quando: diff 0 nos modelos e testes verdes.
 Commit: `(refactor) move aging recipes, silhouettes and kit pieces to the domain`
 Nota: `camadasDe(spec, page)` vive em `acabamento/camadas.js` (com `normalizeHex`) e `buildHandoutFromSpec` a usa; `lib` virou export de `pecas.js`. `kit.js` e `silhouettes.js` só reexportam. `npm run colecao:modelos` deu diff 0 (JSON, prévias e folhas). `montagem.js` (`T`, `IMG`) ficou onde estava, pois depende de `measureApprox` e das fontes do build; o Atelie é JS puro, sem `typecheck`.
 
-### R2 — Variação por instância  ⬜
+### R2 — Variação por instância  ✅
 Objetivo: dois documentos do mesmo modelo nunca saem idênticos.
 Depende de: R1.
 Ler: `varyLayer` em `src/domain/handouts.js:136`; `instantiateTemplate`.
@@ -132,6 +132,7 @@ Como: `variarDocumento(handout, { semente, forca = 1 })` troca a semente de todo
 Testes: o determinismo por semente se mantém; duas sementes geram handouts diferentes nos pontos certos e iguais em texto e campos; o resultado é válido (`validateHandout`).
 Pronto quando: cinco cartas do mesmo modelo, pela ponte, têm manchas, dobras e ângulos diferentes.
 Commit: `(feature) per-instance variation of effects, stains and stamps`
+Nota: `variarDocumento(handout, { semente, forca, catalogo })` reconhece as peças soltas pelo id da biblioteca ou pelo nome da camada (expansões) e também gira a tinta de carimbo (`ink.style: 'stamp'`). Desvios: sobreposições de textura que cobrem a página (≥ 85%) são **espelhadas** em vez de movidas, para não deixar faixa limpa na borda; camadas presas a campos só trocam semente; a troca de textura só junta irmãs em `texturas/` com a mesma proporção. As dobras procedurais não dependiam da semente (vincos fixos nos terços): `drawFold` ganhou `params.jitter` opcional, que só a variação liga, então os documentos existentes não mudam. Na gaveta, o "Variar" é um segundo botão no detalhe do modelo (não há menu de contexto ali).
 
 ### R3 — `atelie_documento_acabar`  ⬜
 Objetivo: o assistente escolhe papel, idade, receita de envelhecimento, silhueta e intensidade.

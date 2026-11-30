@@ -22,11 +22,11 @@ function modeloDeCarta() {
 function criarContexto({ campanha = true, existentes = [] } = {}) {
   const docs = new Map(existentes.map(d => [d.id, d]));
   const memoria = new Map();
-  const log = { pistas: [], arquivados: 0, imagens: [] };
+  const log = { pistas: [], arquivados: 0, imagens: [], instanciar: [] };
   let aberto = null;
   const ctx = {
     modelos: async () => MODELOS,
-    instanciar: async () => { const h = { ...modeloDeCarta(), id: `00000000-0000-4000-8000-${String(docs.size + 1).padStart(12, '0')}`, revision: 0 }; aberto = h; return h; },
+    instanciar: async (_id, opcoes) => { log.instanciar.push(opcoes); const h = { ...modeloDeCarta(), id: `00000000-0000-4000-8000-${String(docs.size + 1).padStart(12, '0')}`, revision: 0 }; aberto = h; return h; },
     abrir: async id => { aberto = structuredClone(docs.get(id)); },
     documentoAberto: () => aberto,
     aplicar: h => { aberto = h; },
@@ -299,4 +299,11 @@ test('imagem_receber: documento alheio é alterado direto, sem confirmação', a
   const r = await chamar('atelie_imagem_receber', { id: doc.id, campo: 'Mapa', imagem: PNG_B64, tipo: 'image/png' });
   assert.equal(r.definido, true);
   assert.equal(log.imagens.length, 1);
+});
+
+test('documento_criar pede variação por padrão; variar: false desliga', async () => {
+  const { chamar, log } = criarContexto();
+  await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Carta A' });
+  await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Carta B', variar: false });
+  assert.deepEqual(log.instanciar, [{ variar: true }, { variar: false }]);
 });

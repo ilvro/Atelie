@@ -10,6 +10,7 @@ import { createStartScreen } from './start.js';
 import { defaultsFor, libraryDropSize, stampTilt } from './library-defaults.js';
 import { createNavigator, recordRecent, getRecentIds } from './navigator.js';
 import { converterPendente } from './pending-template.js';
+import { variarDocumento } from '../domain/acabamento/variar.js';
 import { saveDraft, loadDraft, removeDraft, draftDecision } from './draft.js';
 import { folderPath } from '../domain/folders.js';
 import { renderIcon, escapeHTML as esc } from '../ui/icons.js';
@@ -1389,9 +1390,9 @@ export function createEditor(shell, { api, images, fonts, onOpenReader, onArchiv
   // Templates Drawer panel
   templatesDrawer = createTemplatesDrawer(shell, {
     api,
-    onUseTemplate: async (templateItem) => {
+    onUseTemplate: async (templateItem, { variar = false } = {}) => {
       try {
-        await instantiateTemplate(templateItem, { newTab: true });
+        await instantiateTemplate(templateItem, { newTab: true, variar });
         shell.inspector.tab('fill');
         shell.drawer.close();
       } catch (err) {
@@ -2504,6 +2505,14 @@ export function createEditor(shell, { api, images, fonts, onOpenReader, onArchiv
 
   shell.palette.register(paletteCommands);
 
+  /** `variar`: `true` ou `{ semente, forca }`. Devolve um gerador de opções (frente e verso ganham sementes próprias). */
+  async function variacaoDe(variar) {
+    const base = typeof variar === 'object' ? variar : {};
+    let semente = Number.isInteger(base.semente) ? base.semente : 1 + Math.floor(Math.random() * 2147483646);
+    const catalogo = (await api.library.list().catch(() => null))?.items ?? null;
+    return () => ({ semente: semente++, forca: base.forca ?? 1, catalogo });
+  }
+
   // Initial load
   async function instantiateTemplate(templateIdOrItem, options = {}) {
     let tplItem = null;
@@ -2523,7 +2532,9 @@ export function createEditor(shell, { api, images, fonts, onOpenReader, onArchiv
       throw new Error(`Modelo não encontrado: ${tplId}`);
     }
 
-    const doc = structuredClone(tplItem.handout);
+    // Variação por instância (ponte e "Usar com variação"): sementes, manchas, carimbos e texturas irmãs.
+    const variacao = options.variar ? await variacaoDe(options.variar) : null;
+    const doc = variacao ? variarDocumento(tplItem.handout, variacao()) : structuredClone(tplItem.handout);
     doc.id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : ('00000000-0000-4000-8000-' + Math.random().toString(16).slice(2, 14).padStart(12, '0'));
     doc.revision = 0;
     doc.source = { kind: 'template', templateId: tplItem.id };
@@ -2535,7 +2546,7 @@ export function createEditor(shell, { api, images, fonts, onOpenReader, onArchiv
       try {
         const backTplItem = await api.library.item(tplItem.backTemplate);
         if (backTplItem && backTplItem.handout) {
-          const backDoc = structuredClone(backTplItem.handout);
+          const backDoc = variacao ? variarDocumento(backTplItem.handout, variacao()) : structuredClone(backTplItem.handout);
           backDoc.id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : ('00000000-0000-4000-8000-' + Math.random().toString(16).slice(2, 14).padStart(12, '0'));
           backDoc.revision = 0;
           backDoc.source = { kind: 'template', templateId: backTplItem.id };

@@ -186,6 +186,9 @@ export function createTemplatesDrawer(shell, { api, onUseTemplate, onUseSet } = 
         <button type="button" class="at-btn is-primary template-use-btn" data-action="${isSet ? 'use-set' : 'use-template'}" style="width:100%; justify-content:center; padding:10px 16px; font-weight:700;">
           ${isSet ? `Usar conjunto (${members.length} documentos)` : btnLabel}
         </button>
+        ${isSet ? '' : `<button type="button" class="at-btn template-use-btn" data-action="use-template-varied" title="Mesmo modelo com manchas, dobras, carimbos e ângulos sorteados; texto e campos ficam." style="width:100%; justify-content:center; padding:8px 16px;">
+          Variar (usar com outras manchas e ângulos)
+        </button>`}
 
         ${isSet ? `
         <div class="template-detail-fields-section template-set-members">
@@ -250,7 +253,7 @@ export function createTemplatesDrawer(shell, { api, onUseTemplate, onUseSet } = 
       render();
     });
 
-    container.querySelector('[data-action="use-template"]')?.addEventListener('click', async () => {
+    const useTemplate = async (opcoes) => {
       if (tpl.status === 'pending') {
         const { psdFile, fontFiles, db } = await buscarPsdPendente(tpl, { api, notify: (m, o) => shell?.notify?.(m, o) });
 
@@ -262,13 +265,15 @@ export function createTemplatesDrawer(shell, { api, onUseTemplate, onUseSet } = 
           onComplete: (handout) => {
             tpl.status = 'ready';
             tpl.handout = handout;
-            onUseTemplate?.(tpl);
+            onUseTemplate?.(tpl, opcoes);
           },
         });
       } else {
-        onUseTemplate?.(tpl);
+        onUseTemplate?.(tpl, opcoes);
       }
-    });
+    };
+    container.querySelector('[data-action="use-template"]')?.addEventListener('click', () => useTemplate({}));
+    container.querySelector('[data-action="use-template-varied"]')?.addEventListener('click', () => useTemplate({ variar: true }));
 
     const detailEl = container.querySelector('.template-detail-view');
     detailEl?.addEventListener('keydown', (e) => {
