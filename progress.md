@@ -2110,3 +2110,10 @@ O Ateliê agora fala o barramento da plataforma da mesa (`Atlas/docs/PLATAFORMA.
 - R8, documento livre: `src/domain/acabamento/compor.js` (`compor`) e a ferramenta `atelie_documento_compor`. Dez tipos de bloco empilhados pelo fluxo real do texto; a folha cresce até 1,6× e depois a letra encolhe até 55%. Aceita acabamento, anotações, texto UV e `ver`.
 - Validação: `npm test` 374 passando (`tests/compor.test.js`, três casos novos em `tests/ponte.test.js`); layout de uma carta de banco conferido no navegador (sem os carregadores de imagem e fonte, então sem papel e emblema na prévia).
 - Pendência: conferir à mão com a ponte ligada (papel, emblema e fontes carregados) e ajustar o corpo da letra por formato se a folha ficar vazia.
+
+## Frente T · Telas (plano Ofício e Telas)
+
+### T2, motor de diagramação
+- `src/domain/telas/{diagramar,peles,icones}.js`: `diagramarTela` para conversa, e-mail (leitura) e post, com balão que cresce, agrupamento, separadores de data, visto, nome colorido em grupo e overflow que mostra o fim.
+- Validação: `npm test` 424 passando (`tests/telas-diagramar.test.js`: determinismo, nada fora da caixa, 75 % de largura, rabinho só no último, cortadas).
+- Pendência: render (T3) e os demais tipos (T5 a T8). As medidas usam aproximação nos testes; conferir com a medida real do canvas na T3.
