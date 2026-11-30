@@ -45,15 +45,18 @@ export function createHandoutFonts({
 
     const promise = (async () => {
       try {
-        if (typeof FontFace === 'undefined' || typeof document === 'undefined' || !document.fonts) {
+        // no worker de assado não há `document`: a lista de fontes é a do próprio worker
+        const set = typeof document !== 'undefined' ? document.fonts : globalThis.fonts;
+        if (typeof FontFace === 'undefined' || !set) {
           return true;
         }
         const fileUrl = await resolveUrl(font.library);
+        if (!fileUrl) return false;
         const fontFace = new FontFace(font.family, `url(${fileUrl})`, {
           weight: String(weight),
           style: italic,
         });
-        document.fonts.add(fontFace);
+        set.add(fontFace);
         await fontFace.load();
         return true;
       } catch (err) {
@@ -68,6 +71,10 @@ export function createHandoutFonts({
 
   return {
     load,
+    /** A URL do arquivo da fonte (para entregar ao worker de assado), ou null se não for da biblioteca. */
+    async urlOf(font) {
+      return font?.library ? resolveUrl(font.library) : null;
+    },
     clear() {
       cache.clear();
     },

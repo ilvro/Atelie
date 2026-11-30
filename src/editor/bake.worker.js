@@ -1,28 +1,28 @@
 /**
  * Web Worker for offscreen baking of handouts (Fase 3 · Palco fluido)
  * Renders 2048px high-resolution PNGs and thumbnails in background without blocking main UI.
+ *
+ * The worker has no `document` and no access to the app's library resolver: the main thread sends
+ * the images already decoded (`images`, ImageBitmaps by `library:<id>` / `upload:<id>`) and the
+ * resolved font file URLs (`fontUrls`, by library id). The fonts are added to the worker's own FontFaceSet.
  */
 import { renderHandout } from '../render/handout-render.js';
-import { hasUvLayers } from './bake.js';
+import { createHandoutFonts } from '../data/handout-fonts.js';
+
+let fontUrls = {};
+const fonts = createHandoutFonts({ url: id => fontUrls[id] ?? null });
 
 self.onmessage = async (e) => {
-  const { id, handout, width, height, scale, hasUv } = e.data;
+  const { id, handout, width, height, scale, hasUv, images = {}, fontUrls: urls = {} } = e.data;
+  fontUrls = { ...fontUrls, ...urls };
+  const loadedImages = new Map(Object.entries(images));
   try {
     const normalCanvas = new OffscreenCanvas(width, height);
     await renderHandout(normalCanvas, handout, {
       scale,
       light: 'normal',
-      loadImage: async (src) => {
-        try {
-          const url = src.upload ? `/api/uploads/${src.upload}` : src.library ? `/api/library/${src.library}/file` : null;
-          if (!url) return null;
-          const res = await fetch(url);
-          const blob = await res.blob();
-          return await createImageBitmap(blob);
-        } catch {
-          return null;
-        }
-      },
+      loadedImages,
+      loadFont: fonts.load,
     });
 
     const normalBlob = await normalCanvas.convertToBlob({ type: 'image/png' });
@@ -41,17 +41,8 @@ self.onmessage = async (e) => {
       await renderHandout(uvCanvas, handout, {
         scale,
         light: 'uv',
-        loadImage: async (src) => {
-          try {
-            const url = src.upload ? `/api/uploads/${src.upload}` : src.library ? `/api/library/${src.library}/file` : null;
-            if (!url) return null;
-            const res = await fetch(url);
-            const blob = await res.blob();
-            return await createImageBitmap(blob);
-          } catch {
-            return null;
-          }
-        },
+        loadedImages,
+        loadFont: fonts.load,
       });
       uvBlob = await uvCanvas.convertToBlob({ type: 'image/png' });
     }
@@ -71,4 +62,3 @@ self.onmessage = async (e) => {
     self.postMessage({ id, success: false, error: err.message });
   }
 };
-

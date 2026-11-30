@@ -128,7 +128,35 @@ function getBakeWorker() {
   }
 }
 
-async function bakeWithWorker(handout, width, height, scale, hasUv) {
+/**
+ * What the worker needs to draw like the main thread: the images decoded here (the worker cannot
+ * reach the library resolver nor decode SVG) and the font file URLs. Null when something cannot be
+ * handed over, so the bake falls back to the main thread instead of drawing without it.
+ */
+async function workerAssets(handout, { images, fonts } = {}) {
+  const { imagesOf, fontsOf } = await import('../render/handout-render.js');
+  const bitmaps = {};
+  for (const src of [...imagesOf(handout, 'normal'), ...imagesOf(handout, 'uv')]) {
+    const key = src.library ? `library:${src.library}` : src.upload ? `upload:${src.upload}` : null;
+    if (!key || bitmaps[key]) continue;
+    if (!images?.load) return null;
+    const img = await images.load(src);
+    if (!img) continue; // missing for the main thread too
+    if (typeof ImageBitmap === 'undefined' || !(img instanceof ImageBitmap)) return null;
+    bitmaps[key] = img;
+  }
+  const fontUrls = {};
+  for (const font of [...fontsOf(handout, 'normal'), ...fontsOf(handout, 'uv')]) {
+    if (!font.library || fontUrls[font.library]) continue;
+    if (typeof fonts?.urlOf !== 'function') return null;
+    const url = await fonts.urlOf(font);
+    if (!url) return null;
+    fontUrls[font.library] = url;
+  }
+  return { images: bitmaps, fontUrls };
+}
+
+async function bakeWithWorker(handout, width, height, scale, hasUv, assets) {
   const worker = getBakeWorker();
   if (!worker) return null;
 
@@ -163,7 +191,7 @@ async function bakeWithWorker(handout, width, height, scale, hasUv) {
 
     worker.addEventListener('message', onMessage);
     worker.addEventListener('error', onError);
-    worker.postMessage({ id, handout, width, height, scale, hasUv });
+    worker.postMessage({ id, handout, width, height, scale, hasUv, ...assets });
   });
 }
 
@@ -187,7 +215,8 @@ export async function bakeHandout(handout, { images, fonts } = {}) {
   // Try background worker first when browser supports it
   if (typeof window !== 'undefined' && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined') {
     try {
-      const workerRes = await bakeWithWorker(handout, width, height, scale, hasUv);
+      const assets = await workerAssets(handout, { images, fonts });
+      const workerRes = assets ? await bakeWithWorker(handout, width, height, scale, hasUv, assets) : null;
       if (workerRes) return workerRes;
     } catch (err) {
       console.warn('[atelie] Assar com Web Worker falhou, recuando para thread principal:', err.message);
