@@ -597,4 +597,5 @@ Commit (Atlas): `(docs) assistant catalog and guide for finishing, marks and scr
 
 (Preencher ao fechar cada ficha.)
 
-- **R4:** o lugar (`onde`) não sabe onde está o texto do modelo; um carimbo em `canto-sup-dir` pode cair sobre a data da carta. `perto:<trecho>` e um "lugar livre" dependem da posição dos glifos (R5). As cantoneiras giram a peça da casa (canto superior esquerdo), então a sombra delas gira junto.
+- **R4:** ~~o lugar (`onde`) não sabe onde está o texto do modelo~~ **resolvido depois da R5**: `posicionar` recebe obstáculos (as linhas diagramadas de cada texto, as peças que o modelo já traz, menos as manchas, e as postas na mesma chamada) e procura, perto do lugar pedido, a posição que não os cobre (grade grossa e depois fina). Também ganhou `livre` (o vazio da página, dentro das margens) e `perto:<trecho>`. `sobreTexto: true` volta ao comportamento antigo. A ponte mede com o canvas do navegador; sem ele, uma aproximação pela largura média da letra. Fica: as cantoneiras giram a peça da casa (canto superior esquerdo), então a sombra delas gira junto.
+- **R5:** círculo e caixa sobre um trecho de várias linhas envolvem a união das linhas (pegam palavras vizinhas nas pontas). Os traços não usam a ponta texturizada do pincel.

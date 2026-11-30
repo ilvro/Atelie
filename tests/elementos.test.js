@@ -147,3 +147,71 @@ test('acrescentar é determinístico pela semente e não muta o original', () =>
   assert.deepEqual(semIds(a), semIds(b));
   assert.deepEqual(h, copia);
 });
+
+// ---- O limite da R4: as peças desviam do texto ----------------------------------------------------
+import { linhasDaPagina, caixaDoTrecho } from '../src/domain/acabamento/texto-na-pagina.js';
+
+function carta() {
+  let h = createHandout({ name: 'Carta' });
+  h = addLayer(h, imageLayer({ name: 'Papel', width: h.page.width, height: h.page.height, image: { src: { library: 'casa-papel-oficio-creme-novo' } } }));
+  const data = textLayer({ name: 'Data', x: 700, y: 110, width: 440, height: 60, text: { content: 'São Paulo, 14 de outubro de 1932', size: 26, align: 'right' } });
+  const corpo = textLayer({ name: 'Corpo', x: 120, y: 260, width: 1000, height: 1200, text: { content: 'Prezado senhor,\n\nEscrevo sobre os documentos achados no porão da casa da família Ramos, na Rua Hanover.', size: 30 } });
+  return addLayer(addLayer(h, data), corpo);
+}
+const cobre = (a, b) => Math.min(a.x + a.width, b.x + b.width) > Math.max(a.x, b.x) && Math.min(a.y + a.height, b.y + b.height) > Math.max(a.y, b.y);
+
+test('linhasDaPagina usa as linhas diagramadas, não a caixa inteira', () => {
+  const linhas = linhasDaPagina(carta());
+  const doCorpo = linhas.filter(l => l.y > 250);
+  assert.ok(doCorpo.length >= 3);
+  assert.ok(Math.max(...doCorpo.map(l => l.y + l.height)) < 600, 'o corpo curto não ocupa a página toda');
+  const data = linhas.find(l => l.y < 200);
+  assert.ok(data.x > 700 && data.x + data.width <= 1141, 'a data alinhada à direita');
+});
+
+test('carimbo no canto de cima desvia da data; com sobreTexto pode cobrir', () => {
+  const doc = carta();
+  const linhas = linhasDaPagina(doc);
+  for (let semente = 1; semente <= 12; semente++) {
+    const { handout } = acrescentarCamadas(doc, [{ tipo: 'carimbo', texto: 'ARQUIVADO\n12 MAR 1958', forma: 'data', onde: 'canto-sup-dir' }], { catalogo: CATALOGO, semente });
+    const borda = handout.layers.find(l => l.name === 'Carimbo (borda)');
+    assert.ok(!linhas.some(l => cobre(l, borda)), `semente ${semente}: não cobre texto`);
+  }
+  // Com sobreTexto, o carimbo fica no lugar pedido, como sem texto nenhum na página.
+  const semTexto = createHandout({ name: 'vazia' });
+  const pedido = [{ tipo: 'elemento', elemento: 'casa-carimbo-confidencial', onde: 'canto-sup-dir', tamanho: 'grande' }];
+  const livre = acrescentarCamadas(semTexto, pedido, { catalogo: CATALOGO, semente: 4 }).handout.layers.at(-1);
+  const sobre = acrescentarCamadas(doc, [{ ...pedido[0], sobreTexto: true }], { catalogo: CATALOGO, semente: 4 }).handout.layers.find(l => l.name === 'Carimbo CONFIDENCIAL');
+  assert.deepEqual([sobre.x, sobre.y], [livre.x, livre.y]);
+  assert.ok(linhas.some(l => cobre(l, sobre)));
+});
+
+test('peças da mesma chamada não se empilham no mesmo canto', () => {
+  const { handout } = acrescentarCamadas(carta(), [
+    { tipo: 'elemento', elemento: 'casa-carimbo-confidencial', onde: 'canto-inf-dir' },
+    { tipo: 'elemento', elemento: 'casa-carimbo-arquivado', onde: 'canto-inf-dir' },
+  ], { catalogo: CATALOGO, semente: 3 });
+  const [a, b] = ['Carimbo CONFIDENCIAL', 'Carimbo ARQUIVADO'].map(n => handout.layers.find(l => l.name === n));
+  assert.ok(!cobre(a, b));
+});
+
+test('perto:<trecho> fica ao lado do trecho sem cobrir texto; livre acha um vazio', () => {
+  const doc = carta();
+  const alvo = caixaDoTrecho(doc, 'Rua Hanover');
+  assert.ok(alvo && alvo.y > 260);
+  const { handout } = acrescentarCamadas(doc, [{ tipo: 'elemento', elemento: 'casa-investigacao-alfinete-vermelho', onde: 'perto:rua hanover', tamanho: 'pequeno' }], { catalogo: CATALOGO, semente: 2 });
+  const pino = handout.layers.find(l => l.name === 'Alfinete');
+  const distancia = Math.hypot(pino.x + pino.width / 2 - (alvo.x + alvo.width / 2), pino.y + pino.height / 2 - (alvo.y + alvo.height / 2));
+  assert.ok(distancia < 400, `perto (${Math.round(distancia)} px)`);
+  assert.ok(!linhasDaPagina(doc).some(l => cobre(l, pino)));
+  assert.throws(() => acrescentarCamadas(doc, [{ tipo: 'carimbo', texto: 'X', onde: 'perto:Baker Street' }], { catalogo: CATALOGO }), /Baker Street/);
+  const livre = acrescentarCamadas(doc, [{ tipo: 'carimbo', texto: 'CONFIDENCIAL', onde: 'livre', tamanho: 'grande' }], { catalogo: CATALOGO, semente: 4 }).handout;
+  assert.ok(!linhasDaPagina(doc).some(l => cobre(l, livre.layers.find(x => x.name === 'Carimbo (borda)'))));
+});
+
+test('as peças novas também desviam das que o modelo já tem (foto), mas não das manchas', () => {
+  const { handout } = acrescentarCamadas(ficha(), [{ tipo: 'elemento', elemento: 'casa-carimbo-arquivado', onde: 'canto-sup-dir', tamanho: 'pequeno' }], { catalogo: CATALOGO, semente: 2 });
+  const foto = handout.layers.find(l => l.name === 'Foto 3x4');
+  const carimbo = handout.layers.find(l => l.name === 'Carimbo ARQUIVADO');
+  assert.ok(!cobre(foto, carimbo));
+});

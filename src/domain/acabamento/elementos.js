@@ -8,6 +8,7 @@ import { normalizeStroke } from '../brush.js';
 import { mulberry32 } from '../noise.js';
 import { defaultsFor } from '../../editor/library-defaults.js';
 import { caixaDe, fracaoDoTamanho, posicionar } from './posicionar.js';
+import { caixaDoTrecho, linhasDaPagina, medidaAproximada } from './texto-na-pagina.js';
 
 export const MAXIMO_DE_ELEMENTOS = 40;
 export const TIPOS_DE_PEDIDO = ['elemento', 'carimbo', 'foto', 'mancha'];
@@ -149,7 +150,7 @@ function contornoDeCarimbo(forma, caixa, rand, espessura) {
   return pts;
 }
 
-function carimboDeTexto(doc, pedido, rand, campos) {
+function carimboDeTexto(doc, pedido, rand, lugar) {
   const texto = String(pedido.texto ?? '').trim();
   if (!texto) throw new Error('Carimbo: "texto" é obrigatório (ex.: "ARQUIVADO\\n12 MAR 1958").');
   const forma = pedido.forma ?? 'retangulo';
@@ -164,7 +165,7 @@ function carimboDeTexto(doc, pedido, rand, campos) {
 
   // Proporção pela forma e pelo texto: o retângulo cresce em altura com as linhas.
   const proporcao = forma === 'circulo' ? 1 : forma === 'oval' ? 1.7 : Math.max(1.6, Math.min(6, (maior * 0.62) / (linhas.length * 1.25 + 0.9)));
-  const caixa = posicionar(page, pedido.onde ?? 'canto-sup-dir', lado / menor, proporcao, rand, { campos });
+  const caixa = posicionar(page, pedido.onde ?? 'canto-sup-dir', lado / menor, proporcao, rand, lugar);
   const espessura = Math.max(3, Math.round(Math.min(caixa.width, caixa.height) * (forma === 'data' ? 0.03 : 0.045)));
   const rotacao = pedido.rotacao ?? (rand() < 0.5 ? -1 : 1) * (2.5 + rand() * 5);
   const opacidade = pedido.opacidade ?? 0.85;
@@ -237,7 +238,7 @@ function fixacoes(presa, c, rot, rand, catalogo) {
   });
 }
 
-function fotoPresa(doc, pedido, rand, catalogo, campos) {
+function fotoPresa(doc, pedido, rand, catalogo, lugar) {
   const camadas = [];
   const presa = pedido.presa ?? 'nenhuma';
   if (!FIXACOES.includes(presa)) throw new Error(`Fixação "${presa}" não existe. Use ${lista(FIXACOES)}.`);
@@ -248,7 +249,7 @@ function fotoPresa(doc, pedido, rand, catalogo, campos) {
 
   if (pedido.campo !== undefined) {
     // Foto no campo de imagem do próprio documento: troca a imagem e prende por cima.
-    const deImagem = campos.filter(c => c.kind === 'image');
+    const deImagem = lugar.campos.filter(c => c.kind === 'image');
     const campo = deImagem.find(c => c.rotulo === pedido.campo || c.layerId === pedido.campo) ?? deImagem.find(c => norm(c.rotulo) === norm(pedido.campo));
     if (!campo) throw new Error(`O documento não tem o campo de imagem "${pedido.campo}". Campos de imagem: ${deImagem.length ? lista(deImagem.map(c => c.rotulo)) : '(nenhum)'}.`);
     if (imagem) alteracoes.push({ layerId: campo.layerId, library: imagem.id });
@@ -259,7 +260,7 @@ function fotoPresa(doc, pedido, rand, catalogo, campos) {
   if (!imagem) throw new Error('Foto: passe "imagem" (id de uma foto da biblioteca, ex.: de atelie_elementos_listar { categoria: "Fotografias" }) ou "campo".');
   const m = MOLDURA[moldura];
   const proporcao = m ? m.proporcao : proporcaoDe(imagem);
-  const caixa = posicionar(doc.page, pedido.onde ?? 'canto-sup-dir', pedido.tamanho ?? 'medio', proporcao, rand, { campos });
+  const caixa = posicionar(doc.page, pedido.onde ?? 'canto-sup-dir', pedido.tamanho ?? 'medio', proporcao, rand, lugar);
   const rot = pedido.rotacao ?? (rand() * 2 - 1) * 5;
   if (m) {
     camadas.push(peca(m.id, `Moldura (${moldura})`, caixa.x + caixa.width / 2, caixa.y + caixa.height / 2, caixa.width, caixa.height, rot));
@@ -275,7 +276,7 @@ function fotoPresa(doc, pedido, rand, catalogo, campos) {
   return { camadas, alteracoes, resumo: `foto ${imagem.id}${m ? ` em moldura ${moldura}` : ''}${presa !== 'nenhuma' ? ` presa com ${presa}` : ''} em ${pedido.onde ?? 'canto-sup-dir'}` };
 }
 
-function elementoDaBiblioteca(doc, pedido, rand, catalogo, campos) {
+function elementoDaBiblioteca(doc, pedido, rand, catalogo, lugar) {
   if (!pedido.elemento) throw new Error('Elemento: passe "elemento" (id de atelie_elementos_listar).');
   const item = acharElemento(catalogo, pedido.elemento);
   const cat = item.category ?? '';
@@ -292,7 +293,7 @@ function elementoDaBiblioteca(doc, pedido, rand, catalogo, campos) {
     rotacao = 0;
   } else {
     const onde = pedido.onde ?? 'centro';
-    caixa = posicionar(doc.page, onde, pedido.tamanho ?? 'medio', proporcaoDe(item), rand, { campos });
+    caixa = posicionar(doc.page, onde, pedido.tamanho ?? 'medio', proporcaoDe(item), rand, lugar);
     const canto = /^canto-/.test(onde) ? onde : null;
     if (pedido.rotacao !== undefined) rotacao = pedido.rotacao;
     else if (ROTACAO_LIVRE.test(cat)) rotacao = rand() * 360;
@@ -306,24 +307,35 @@ function elementoDaBiblioteca(doc, pedido, rand, catalogo, campos) {
   });
   const papel = cat === 'Papéis' || d.position === 'bottom' || (d.cover && d.blend === 'normal');
   if (papel) camada.role = 'paper';
-  const lugar = papel ? 'papel' : CATEGORIAS_DE_BAIXO.test(cat) ? 'baixo' : 'cima';
-  return { camadas: [camada], lugar, resumo: `${item.id} em ${d.cover ? 'página inteira' : pedido.onde ?? 'centro'}` };
+  const pilha = papel ? 'papel' : CATEGORIAS_DE_BAIXO.test(cat) ? 'baixo' : 'cima';
+  return { camadas: [camada], lugar: pilha, resumo: `${item.id} em ${d.cover ? 'página inteira' : pedido.onde ?? 'centro'}` };
 }
 
-function mancha(doc, pedido, rand, catalogo, campos) {
+function mancha(doc, pedido, rand, catalogo, lugar) {
   const de = norm(pedido.de ?? 'cafe');
   const prefixo = MANCHAS[de];
   if (!prefixo) throw new Error(`Mancha de "${pedido.de}" não existe. Use ${lista(Object.keys(MANCHAS))}.`);
   const opcoes = catalogo.filter(i => i.id?.startsWith(prefixo));
   if (!opcoes.length) throw new Error(`A biblioteca não tem manchas de ${de}.`);
   const item = opcoes[Math.floor(rand() * opcoes.length)];
-  const caixa = posicionar(doc.page, pedido.onde ?? 'canto-inf-dir', pedido.tamanho ?? (de === 'digital' ? 'pequeno' : 'medio'), proporcaoDe(item), rand, { campos });
+  const caixa = posicionar(doc.page, pedido.onde ?? 'canto-inf-dir', pedido.tamanho ?? (de === 'digital' ? 'pequeno' : 'medio'), proporcaoDe(item), rand, { ...lugar, obstaculos: [] });
   const rotacao = pedido.rotacao ?? (de === 'digital' ? (rand() * 2 - 1) * 25 : rand() * 360);
   const camada = imageLayer({
     name: item.name || `Mancha (${de})`, ...caixa, rotation: giro(rotacao), opacity: pedido.opacidade ?? 0.85 + rand() * 0.1, blend: 'multiply',
     image: { src: { library: item.id }, fit: 'contain', ...(pedido.cor ? { tint: { color: corDe(pedido.cor), amount: 1 } } : {}) },
   });
   return { camadas: [camada], lugar: 'baixo', resumo: `mancha de ${de} (${item.id}) em ${pedido.onde ?? 'canto-inf-dir'}` };
+}
+
+const SUJEIRA = /mancha|sangue|sujeira|digita|agua|água|umidade|queimad|poeira|fuligem|amassad|dobra|stain|dirt|blood|dust/i;
+
+/** Peças que o documento já tem (carimbos, fotos, emblemas): as novas também não as cobrem. Manchas, papéis e o acabamento não contam. */
+function pecasDoDocumento(doc) {
+  const area = doc.page.width * doc.page.height;
+  return (doc.layers || [])
+    .filter(l => l.kind === 'image' && l.visible !== false && l.light !== 'uv' && !isPaperLayer(l) && l.meta?.acabamento !== true)
+    .filter(l => l.width * l.height < area * 0.2 && !SUJEIRA.test(`${l.image?.src?.library ?? ''} ${l.name ?? ''}`))
+    .map(l => ({ x: l.x, y: l.y, width: l.width, height: l.height }));
 }
 
 /** Índice logo acima do último papel e abaixo do primeiro texto que venha depois dele. */
@@ -352,21 +364,27 @@ function indiceDePapel(layers) {
  * Cada pedido: `{ tipo: 'elemento' | 'carimbo' | 'foto' | 'mancha', … }` (veja a ferramenta `atelie_camadas_acrescentar`).
  * Carimbos, fitas, fotos e o resto vão para cima do texto; manchas, para baixo. Um erro em qualquer pedido cancela todos.
  */
-export function acrescentarCamadas(handout, pedidos, { catalogo = [], semente = 1 } = {}) {
+export function acrescentarCamadas(handout, pedidos, { catalogo = [], semente = 1, medir = medidaAproximada } = {}) {
   if (!Array.isArray(pedidos) || !pedidos.length) throw new Error('"camadas" deve ser uma lista com ao menos um pedido.');
   const rand = mulberry32(semente);
   const doc = structuredClone(handout);
   const campos = caixasDosCampos(doc);
+  // O texto da página (linhas diagramadas) e as peças já postas nesta chamada: o que as peças novas evitam cobrir.
+  const textoNaPagina = [...linhasDaPagina(doc, medir), ...pecasDoDocumento(doc)];
+  const postas = [];
   const acrescentadas = [];
   const ids = [];
   pedidos.forEach((pedido, n) => {
     if (!pedido || typeof pedido !== 'object') throw new Error(`Pedido ${n + 1}: deve ser um objeto.`);
     let r;
     try {
-      if (pedido.tipo === 'elemento') r = elementoDaBiblioteca(doc, pedido, rand, catalogo, campos);
-      else if (pedido.tipo === 'carimbo') r = carimboDeTexto(doc, pedido, rand, campos);
-      else if (pedido.tipo === 'foto') r = fotoPresa(doc, pedido, rand, catalogo, campos);
-      else if (pedido.tipo === 'mancha') r = mancha(doc, pedido, rand, catalogo, campos);
+      const onde = String(pedido.onde ?? '');
+      const perto = onde.startsWith('perto:') ? caixaDoTrecho(doc, onde.slice(6).trim(), { medir }) : null;
+      const espaco = { campos, perto, obstaculos: pedido.sobreTexto === true ? postas : [...textoNaPagina, ...postas] };
+      if (pedido.tipo === 'elemento') r = elementoDaBiblioteca(doc, pedido, rand, catalogo, espaco);
+      else if (pedido.tipo === 'carimbo') r = carimboDeTexto(doc, pedido, rand, espaco);
+      else if (pedido.tipo === 'foto') r = fotoPresa(doc, pedido, rand, catalogo, espaco);
+      else if (pedido.tipo === 'mancha') r = mancha(doc, pedido, rand, catalogo, espaco);
       else throw new Error(`"tipo" deve ser ${lista(TIPOS_DE_PEDIDO)}.`);
     } catch (erro) {
       throw new Error(`Pedido ${n + 1} (${pedido.tipo ?? 'sem tipo'}): ${erro.message}`);
@@ -380,6 +398,7 @@ export function acrescentarCamadas(handout, pedidos, { catalogo = [], semente = 
     const novas = r.camadas.map(l => ({ ...l, id: newLayerId() }));
     doc.layers.splice(indice, 0, ...novas);
     ids.push(...novas.map(l => l.id));
+    if (lugar !== 'baixo') for (const l of novas) if (l.width < doc.page.width * 0.9) postas.push({ x: l.x, y: l.y, width: l.width, height: l.height });
     acrescentadas.push(r.resumo);
   });
   return { handout: doc, acrescentadas, ids };

@@ -198,7 +198,8 @@ const esquemaPedidoDeCamada = {
     presa: { type: 'string', enum: FIXACOES, description: 'tipo foto: como fica presa.' },
     moldura: { type: 'string', enum: MOLDURAS, description: 'tipo foto: moldura em volta (padrão nenhuma).' },
     de: { type: 'string', enum: Object.keys(MANCHAS), description: 'tipo mancha.' },
-    onde: { type: 'string', description: 'canto-sup-dir, topo, centro, margem-esq, rodape… (9 lugares) ou sobre:<campo>.' },
+    onde: { type: 'string', description: 'canto-sup-dir, topo, centro, rodape…, livre, perto:<trecho> ou sobre:<campo>.' },
+    sobreTexto: { type: 'boolean', description: 'Pode cobrir o texto (padrão: desvia das linhas).' },
     tamanho: { anyOf: [{ type: 'string', enum: Object.keys(TAMANHOS) }, { type: 'number', minimum: 0.03, maximum: 1 }], description: 'Lado maior em fração da página (padrão medio).' },
     rotacao: { type: 'number', description: 'Graus (padrão: sorteada, conforme a peça).' },
     opacidade: { type: 'number', minimum: 0.05, maximum: 1 },
@@ -385,7 +386,7 @@ export function ferramentasDoAtelie(ctx) {
         await ctx.abrir(atual.id);
         const aberto = ctx.documentoAberto();
         if (!aberto || aberto.id !== atual.id) throw new Error('Não consegui abrir o documento no Ateliê. Peça ao mestre para abrir o Ateliê e tente de novo.');
-        const { handout, acrescentadas } = acrescentarCamadas(aberto, args.camadas, { catalogo: await catalogo(), semente: args.semente ?? 1 + Math.floor(Math.random() * 1e6) });
+        const { handout, acrescentadas } = acrescentarCamadas(aberto, args.camadas, { catalogo: await catalogo(), semente: args.semente ?? 1 + Math.floor(Math.random() * 1e6), ...(ctx.medir ? { medir: ctx.medir } : {}) });
         const invalido = (() => { try { validateHandout(handout); return null; } catch (e) { return e; } })();
         if (invalido) throw new Error(`As peças deixaram o documento inválido (${invalido.message}).`);
         ctx.aplicar(handout);
@@ -516,6 +517,15 @@ export function criarRegistroDeCriados(armazenamento = globalThis.localStorage) 
  * Liga a ponte do assistente. `adaptador` (montado em `main.js`): `{ editor, api, registrarPista, refDoDocumento }`.
  * Fica em `window.__ponteAtelie` só para depuração.
  */
+/** Medida real do texto (canvas), para as peças desviarem das linhas; sem canvas, a aproximação do domínio. */
+async function criarMedidor() {
+  const { getFontString } = await import('./render/handout-text.js');
+  const canvas = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(8, 8) : globalThis.document?.createElement('canvas');
+  const c2d = canvas?.getContext?.('2d');
+  if (!c2d) return undefined;
+  return (font, px, texto) => { c2d.font = getFontString(font, px, 'clean'); return c2d.measureText(texto).width; };
+}
+
 export async function iniciarPonte(adaptador) {
   const { conectarPonte } = await import('../vendor/mesa-core/ponte.js');
   const { editor, api } = adaptador;
@@ -533,6 +543,7 @@ export async function iniciarPonte(adaptador) {
       return api.uploads.send(new File([bytes], `imagem-do-assistente.${ext}`, { type: tipo }));
     },
     catalogo: async () => ((await api.library.list())?.items ?? []),
+    medir: await criarMedidor(),
     registrarPista: adaptador.registrarPista,
     refDoDocumento: adaptador.refDoDocumento,
     criados: criarRegistroDeCriados(),
