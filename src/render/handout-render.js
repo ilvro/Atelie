@@ -3,6 +3,7 @@ import { cssFilter, applyAdjustPixels } from '../domain/handout-pixels.js';
 import { drawTextLayer } from './handout-text.js';
 import { drawEffect, drawCutMask, getEffectCanvas } from './handout-effects.js';
 import { drawPathShape } from './handout-path.js';
+import { drawTelaLayer, imagensParaCarregar, limparMedidasTela, TELA_FONTES } from './handout-tela.js';
 
 export const visibleIn = (layer, light) => layer.visible && (layer.light === 'both' || layer.light === light);
 
@@ -341,10 +342,44 @@ export function drawLayer(ctx, layer, scale, loadedImages = new Map(), missing =
     }
   } else if (layer.kind === 'text') {
     drawTextLayer(ctx, layer, scale, { light });
+  } else if (layer.kind === 'tela') {
+    drawTelaLayer(ctx, layer, scale, { imagens: loadedImages, faltando: missing });
   }
 
   ctx.restore();
 }
+
+/** As fontes que o documento precisa carregar antes de desenhar: as das camadas de texto e a de interface das telas. */
+export function fontsOf(handout, light = 'normal') {
+  const out = [];
+  const seen = new Set();
+  const add = font => {
+    if (!font) return;
+    const key = `${font.library ?? ''}|${font.family ?? ''}|${font.weight ?? 400}|${font.italic ? 1 : 0}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(font);
+  };
+  for (const layer of handout.layers ?? []) {
+    if (!visibleIn(layer, light)) continue;
+    if (layer.kind === 'text') add(layer.text?.font);
+    if (layer.kind === 'tela') TELA_FONTES.forEach(add);
+  }
+  return out;
+}
+
+/** As imagens que o documento cita: `src` das camadas de imagem e as imagens dentro das telas. */
+export function imagesOf(handout, light = 'normal') {
+  const out = [];
+  for (const layer of handout.layers ?? []) {
+    if (!visibleIn(layer, light)) continue;
+    if (layer.kind === 'image' && layer.image?.src) out.push(layer.image.src);
+    if (layer.kind === 'tela') out.push(...imagensParaCarregar(layer.tela));
+  }
+  return out;
+}
+
+let telaFontsReady = false;
 
 function applyAdjustment(sourceCanvas, targetCtx, adjust, scale, opacity = 1) {
   const pw = sourceCanvas.width;
@@ -571,10 +606,8 @@ export async function renderHandout(
   const imagePromises = [];
   const fontPromises = [];
 
-  for (const layer of handout.layers) {
-    if (!visibleIn(layer, light)) continue;
-    if (layer.kind === 'image' && layer.image?.src && loadImage) {
-      const src = layer.image.src;
+  if (loadImage) {
+    for (const src of imagesOf(handout, light)) {
       const key = src.library ? `library:${src.library}` : src.upload ? `upload:${src.upload}` : null;
       if (key && !requested.has(key) && !loadedImages.get(key)) {
         requested.add(key);
@@ -585,12 +618,16 @@ export async function renderHandout(
         );
       }
     }
-    if (layer.kind === 'text' && layer.text?.font && loadFont) {
-      fontPromises.push(Promise.resolve(loadFont(layer.text.font)));
-    }
   }
+  const fonts = loadFont ? fontsOf(handout, light) : [];
+  for (const font of fonts) fontPromises.push(Promise.resolve(loadFont(font)));
 
   await Promise.all([...imagePromises, ...fontPromises]);
+  // a tela mediu com a fonte de reserva enquanto a de interface não tinha chegado: mede de novo
+  if (!telaFontsReady && fonts.some(f => TELA_FONTES.includes(f))) {
+    telaFontsReady = true;
+    limparMedidasTela();
+  }
 
   return renderHandoutSync(canvas, handout, { scale, light, loadedImages, missing, warnings, emptyImage });
 }

@@ -24,9 +24,16 @@ const METRICAS_MENSAGEIRO = {
   folga: 4,
   folgaGrupo: 16,
   margem: 18,
+  alturaStatus: 48,
   alturaTopo: 112,
   alturaRodape: 104,
   rabinho: 14,
+  /** 'gancho' (ponta fina que sai do canto), 'gota' (curva cheia) ou 'nenhum'. */
+  estiloRabinho: 'gancho',
+  /** Mensagens do mesmo grupo têm os cantos do lado do remetente menores. */
+  cantosDeGrupo: false,
+  /** Papel de parede desenhado no fundo da conversa: null, 'folhas' ou 'losangos'. */
+  papelDeParede: null,
 };
 
 const FAMILIAS = {
@@ -39,6 +46,7 @@ const FAMILIAS = {
       separador: '#dcebe4', textoSeparador: '#4c5b54', sistema: '#fdf1c8', textoSistema: '#5b4a10',
       citacaoEu: '#bfe2b9', citacaoEle: '#eef2ef', barraCitacao: '#0f8f7e', link: '#0b6aa8',
       rodape: '#f2f4f3', campo: '#ffffff', textoCampo: '#7b8a83', icone: '#4c5b54', emblema: '#17b26a', textoEmblema: '#ffffff',
+      padrao: '#d3ddd7', sombraBalao: 'rgba(16, 36, 29, 0.14)', avatar: '#6aa89a',
     },
     escuro: {
       fundo: '#0e1614', topo: '#1a2624', textoTopo: '#ecf3f1', textoTopoSuave: '#8aa39d',
@@ -47,6 +55,7 @@ const FAMILIAS = {
       separador: '#1d2a27', textoSeparador: '#9bb3ad', sistema: '#2b2a1a', textoSistema: '#e6d9a0',
       citacaoEu: '#0a4a39', citacaoEle: '#17211f', barraCitacao: '#2dd4bf', link: '#6cc4f0',
       rodape: '#1a2624', campo: '#27332f', textoCampo: '#8aa39d', icone: '#b6c9c4', emblema: '#17b26a', textoEmblema: '#06251c',
+      padrao: '#16211f', sombraBalao: null, avatar: '#3f6f65',
     },
   },
   email: {
@@ -56,6 +65,7 @@ const FAMILIAS = {
     tamanhoPequeno: 22,
     alturaLinha: 1.4,
     margem: 28,
+    alturaStatus: 48,
     alturaTopo: 104,
     raioAvatar: 999,
     claro: {
@@ -78,6 +88,7 @@ const FAMILIAS = {
     tamanhoPequeno: 22,
     alturaLinha: 1.38,
     margem: 24,
+    alturaStatus: 48,
     alturaTopo: 104,
     claro: {
       fundo: '#ffffff', topo: '#ffffff', textoTopo: '#1b1b1b', texto: '#1b1b1b', suave: '#737373', linha: '#e6e6e6',
@@ -88,11 +99,49 @@ const FAMILIAS = {
       avatar: '#8c6a47', textoAvatar: '#ffffff', destaque: '#f06595', foto: '#2b2b2b', icone: '#f2f2f2',
     },
   },
+  forum: {
+    fonte: FONTE_UI,
+    tamanho: 24,
+    tamanhoNome: 24,
+    tamanhoPequeno: 20,
+    alturaLinha: 1.35,
+    margem: 16,
+    alturaStatus: 0,
+    alturaTopo: 96,
+    claro: {
+      fundo: '#e9ecf1', topo: '#3b4f7a', textoTopo: '#ffffff', textoTopoSuave: '#c7d1e6', texto: '#1e2430', suave: '#5d6678',
+      linha: '#b8c0cf', cabecalhoPost: '#c9d3e6', textoCabecalho: '#1e2a45', post: '#f7f8fb', postAlt: '#eef1f6',
+      citacao: '#e4e7ee', barraCitacao: '#8a96ad', link: '#2a4fa8', destaque: '#b8541f', avatar: '#7d8aa6', textoAvatar: '#ffffff', icone: '#3b4f7a',
+    },
+    escuro: {
+      fundo: '#191c22', topo: '#26324d', textoTopo: '#e8ecf4', textoTopoSuave: '#9aa7c2', texto: '#dde2ec', suave: '#9099ab',
+      linha: '#363c49', cabecalhoPost: '#2b3446', textoCabecalho: '#cfd8ea', post: '#20242c', postAlt: '#242933',
+      citacao: '#2a2f39', barraCitacao: '#5d6a85', link: '#8fb0f0', destaque: '#f09a62', avatar: '#55607a', textoAvatar: '#ffffff', icone: '#b8c4dc',
+    },
+  },
+  navegador: {
+    fonte: FONTE_UI,
+    tamanho: 28,
+    tamanhoPequeno: 22,
+    alturaLinha: 1.38,
+    margem: 28,
+    alturaStatus: 48,
+    alturaTopo: 120,
+    claro: {
+      fundo: '#ffffff', topo: '#f1f3f4', textoTopo: '#202124', texto: '#202124', suave: '#5f6368', linha: '#dadce0',
+      barra: '#ffffff', textoBarra: '#3c4043', link: '#1a0dab', visitado: '#681da8', url: '#188038', destaque: '#d93025', icone: '#5f6368',
+    },
+    escuro: {
+      fundo: '#202124', topo: '#35363a', textoTopo: '#e8eaed', texto: '#e8eaed', suave: '#9aa0a6', linha: '#3c4043',
+      barra: '#202124', textoBarra: '#e8eaed', link: '#8ab4f8', visitado: '#c58af9', url: '#81c995', destaque: '#f28b82', icone: '#9aa0a6',
+    },
+  },
   neutra: {
     fonte: FONTE_UI,
     tamanho: 28,
     alturaLinha: 1.35,
     margem: 24,
+    alturaStatus: 48,
     claro: { fundo: '#ffffff', texto: '#202124', suave: '#6b7078', linha: '#e1e3e6', icone: '#4a4f57' },
     escuro: { fundo: '#121315', texto: '#e8eaed', suave: '#9aa0a8', linha: '#2a2c30', icone: '#b4b9c0' },
   },
@@ -100,42 +149,60 @@ const FAMILIAS = {
 
 /** Só o que cada pele muda da sua família. */
 const AJUSTES = {
-  tucano: {},
+  tucano: { papelDeParede: 'folhas' },
   'correio-azul': {
     raioBalao: 26,
-    claro: { topo: '#1d5fa8', textoTopoSuave: '#c5dcf3', fundo: '#e8eef5', balaoEu: '#d8e9fb', separador: '#dbe6f2', emblema: '#2f80d1', barraCitacao: '#1d5fa8', citacaoEu: '#c3dbf5' },
-    escuro: { topo: '#17283b', fundo: '#0d141c', balaoEu: '#1c4a7a', balaoEle: '#1d2733', barraCitacao: '#6bb3f2', citacaoEu: '#173d63', citacaoEle: '#161f29', emblema: '#2f80d1' },
+    raioMenor: 8,
+    estiloRabinho: 'gota',
+    cantosDeGrupo: true,
+    papelDeParede: 'losangos',
+    claro: { topo: '#1d5fa8', textoTopoSuave: '#c5dcf3', fundo: '#dfe8f2', balaoEu: '#d8ecfb', separador: '#c9d8e8', textoSeparador: '#3d5570', emblema: '#2f80d1', barraCitacao: '#1d5fa8', citacaoEu: '#c3dbf5', vistoLido: '#2f80d1', padrao: '#cfdcea', sombraBalao: 'rgba(20, 45, 80, 0.13)', avatar: '#5b8fd0', rodape: '#ffffff', campo: '#ffffff', icone: '#7b8ea3', link: '#1d6fc4' },
+    escuro: { topo: '#17283b', fundo: '#0d141c', balaoEu: '#1c4a7a', balaoEle: '#1d2733', barraCitacao: '#6bb3f2', citacaoEu: '#173d63', citacaoEle: '#161f29', emblema: '#2f80d1', textoEmblema: '#ffffff', vistoLido: '#8cc8ff', separador: '#1a2533', textoSeparador: '#9fb4ca', padrao: '#121c27', avatar: '#3d6a9e', rodape: '#17212d', campo: '#17212d', textoCampo: '#7d8fa3', link: '#7cc0ff' },
   },
   bolha: {
     raioBalao: 34,
     raioMenor: 34,
-    padH: 22,
+    padH: 24,
     padV: 14,
     alturaTopo: 120,
     rabinho: 12,
-    claro: { topo: '#f6f6f8', textoTopo: '#16161a', textoTopoSuave: '#7a7a82', fundo: '#ffffff', balaoEu: '#2a8cf7', balaoEle: '#e7e7ec', textoEu: '#ffffff', textoEle: '#16161a', hora: '#8a8a92', vistoLido: '#2a8cf7', visto: '#8a8a92', separador: '#ffffff', textoSeparador: '#8a8a92', citacaoEu: '#1f6fcd', citacaoEle: '#d6d6dc', barraCitacao: '#8a8a92', rodape: '#f6f6f8', campo: '#ffffff', icone: '#2a8cf7', emblema: '#2a8cf7' },
-    escuro: { topo: '#1c1c1e', textoTopo: '#ffffff', textoTopoSuave: '#8e8e93', fundo: '#000000', balaoEu: '#2a8cf7', balaoEle: '#26262a', textoEu: '#ffffff', textoEle: '#ffffff', hora: '#8e8e93', vistoLido: '#2a8cf7', visto: '#8e8e93', separador: '#000000', textoSeparador: '#8e8e93', citacaoEu: '#1f6fcd', citacaoEle: '#34343a', barraCitacao: '#8e8e93', rodape: '#1c1c1e', campo: '#000000', icone: '#2a8cf7', emblema: '#2a8cf7' },
+    estiloRabinho: 'gota',
+    folga: 3,
+    claro: { topo: '#f6f6f8', textoTopo: '#16161a', textoTopoSuave: '#7a7a82', fundo: '#ffffff', balaoEu: '#2a8cf7', balaoEle: '#e9e9ee', textoEu: '#ffffff', textoEle: '#16161a', hora: '#8a8a92', vistoLido: '#2a8cf7', visto: '#8a8a92', separador: '#ffffff', textoSeparador: '#8a8a92', citacaoEu: '#1f6fcd', citacaoEle: '#d6d6dc', barraCitacao: '#8a8a92', rodape: '#f6f6f8', campo: '#ffffff', textoCampo: '#a0a0a8', icone: '#2a8cf7', emblema: '#2a8cf7', avatar: '#a3a8b4', sistema: '#ffffff', textoSistema: '#8a8a92', link: '#ffffff', horaEu: 'rgba(255, 255, 255, 0.78)' },
+    escuro: { topo: '#1c1c1e', textoTopo: '#ffffff', textoTopoSuave: '#8e8e93', fundo: '#000000', balaoEu: '#2a8cf7', balaoEle: '#26262a', textoEu: '#ffffff', textoEle: '#ffffff', hora: '#8e8e93', vistoLido: '#2a8cf7', visto: '#8e8e93', separador: '#000000', textoSeparador: '#8e8e93', citacaoEu: '#1f6fcd', citacaoEle: '#34343a', barraCitacao: '#8e8e93', rodape: '#1c1c1e', campo: '#000000', textoCampo: '#6e6e74', icone: '#2a8cf7', emblema: '#2a8cf7', avatar: '#5d6270', sistema: '#000000', textoSistema: '#8e8e93', link: '#ffffff', horaEu: 'rgba(255, 255, 255, 0.78)' },
   },
   sms: {
-    raioBalao: 18,
-    raioMenor: 18,
-    claro: { topo: '#f1f3f4', textoTopo: '#202124', textoTopoSuave: '#5f6368', fundo: '#ffffff', balaoEu: '#d3e3fd', balaoEle: '#f1f3f4', textoEu: '#041e49', textoEle: '#202124', hora: '#5f6368', icone: '#444746', emblema: '#0b57d0' },
-    escuro: { topo: '#1f1f1f', textoTopo: '#e3e3e3', textoTopoSuave: '#9aa0a6', fundo: '#131314', balaoEu: '#0842a0', balaoEle: '#2d2e30', textoEu: '#d3e3fd', textoEle: '#e3e3e3', hora: '#9aa0a6', icone: '#c4c7c5', emblema: '#a8c7fa' },
+    raioBalao: 30,
+    raioMenor: 8,
+    estiloRabinho: 'nenhum',
+    cantosDeGrupo: true,
+    claro: { topo: '#f3f6fc', textoTopo: '#1f1f1f', textoTopoSuave: '#5f6368', fundo: '#ffffff', balaoEu: '#d3e3fd', balaoEle: '#eef1f6', textoEu: '#041e49', textoEle: '#1f1f1f', hora: '#5f6368', icone: '#444746', emblema: '#0b57d0', textoEmblema: '#ffffff', separador: '#ffffff', textoSeparador: '#5f6368', rodape: '#ffffff', campo: '#eef1f6', avatar: '#e8a33d', barraCitacao: '#0b57d0', citacaoEu: '#bcd2f7', citacaoEle: '#e1e5ec', sistema: '#ffffff', textoSistema: '#5f6368', vistoLido: '#0b57d0', link: '#0b57d0' },
+    escuro: { topo: '#1b1c1f', textoTopo: '#e3e3e3', textoTopoSuave: '#9aa0a6', fundo: '#131314', balaoEu: '#0842a0', balaoEle: '#2d2e30', textoEu: '#d3e3fd', textoEle: '#e3e3e3', hora: '#9aa0a6', icone: '#c4c7c5', emblema: '#a8c7fa', textoEmblema: '#062e6f', separador: '#131314', textoSeparador: '#9aa0a6', rodape: '#131314', campo: '#2d2e30', textoCampo: '#9aa0a6', avatar: '#b37a25', barraCitacao: '#a8c7fa', citacaoEu: '#06357d', citacaoEle: '#3a3b3e', sistema: '#131314', textoSistema: '#9aa0a6', vistoLido: '#a8c7fa', link: '#a8c7fa' },
   },
   'vila-mail': {
-    claro: { avatar: '#c5543a' },
-    escuro: { avatar: '#a8442f' },
+    claro: { avatar: '#c5543a', marca: '#c5543a', fundo: '#ffffff', topo: '#fbf8f6', anexo: '#f6f1ee' },
+    escuro: { avatar: '#a8442f', marca: '#e07b62', fundo: '#17181b', topo: '#1f2024', anexo: '#25262b' },
   },
   impresso: {
     tamanho: 26,
+    alturaStatus: 0,
     claro: { fundo: '#ffffff', topo: '#ffffff', textoTopo: '#000000', texto: '#111111', suave: '#555555', linha: '#999999', avatar: '#777777', anexo: '#f2f2f2' },
     escuro: { fundo: '#ffffff', topo: '#ffffff', textoTopo: '#000000', texto: '#111111', suave: '#555555', linha: '#999999', avatar: '#777777', anexo: '#f2f2f2' },
   },
-  retrato: {},
-  mural: {
-    claro: { fundo: '#f4f6f8', destaque: '#1d9bf0', avatar: '#6f8fb0' },
-    escuro: { fundo: '#0b0f14', topo: '#10151c', destaque: '#4cb8f7', avatar: '#4d6a87' },
+  retrato: {
+    fotoSangrada: true,
+    legendaDepois: true,
+    tituloTopo: 'Retrato',
+    claro: { destaque: '#e2513c', avatar: '#c9a27a' },
+    escuro: { destaque: '#ff7a63', avatar: '#8c6a47' },
   },
+  mural: {
+    raioFoto: 24,
+    claro: { fundo: '#ffffff', destaque: '#1f8fd6', avatar: '#6f8fb0', linha: '#e4e8ec', suave: '#66717d' },
+    escuro: { fundo: '#0b0f14', topo: '#0b0f14', destaque: '#4cb8f7', avatar: '#4d6a87', linha: '#232b34', suave: '#8794a1' },
+  },
+  'forum-aurora': {},
+  navegador: {},
 };
 
 const FAMILIA_DA_PELE = {
@@ -147,6 +214,8 @@ const FAMILIA_DA_PELE = {
   impresso: 'email',
   retrato: 'social',
   mural: 'social',
+  'forum-aurora': 'forum',
+  navegador: 'navegador',
 };
 
 /**

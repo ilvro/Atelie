@@ -1,0 +1,341 @@
+/**
+ * Render da camada `tela`: diagrama os dados (T2) com a medida real do canvas e pinta as primitivas,
+ * nítidas como um print (sem tinta irregular), com as bordas encaixadas no pixel do aparelho.
+ *
+ * Roda igual no navegador e no worker de assado: só usa canvas, Path2D e a fonte de interface da casa,
+ * que o `renderHandout` carrega antes (ver `TELA_FONTES`).
+ */
+import { diagramarTela } from '../domain/telas/diagramar.js';
+import { FONTE_UI } from '../domain/telas/peles.js';
+import { ICONES, ICONE_GRADE } from '../domain/telas/icones.js';
+import { createOffscreenCanvas } from './offscreen.js';
+
+/** A família real da fonte lógica de interface, com as reservas do sistema. */
+const PILHA_UI = '"Inter", "Noto Sans", "Roboto", "Segoe UI", system-ui, sans-serif';
+const PILHAS = { [FONTE_UI]: PILHA_UI };
+
+/** Fontes da casa que a tela usa; o `renderHandout` as carrega como as das camadas de texto. */
+export const TELA_FONTES = Object.freeze([
+  { family: 'Inter', library: 'casa-font-inter-regular', weight: '100 900', italic: false },
+]);
+
+const fonteCss = (fonte, px, peso = 400, italico = false) => `${italico ? 'italic ' : ''}${peso} ${px}px ${PILHAS[fonte] ?? PILHA_UI}`;
+
+// ── Medida ───────────────────────────────────────────────────────────────────
+
+let medidor = null;
+const medidas = new Map();
+const MAX_MEDIDAS = 6000;
+
+/** `medir(texto, px, peso)` pelo canvas; em Node sem canvas, a aproximação da largura média da letra. */
+function medirCanvas(texto, px, peso = 400) {
+  if (medidor === null) medidor = createOffscreenCanvas(1, 1)?.getContext('2d') ?? false;
+  if (!medidor) return String(texto).length * px * (peso >= 600 ? 0.56 : 0.52);
+  const chave = `${peso}|${px}|${texto}`;
+  let w = medidas.get(chave);
+  if (w === undefined) {
+    medidor.font = fonteCss(FONTE_UI, px, peso);
+    w = medidor.measureText(String(texto)).width;
+    if (medidas.size >= MAX_MEDIDAS) medidas.clear();
+    medidas.set(chave, w);
+  }
+  return w;
+}
+
+/** A medida muda quando a fonte termina de carregar: quem carrega fontes limpa o cache. */
+export function limparMedidasTela() {
+  medidas.clear();
+  diagramas.clear();
+}
+
+// ── Imagens ──────────────────────────────────────────────────────────────────
+
+const chaveDaImagem = src => (src?.library ? `library:${src.library}` : src?.upload ? `upload:${src.upload}` : null);
+
+/** Toda imagem citada nos dados da tela (`{ library }` ou `{ upload }`), para o pré-carregamento. */
+export function imagensParaCarregar(tela) {
+  const out = [];
+  const visita = v => {
+    if (Array.isArray(v)) v.forEach(visita);
+    else if (v && typeof v === 'object') {
+      const ks = Object.keys(v);
+      if (ks.length && ks.every(k => k === 'library' || k === 'upload') && (typeof v.library === 'string' || typeof v.upload === 'string')) out.push(v);
+      else Object.values(v).forEach(visita);
+    }
+  };
+  visita(tela?.dados);
+  return out;
+}
+
+// ── Diagrama em cache ────────────────────────────────────────────────────────
+
+const diagramas = new Map();
+const MAX_DIAGRAMAS = 48;
+
+function diagramaDe(tela, w, h) {
+  const chave = `${w}x${h}|${JSON.stringify(tela)}`;
+  let d = diagramas.get(chave);
+  if (!d) {
+    d = diagramarTela(tela, { x: 0, y: 0, w, h }, medirCanvas);
+    if (diagramas.size >= MAX_DIAGRAMAS) diagramas.delete(diagramas.keys().next().value);
+    diagramas.set(chave, d);
+  }
+  return d;
+}
+
+// ── Pintura ──────────────────────────────────────────────────────────────────
+
+function cantosDe(p, w, h) {
+  const lim = Math.min(w, h) / 2;
+  if (Array.isArray(p.cantos)) return p.cantos.map(r => Math.max(0, Math.min(lim, r)));
+  return Math.max(0, Math.min(lim, p.raio || 0));
+}
+
+function tracarRet(ctx, x, y, w, h, cantos) {
+  ctx.beginPath();
+  const zero = Array.isArray(cantos) ? cantos.every(r => r === 0) : cantos === 0;
+  if (zero || typeof ctx.roundRect !== 'function') ctx.rect(x, y, w, h);
+  else ctx.roundRect(x, y, w, h, cantos);
+}
+
+/** Papel de parede próprio: folhas soltas (Tucano) ou grade fina de losangos (Correio Azul). */
+function pintarPadrao(ctx, p, u) {
+  if (!p.corPadrao) return;
+  ctx.save();
+  tracarRet(ctx, p.x, p.y, p.w, p.h, 0);
+  ctx.clip();
+  ctx.fillStyle = p.corPadrao;
+  ctx.strokeStyle = p.corPadrao;
+  if (p.padrao === 'folhas') {
+    const passo = 132 * u;
+    let semente = 7;
+    const rnd = () => { semente = (semente * 16807) % 2147483647; return semente / 2147483647; };
+    for (let gy = p.y - passo; gy < p.y + p.h + passo; gy += passo) {
+      for (let gx = p.x - passo; gx < p.x + p.w + passo; gx += passo) {
+        for (let k = 0; k < 3; k++) {
+          const cx = gx + rnd() * passo;
+          const cy = gy + rnd() * passo;
+          const comp = (16 + rnd() * 12) * u;
+          const ang = rnd() * Math.PI * 2;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(ang);
+          ctx.beginPath();
+          ctx.moveTo(-comp, 0);
+          ctx.quadraticCurveTo(0, -comp * 0.55, comp, 0);
+          ctx.quadraticCurveTo(0, comp * 0.55, -comp, 0);
+          ctx.fill();
+          ctx.lineWidth = 2 * u;
+          ctx.beginPath();
+          ctx.moveTo(-comp * 1.35, 0);
+          ctx.lineTo(comp * 0.7, 0);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+  } else if (p.padrao === 'mapa') {
+    // um pedaço de cidade: avenidas largas, ruas finas e um quarteirão de parque
+    let semente = 11;
+    const rnd = () => { semente = (semente * 16807) % 2147483647; return semente / 2147483647; };
+    ctx.lineCap = 'butt';
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = '#9fc79a';
+    ctx.fillRect(p.x + p.w * 0.62, p.y + p.h * 0.1, p.w * 0.22, p.h * 0.32);
+    ctx.globalAlpha = 1;
+    const ruas = (n, larg, inclinada) => {
+      ctx.lineWidth = larg * u;
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.3 + rnd() * 0.4) / n;
+        const d = (rnd() - 0.5) * 0.25;
+        ctx.beginPath();
+        if (inclinada) { ctx.moveTo(p.x + p.w * (t - d), p.y); ctx.lineTo(p.x + p.w * (t + d), p.y + p.h); } else { ctx.moveTo(p.x, p.y + p.h * (t - d)); ctx.lineTo(p.x + p.w, p.y + p.h * (t + d)); }
+        ctx.stroke();
+      }
+    };
+    ruas(5, 3, true);
+    ruas(4, 3, false);
+    ruas(2, 9, true);
+    ruas(1, 9, false);
+  } else if (p.padrao === 'losangos') {
+    const passo = 44 * u;
+    const r = 4.5 * u;
+    let linha = 0;
+    for (let gy = p.y; gy < p.y + p.h + passo; gy += passo * 0.5, linha++) {
+      const desloc = linha % 2 ? passo / 2 : 0;
+      for (let gx = p.x - passo + desloc; gx < p.x + p.w + passo; gx += passo) {
+        ctx.beginPath();
+        ctx.moveTo(gx, gy - r);
+        ctx.lineTo(gx + r, gy);
+        ctx.lineTo(gx, gy + r);
+        ctx.lineTo(gx - r, gy);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function pintarRet(ctx, p, encaixe, u) {
+  const x = encaixe(p.x);
+  const y = encaixe(p.y);
+  const w = Math.max(0, encaixe(p.x + p.w) - x) || p.w;
+  const h = Math.max(0, encaixe(p.y + p.h) - y) || p.h;
+  const cantos = cantosDe(p, w, h);
+  ctx.save();
+  if (p.opacidade !== undefined) ctx.globalAlpha *= p.opacidade;
+  if (p.sombra) {
+    // a sombra de um balão de print é uma linha de 1 pt colada embaixo, sem desfoque
+    ctx.fillStyle = p.sombra;
+    tracarRet(ctx, x, y + Math.max(1, u), w, h, cantos);
+    ctx.fill();
+  }
+  if (p.preenche) {
+    ctx.fillStyle = p.preenche;
+    tracarRet(ctx, x, y, w, h, cantos);
+    ctx.fill();
+  }
+  if (p.padrao) pintarPadrao(ctx, { ...p, x, y, w, h }, u);
+  if (p.traco && (p.larguraTraco ?? 1) > 0) {
+    ctx.strokeStyle = p.traco;
+    ctx.lineWidth = (p.larguraTraco ?? 1) * u;
+    tracarRet(ctx, x, y, w, h, cantos);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+const path2dCache = new Map();
+function path2d(d) {
+  if (typeof Path2D === 'undefined') return null;
+  let p = path2dCache.get(d);
+  if (!p) {
+    p = new Path2D(d);
+    if (path2dCache.size > 512) path2dCache.clear();
+    path2dCache.set(d, p);
+  }
+  return p;
+}
+
+function pintarCaminho(ctx, p) {
+  const caminho = path2d(p.d);
+  if (!caminho || !p.preenche) return;
+  ctx.fillStyle = p.preenche;
+  ctx.fill(caminho);
+}
+
+function pintarIcone(ctx, p) {
+  const ic = ICONES[p.nome];
+  const caminho = ic && path2d(ic.d);
+  if (!caminho) return;
+  const k = p.w / ICONE_GRADE;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(k, k);
+  if (ic.modo === 'traco') {
+    ctx.strokeStyle = p.cor;
+    ctx.lineWidth = ic.largura;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke(caminho);
+  } else {
+    ctx.fillStyle = p.cor;
+    ctx.fill(caminho, 'evenodd');
+  }
+  ctx.restore();
+}
+
+function pintarTexto(ctx, p) {
+  ctx.save();
+  ctx.font = fonteCss(p.fonte, p.tamanho, p.peso, p.italico);
+  ctx.fillStyle = p.cor;
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+  for (const l of p.linhas) ctx.fillText(l.texto, p.x + l.x, p.y + l.y);
+  ctx.restore();
+}
+
+/** Um vazio de imagem com cara de miniatura carregando: o tom da pele e o ícone no meio. */
+function pintarVazio(ctx, p, u) {
+  if (!p.preenche) return;
+  ctx.save();
+  ctx.fillStyle = p.preenche;
+  tracarRet(ctx, p.x, p.y, p.w, p.h, cantosDe(p, p.w, p.h));
+  ctx.fill();
+  const lado = Math.min(p.w, p.h);
+  if (lado > 60 * u && p.rotulo !== 'avatar') {
+    const tam = Math.min(72 * u, lado * 0.32);
+    ctx.globalAlpha = 0.35;
+    pintarIcone(ctx, { nome: p.rotulo === 'link' ? 'documento' : 'imagem', x: p.x + (p.w - tam) / 2, y: p.y + (p.h - tam) / 2, w: tam, h: tam, cor: '#000000' });
+  }
+  ctx.restore();
+}
+
+function pintarImagem(ctx, p, imagens, faltando, u) {
+  const chave = chaveDaImagem(p.src);
+  const img = chave ? imagens.get(chave) : null;
+  if (!img) {
+    if (p.src) faltando.push(p.src);
+    pintarVazio(ctx, p, u);
+    return;
+  }
+  // cobre a caixa (como `object-fit: cover`), recortada nos cantos
+  const iw = img.width;
+  const ih = img.height;
+  const k = Math.max(p.w / iw, p.h / ih);
+  const sw = p.w / k;
+  const sh = p.h / k;
+  ctx.save();
+  tracarRet(ctx, p.x, p.y, p.w, p.h, cantosDe(p, p.w, p.h));
+  ctx.clip();
+  ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, p.x, p.y, p.w, p.h);
+  ctx.restore();
+}
+
+/**
+ * Desenha a camada `tela` com o contexto já no centro da camada (como o `drawLayer` deixa).
+ * `escala` é a do documento; `imagens` é o mapa de imagens carregadas e `faltando` recebe as que não vieram.
+ */
+export function drawTelaLayer(ctx, layer, escala = 1, { imagens = new Map(), faltando = [] } = {}) {
+  const tela = layer.tela;
+  if (!tela) return;
+  const W = layer.width;
+  const H = layer.height;
+  let diagrama;
+  try {
+    diagrama = diagramaDe(tela, W, H);
+  } catch {
+    return; // dados inválidos não derrubam o desenho do documento (a validação já avisa no editor)
+  }
+  const u = tela.escala ?? 1;
+
+  ctx.save();
+  // o canto da camada cai num pixel inteiro do canvas quando a camada não está girada
+  let ox = (-W / 2) * escala;
+  let oy = (-H / 2) * escala;
+  const m = typeof ctx.getTransform === 'function' ? ctx.getTransform() : null;
+  const reto = m && Math.abs(m.b) < 1e-9 && Math.abs(m.c) < 1e-9 && m.a > 0 && m.d > 0;
+  if (reto) {
+    ox += (Math.round(m.e + m.a * ox) - (m.e + m.a * ox)) / m.a;
+    oy += (Math.round(m.f + m.d * oy) - (m.f + m.d * oy)) / m.d;
+  }
+  ctx.translate(ox, oy);
+  ctx.scale(escala, escala);
+  const px = reto ? m.a * escala : escala;
+  const encaixe = v => Math.round(v * px) / px;
+
+  // a tela é um retângulo: nada sai dela
+  ctx.beginPath();
+  ctx.rect(0, 0, W, H);
+  ctx.clip();
+
+  for (const p of diagrama.primitivas) {
+    if (p.tipo === 'rect') pintarRet(ctx, p, encaixe, u);
+    else if (p.tipo === 'texto') pintarTexto(ctx, p);
+    else if (p.tipo === 'icone') pintarIcone(ctx, p);
+    else if (p.tipo === 'caminho') pintarCaminho(ctx, p);
+    else if (p.tipo === 'imagem') pintarImagem(ctx, p, imagens, faltando, u);
+  }
+  ctx.restore();
+}

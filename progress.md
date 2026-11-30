@@ -2117,3 +2117,10 @@ O Ateliê agora fala o barramento da plataforma da mesa (`Atlas/docs/PLATAFORMA.
 - `src/domain/telas/{diagramar,peles,icones}.js`: `diagramarTela` para conversa, e-mail (leitura) e post, com balão que cresce, agrupamento, separadores de data, visto, nome colorido em grupo e overflow que mostra o fim.
 - Validação: `npm test` 424 passando (`tests/telas-diagramar.test.js`: determinismo, nada fora da caixa, 75 % de largura, rabinho só no último, cortadas).
 - Pendência: render (T3) e os demais tipos (T5 a T8). As medidas usam aproximação nos testes; conferir com a medida real do canvas na T3.
+
+### T3, render das telas e as peles
+- `src/render/handout-tela.js` (`drawTelaLayer`): diagrama com a medida real do canvas (Inter da casa, por peso) e pinta as primitivas nítidas, com as bordas encaixadas no pixel. O `renderHandout` pré-carrega a Inter e as imagens de dentro da tela.
+- Peles com desenho próprio: Tucano (papel de parede de folhas, rabinho em gancho), Correio Azul (losangos, rabinho em gota, cantos de grupo), Bolha, SMS (sem rabinho, cantos de grupo), Vila Mail, Impresso, Retrato (foto de ponta a ponta, legenda depois) e Mural. Barra de status com a hora do print. A mensagem de cima aparece pela metade sob o cabeçalho.
+- Worker de assado: agora recebe as imagens decodificadas e as URLs das fontes do thread principal (antes buscava rotas que não existem e assava sem imagens nem fontes).
+- Validação: `npm test` 424 passando; folha `docs/referencias/telas-peles.png` (`node scripts/colecao/folha-telas.js`, depois de `npm run build`).
+- Pendência: revisão das peles pelo usuário. Fórum Aurora e Navegador têm só a paleta, porque fórum, busca e histórico ainda não são diagramados (T6/T7).

@@ -12,7 +12,8 @@
  *   { tipo: 'icone', nome, x, y, w, h, cor }
  *   { tipo: 'imagem', x, y, w, h, src, raio, rotulo, preenche }   `src` é null | { library } | { upload }
  *
- * `medir(texto, px)` dá a largura do texto num corpo (canvas no navegador, aproximação nos testes).
+ * `medir(texto, px, peso?)` dá a largura do texto num corpo (canvas no navegador, aproximação nos testes).
+ * Um `medir` de dois argumentos não sabe o peso: o negrito ganha 6% de largura.
  *
  * Mensagens: a tela mostra as ÚLTIMAS (um print rolado até o fim). `cortadas` conta o que ficou de fora:
  * mensagens na conversa, linhas e itens nos tipos que leem de cima para baixo (e-mail, post).
@@ -34,9 +35,12 @@ function criarContexto(tela, caixa, medir) {
   const p = peleDe(tela.pele, tela.tema);
   const u = tela.escala;
   const fator = peso => (peso >= 600 ? 1.06 : 1);
+  const sabePeso = medir.length >= 3;
   return {
     p, u, c: p.cores, caixa, tela,
-    larg: (s, px, peso = 400) => medir(s, px) * fator(peso),
+    /** Altura da barra de status do aparelho (hora, sinal, bateria) no alto da tela. */
+    status: (p.alturaStatus ?? 0) * u,
+    larg: sabePeso ? (s, px, peso = 400) => medir(s, px, peso) : (s, px, peso = 400) => medir(s, px) * fator(peso),
   };
 }
 
@@ -91,6 +95,34 @@ const centrado = (b, x, largura, y) => b.fazer(x + (largura - b.w) / 2, y);
 /** Linhas que cabem em `altura` (pelo menos uma, se couber alguma). */
 const linhasQueCabem = (altura, tamanho, lh) => Math.max(0, Math.floor(altura / (tamanho * lh)));
 
+/** A hora do print: a primeira `HH:MM` que aparecer nos textos dados, ou uma hora qualquer da tarde. */
+function horaDoPrint(...fontes) {
+  for (const f of fontes) {
+    const m = /\b([01]?\d|2[0-3]):[0-5]\d\b/.exec(String(f ?? ''));
+    if (m) return m[0];
+  }
+  return '14:32';
+}
+
+/** Barra de status do aparelho: hora à esquerda; sinal, wi-fi e bateria à direita. */
+function barraStatus(ctx, caixa, hora, fundo, cor) {
+  const { u } = ctx;
+  const h = ctx.status;
+  if (!(h > 0)) return [];
+  const tam = 22 * u;
+  const out = [rect(caixa.x, caixa.y, caixa.w, h, fundo)];
+  const b = bloco(ctx, hora, { w: 120 * u, tamanho: tam, peso: 600, cor, maxLinhas: 1, lh: 1.2 });
+  out.push(b.fazer(caixa.x + 32 * u, caixa.y + (h - b.h) / 2));
+  const ic = 26 * u;
+  let x = caixa.x + caixa.w - 28 * u;
+  for (const nome of ['bateria', 'wifi', 'sinal']) {
+    x -= ic;
+    out.push(icone(nome, x, caixa.y + (h - ic) / 2, ic, cor));
+    x -= 6 * u;
+  }
+  return out;
+}
+
 // ── Conversa ─────────────────────────────────────────────────────────────────
 
 const ICONE_ESTADO = { enviando: 'relogio', enviada: 'visto', entregue: 'duplo-visto', lida: 'duplo-visto' };
@@ -112,11 +144,12 @@ function horaDe(ctx, m, lado) {
       let x = xDireita;
       if (estado) {
         x -= tamIcone;
-        out.push(icone(ICONE_ESTADO[estado], x, yTopo + (tam * 1.3 - tamIcone) / 2, tamIcone, estado === 'lida' ? c.vistoLido : c.visto));
+        const corIc = c.horaEu ? c.horaEu : estado === 'lida' ? c.vistoLido : c.visto;
+        out.push(icone(ICONE_ESTADO[estado], x, yTopo + (tam * 1.3 - tamIcone) / 2, tamIcone, corIc));
         x -= txt ? 4 * u : 0;
       }
       if (txt) {
-        const b = bloco(ctx, txt, { w: wTxt + 1, tamanho: tam, cor: c.hora, lh: 1.3 });
+        const b = bloco(ctx, txt, { w: wTxt + 1, tamanho: tam, cor: lado === 'eu' && c.horaEu ? c.horaEu : c.hora, lh: 1.3 });
         out.push(b.fazer(x - wTxt, yTopo));
       }
       return out;
@@ -199,7 +232,7 @@ function conteudoDaMensagem(ctx, m, lado, { larguraMax, alturaMax }) {
     return {
       w: Math.max(w, end?.w ?? 0), h: hMapa + gap + (end?.h ?? 0), semHoraInline: true,
       fazer: (x, y) => [
-        rect(x, y, w, hMapa, c.separador, p.raioBalao * u * 0.6),
+        rect(x, y, w, hMapa, ctx.p.tema === 'escuro' ? '#252b2f' : '#e4e9e1', p.raioBalao * u * 0.6, { padrao: 'mapa', corPadrao: ctx.p.tema === 'escuro' ? '#3a4247' : '#ffffff' }),
         icone('pino', x + w / 2 - 22 * u, y + hMapa / 2 - 40 * u, 44 * u, '#d93025'),
         ...(end ? [end.fazer(x, y + hMapa + gap)] : []),
       ],
@@ -236,7 +269,7 @@ function conteudoDaMensagem(ctx, m, lado, { larguraMax, alturaMax }) {
 }
 
 /** Um balão: `{ w, h, semBalao, cortadas, fazer(x, y) }` com `x` na esquerda do balão. */
-function balao(ctx, m, { lado, nomeVisivel, rabinho, larguraCorpo, alturaMax }) {
+function balao(ctx, m, { lado, nomeVisivel, rabinho, continua = false, larguraCorpo, alturaMax }) {
   const { p, u, c } = ctx;
   const padH = p.padH * u;
   const padV = p.padV * u;
@@ -309,14 +342,17 @@ function balao(ctx, m, { lado, nomeVisivel, rabinho, larguraCorpo, alturaMax }) 
       }
       const cor = lado === 'eu' ? c.balaoEu : c.balaoEle;
       const raio = Math.min(p.raioBalao * u, hTotal / 2);
-      out.push(rect(x, y, wTotal, hTotal, cor, raio));
-      if (rabinho) {
-        const rb = p.rabinho * u;
-        const yb = y + hTotal;
-        out.push(lado === 'eu'
-          ? { tipo: 'caminho', x: x + wTotal - raio, y: yb - rb * 1.6, w: raio + rb, h: rb * 1.6, d: `M ${x + wTotal - raio} ${yb - rb * 1.6} L ${x + wTotal + rb} ${yb} L ${x + wTotal - raio} ${yb} Z`, preenche: cor }
-          : { tipo: 'caminho', x: x - rb, y: yb - rb * 1.6, w: raio + rb, h: rb * 1.6, d: `M ${x + raio} ${yb - rb * 1.6} L ${x - rb} ${yb} L ${x + raio} ${yb} Z`, preenche: cor });
+      const extra = {};
+      if (p.cantosDeGrupo) {
+        // cantos do lado de quem fala: menores onde a mensagem encosta na vizinha do mesmo grupo
+        const menor = Math.min(p.raioMenor * u, raio);
+        const cima = continua ? menor : raio;
+        const baixo = rabinho ? raio : menor;
+        extra.cantos = lado === 'eu' ? [raio, cima, baixo, raio] : [cima, raio, raio, baixo];
       }
+      if (c.sombraBalao) extra.sombra = c.sombraBalao;
+      out.push(rect(x, y, wTotal, hTotal, cor, raio, extra));
+      if (rabinho && p.estiloRabinho !== 'nenhum') out.push(rabinhoDo(p, u, lado, x, y, wTotal, hTotal, raio, cor));
       let yy = y + padV;
       const xi = x + padH;
       for (const l of linhas) {
@@ -334,6 +370,32 @@ function balao(ctx, m, { lado, nomeVisivel, rabinho, larguraCorpo, alturaMax }) 
   };
 }
 
+/**
+ * O rabinho do balão no canto de baixo, do lado de quem fala. 'gancho' sai fino e reto do canto;
+ * 'gota' é a curva cheia que escorre do balão. O desenho cobre o canto arredondado do balão.
+ */
+function rabinhoDo(p, u, lado, x, y, w, h, raio, cor) {
+  const rb = p.rabinho * u;
+  const yb = y + h;
+  const alto = Math.min(h, Math.max(raio, rb * 2));
+  const s = lado === 'eu' ? 1 : -1;
+  const borda = lado === 'eu' ? x + w : x; // a lateral do balão do lado do rabinho
+  const dentro = borda - s * raio;
+  const X = dx => borda + s * dx;
+  let d;
+  if (p.estiloRabinho === 'gota') {
+    d = `M ${dentro} ${yb - alto} L ${X(0)} ${yb - alto} C ${X(0)} ${yb - alto * 0.35} ${X(rb * 0.25)} ${yb - rb * 0.15} ${X(rb)} ${yb}`
+      + ` C ${X(rb * 0.35)} ${yb + rb * 0.05} ${X(-rb * 0.25)} ${yb - rb * 0.1} ${X(-rb * 0.6)} ${yb - rb * 0.35}`
+      + ` C ${X(-raio * 0.8)} ${yb} ${dentro} ${yb} ${dentro} ${yb} Z`;
+  } else {
+    d = `M ${dentro} ${yb - alto} L ${X(0)} ${yb - alto} L ${X(0)} ${yb - rb * 0.9} Q ${X(rb * 0.15)} ${yb - rb * 0.25} ${X(rb)} ${yb - rb * 0.05}`
+      + ` Q ${X(rb * 1.1)} ${yb} ${X(rb * 0.8)} ${yb} L ${dentro} ${yb} Z`;
+  }
+  const x0 = Math.min(dentro, X(rb * 1.1));
+  const x1 = Math.max(dentro, X(rb * 1.1));
+  return { tipo: 'caminho', x: x0, y: yb - alto, w: x1 - x0, h: alto + rb * 0.05, d, preenche: cor };
+}
+
 function pilula(ctx, str, { fundo, cor, larguraMax }) {
   const { p, u } = ctx;
   const tam = p.tamanhoHora * u * 1.1;
@@ -349,8 +411,10 @@ function pilula(ctx, str, { fundo, cor, larguraMax }) {
 function cabecalhoConversa(ctx, dados, caixa) {
   const { p, u, c } = ctx;
   const h = p.alturaTopo * u;
-  const out = [rect(caixa.x, caixa.y, caixa.w, h, c.topo)];
-  const cy = caixa.y + h / 2;
+  const y0 = caixa.y + ctx.status;
+  const out = [rect(caixa.x, y0, caixa.w, h, c.topo)];
+  if (c.linhaTopo) out.push(rect(caixa.x, y0 + h - Math.max(1, u), caixa.w, Math.max(1, u), c.linhaTopo));
+  const cy = y0 + h / 2;
   const grupo = dados.grupo;
   const nome = grupo?.nome ?? dados.contato.nome;
   let x = caixa.x + 14 * u;
@@ -368,7 +432,7 @@ function cabecalhoConversa(ctx, dados, caixa) {
   const avatar = dados.contato.avatar;
   if (avatar && !grupo) out.push({ tipo: 'imagem', x, y: cy - av / 2, w: av, h: av, src: avatar, raio: av / 2, rotulo: 'avatar', preenche: c.separador });
   else {
-    out.push(circulo(x, cy - av / 2, av, c.barraCitacao));
+    out.push(circulo(x, cy - av / 2, av, c.avatar ?? c.barraCitacao));
     out.push(centrado(bloco(ctx, inicial(nome), { w: av, tamanho: 30 * u, peso: 700, cor: '#ffffff', lh: 1.1 }), x, av, cy - 16 * u));
   }
   x += av + 14 * u;
@@ -411,7 +475,7 @@ function rodapeConversa(ctx, caixa) {
 function diagramarConversa(ctx, dados, caixa) {
   const { p, u, c } = ctx;
   const margem = p.margem * u;
-  const topo = caixa.y + p.alturaTopo * u;
+  const topo = caixa.y + ctx.status + p.alturaTopo * u;
   const base = caixa.y + caixa.h - p.alturaRodape * u;
   const folgaV = 10 * u;
   const alturaCorpo = base - topo - 2 * folgaV;
@@ -466,6 +530,7 @@ function diagramarConversa(ctx, dados, caixa) {
       lado: it.lado,
       nomeVisivel: emGrupo && it.lado === 'ele' && !it.continua,
       rabinho: it.ultimo,
+      continua: it.continua,
       larguraCorpo,
       alturaMax: alturaCorpo,
     });
@@ -484,13 +549,21 @@ function diagramarConversa(ctx, dados, caixa) {
     usado += custo;
     primeiro = i;
   }
-  const mostrados = pronto.slice(primeiro);
   const cortadas = pronto.slice(0, primeiro).filter(it => it.k === 'msg').length;
+  // num print rolado, a mensagem de cima aparece pela metade sob o cabeçalho (ela segue contada em `cortadas`)
+  let inicio = primeiro;
+  if (primeiro > 0 && primeiro < pronto.length) {
+    const it = pronto[primeiro - 1];
+    const yTopo = base - folgaV - usado - folga(pronto[primeiro]) - it.h;
+    if (yTopo >= caixa.y) inicio = primeiro - 1;
+  }
+  const mostrados = pronto.slice(inicio);
   // um separador de data que sobrou sozinho no alto não mostra nada: tira
   while (mostrados.length && mostrados[0].k === 'sep' && mostrados.length === 1) mostrados.shift();
+  if (inicio < primeiro && mostrados.length > 1 && mostrados[0].k === 'sep') mostrados.shift();
 
   // 4. posiciona de baixo para cima.
-  const prims = [rect(caixa.x, caixa.y, caixa.w, caixa.h, c.fundo)];
+  const prims = [rect(caixa.x, caixa.y, caixa.w, caixa.h, c.fundo, 0, p.papelDeParede ? { padrao: p.papelDeParede, corPadrao: c.padrao } : {})];
   let y = base - folgaV;
   const colocados = [];
   for (let i = mostrados.length - 1; i >= 0; i--) {
@@ -507,6 +580,8 @@ function diagramarConversa(ctx, dados, caixa) {
   }
   prims.push(...cabecalhoConversa(ctx, dados, caixa));
   prims.push(...rodapeConversa(ctx, caixa));
+  const ultimaHora = [...mensagens].reverse().find(m => m.hora)?.hora;
+  prims.push(...barraStatus(ctx, caixa, horaDoPrint(ultimaHora), c.statusFundo ?? c.topo, c.statusTexto ?? c.textoTopo));
   return { primitivas: prims, alturaUsada: caixa.h, cortadas, suportado: true };
 }
 
@@ -520,7 +595,7 @@ function diagramarEmailLeitura(ctx, dados, caixa) {
   const prims = [rect(caixa.x, caixa.y, caixa.w, caixa.h, c.fundo)];
   const corpoPrims = [];
   let cortadas = 0;
-  let y = caixa.y + p.alturaTopo * u;
+  let y = caixa.y + ctx.status + p.alturaTopo * u;
   const x0 = caixa.x + margem;
   let cheio = false;
 
@@ -632,15 +707,16 @@ function diagramarEmailLeitura(ctx, dados, caixa) {
 
   // barra do topo por cima
   const topoH = p.alturaTopo * u;
+  const yT = caixa.y + ctx.status;
   const barra = [
-    rect(caixa.x, caixa.y, caixa.w, topoH, c.topo),
-    rect(caixa.x, caixa.y + topoH - Math.max(1, u), caixa.w, Math.max(1, u), c.linha),
-    icone('seta-esquerda', caixa.x + 20 * u, caixa.y + topoH / 2 - 15 * u, 30 * u, c.textoTopo),
-    icone('mais', caixa.x + caixa.w - 54 * u, caixa.y + topoH / 2 - 14 * u, 28 * u, c.textoTopo),
-    icone('lixeira', caixa.x + caixa.w - 108 * u, caixa.y + topoH / 2 - 14 * u, 28 * u, c.textoTopo),
+    rect(caixa.x, yT, caixa.w, topoH, c.topo),
+    rect(caixa.x, yT + topoH - Math.max(1, u), caixa.w, Math.max(1, u), c.linha),
+    icone('seta-esquerda', caixa.x + 20 * u, yT + topoH / 2 - 15 * u, 30 * u, c.textoTopo),
+    icone('mais', caixa.x + caixa.w - 54 * u, yT + topoH / 2 - 14 * u, 28 * u, c.textoTopo),
+    icone('lixeira', caixa.x + caixa.w - 108 * u, yT + topoH / 2 - 14 * u, 28 * u, c.textoTopo),
   ];
-  if (dados.pasta) barra.push(bloco(ctx, dados.pasta, { w: caixa.w - 220 * u, tamanho: 28 * u, cor: c.textoTopo, maxLinhas: 1, lh: 1.2 }).fazer(caixa.x + 70 * u, caixa.y + topoH / 2 - 17 * u));
-  prims.push(...corpoPrims, ...barra);
+  if (dados.pasta) barra.push(bloco(ctx, dados.pasta, { w: caixa.w - 220 * u, tamanho: 28 * u, cor: c.textoTopo, maxLinhas: 1, lh: 1.2 }).fazer(caixa.x + 70 * u, yT + topoH / 2 - 17 * u));
+  prims.push(...corpoPrims, ...barra, ...barraStatus(ctx, caixa, horaDoPrint(dados.data), c.topo, c.textoTopo));
   return { primitivas: prims, alturaUsada: Math.min(caixa.h, y - caixa.y), cortadas, suportado: true };
 }
 
@@ -655,7 +731,7 @@ function diagramarPost(ctx, dados, caixa) {
   const prims = [rect(caixa.x, caixa.y, caixa.w, caixa.h, c.fundo)];
   const topoH = p.alturaTopo * u;
   const corpo = [];
-  let y = caixa.y + topoH + 16 * u;
+  let y = caixa.y + ctx.status + topoH + 16 * u;
   let cortadas = 0;
 
   // autor
@@ -692,44 +768,86 @@ function diagramarPost(ctx, dados, caixa) {
   const reservado = acoesH + (curt ? curt.h + 6 * u : 0) + (com ? com.h + 6 * u : 0) + (dat ? dat.h + 6 * u : 0) + 12 * u;
   const imgMin = dados.imagem ? larg * 0.45 : 0;
 
-  // texto (corta o que não couber)
-  if (dados.texto) {
-    const livre = fim - margem / 2 - y - reservado - imgMin - (dados.imagem ? 14 * u : 0);
-    const tam = p.tamanho * u;
-    const n = Math.max(1, linhasQueCabem(livre, tam, p.alturaLinha));
-    const b = bloco(ctx, dados.texto, { w: larg, tamanho: tam, cor: c.texto, maxLinhas: n });
-    corpo.push(b.fazer(x0, y));
-    cortadas += b.cortadas;
-    y += b.h + 14 * u;
-  }
-  // imagem (quadrada; encolhe se não couber)
-  if (dados.imagem) {
-    const livre = fim - margem / 2 - y - reservado;
-    const h = Math.max(0, Math.min(larg, livre));
-    if (h > 0) {
-      corpo.push({ tipo: 'imagem', x: x0, y, w: larg, h, src: dados.imagem, raio: 0, rotulo: 'foto', preenche: c.foto });
-      y += h + 12 * u;
-    }
-  }
-  // ações e contadores
-  if (y + reservado <= fim - margem / 2 + 1e-6) {
+  const xFoto = p.fotoSangrada ? caixa.x : x0;
+  const wFoto = p.fotoSangrada ? caixa.w : larg;
+  const raioFoto = (p.raioFoto ?? 0) * u;
+  const acoes = () => {
     const ic = 40 * u;
     ['coracao', 'comentario', 'compartilhar'].forEach((nomeIc, i) => corpo.push(icone(nomeIc, x0 + i * (ic + 28 * u), y + (acoesH - ic) / 2, ic, c.icone)));
     y += acoesH;
-    for (const b of [curt, com, dat]) {
+  };
+  const empilha = bs => {
+    for (const b of bs) {
       if (!b) continue;
       corpo.push(b.fazer(x0, y));
       y += b.h + 6 * u;
     }
+  };
+
+  if (p.legendaDepois) {
+    // rede de fotos: a foto vem logo depois do autor; a legenda, depois das curtidas
+    const tam = p.tamanho * u;
+    const leg = dados.texto ? bloco(ctx, dados.texto, { w: larg, tamanho: tam, cor: c.texto }) : null;
+    const minLeg = leg ? Math.min(leg.h, 2 * tam * p.alturaLinha) + 6 * u : 0;
+    if (dados.imagem) {
+      const livre = fim - margem / 2 - y - reservado - minLeg;
+      const h = Math.max(0, Math.min(wFoto, livre));
+      if (h > 0) {
+        corpo.push({ tipo: 'imagem', x: xFoto, y, w: wFoto, h, src: dados.imagem, raio: raioFoto, rotulo: 'foto', preenche: c.foto });
+        y += h + 8 * u;
+      }
+    }
+    if (y + reservado <= fim - margem / 2 + 1e-6) {
+      acoes();
+      empilha([curt]);
+      if (leg) {
+        const livre = fim - margem / 2 - y - (com ? com.h + 6 * u : 0) - (dat ? dat.h + 6 * u : 0);
+        const n = Math.max(1, linhasQueCabem(livre, tam, p.alturaLinha));
+        const b = bloco(ctx, dados.texto, { w: larg, tamanho: tam, cor: c.texto, maxLinhas: n });
+        corpo.push(b.fazer(x0, y));
+        cortadas += b.cortadas;
+        y += b.h + 6 * u;
+      }
+      empilha([com, dat]);
+    } else {
+      cortadas += [curt, com, dat].filter(Boolean).length + (leg ? leg.linhas : 0);
+    }
   } else {
-    cortadas += [curt, com, dat].filter(Boolean).length;
+    // texto (corta o que não couber)
+    if (dados.texto) {
+      const livre = fim - margem / 2 - y - reservado - imgMin - (dados.imagem ? 14 * u : 0);
+      const tam = p.tamanho * u;
+      const n = Math.max(1, linhasQueCabem(livre, tam, p.alturaLinha));
+      const b = bloco(ctx, dados.texto, { w: larg, tamanho: tam, cor: c.texto, maxLinhas: n });
+      corpo.push(b.fazer(x0, y));
+      cortadas += b.cortadas;
+      y += b.h + 14 * u;
+    }
+    // imagem (quadrada; encolhe se não couber)
+    if (dados.imagem) {
+      const livre = fim - margem / 2 - y - reservado;
+      const h = Math.max(0, Math.min(wFoto, livre));
+      if (h > 0) {
+        corpo.push({ tipo: 'imagem', x: xFoto, y, w: wFoto, h, src: dados.imagem, raio: raioFoto, rotulo: 'foto', preenche: c.foto });
+        y += h + 12 * u;
+      }
+    }
+    // ações e contadores
+    if (y + reservado <= fim - margem / 2 + 1e-6) {
+      acoes();
+      empilha([curt, com, dat]);
+    } else {
+      cortadas += [curt, com, dat].filter(Boolean).length;
+    }
   }
 
+  const yT = caixa.y + ctx.status;
   prims.push(...corpo,
-    rect(caixa.x, caixa.y, caixa.w, topoH, c.topo),
-    rect(caixa.x, caixa.y + topoH - Math.max(1, u), caixa.w, Math.max(1, u), c.linha),
-    icone('seta-esquerda', caixa.x + 20 * u, caixa.y + topoH / 2 - 15 * u, 30 * u, c.textoTopo),
-    centrado(bloco(ctx, 'Publicação', { w: caixa.w - 160 * u, tamanho: 32 * u, peso: 700, cor: c.textoTopo, maxLinhas: 1, lh: 1.2 }), caixa.x + 80 * u, caixa.w - 160 * u, caixa.y + topoH / 2 - 19 * u));
+    rect(caixa.x, yT, caixa.w, topoH, c.topo),
+    rect(caixa.x, yT + topoH - Math.max(1, u), caixa.w, Math.max(1, u), c.linha),
+    icone('seta-esquerda', caixa.x + 20 * u, yT + topoH / 2 - 15 * u, 30 * u, c.textoTopo),
+    centrado(bloco(ctx, p.tituloTopo ?? 'Publicação', { w: caixa.w - 160 * u, tamanho: 32 * u, peso: 700, cor: c.textoTopo, maxLinhas: 1, lh: 1.2 }), caixa.x + 80 * u, caixa.w - 160 * u, yT + topoH / 2 - 19 * u),
+    ...barraStatus(ctx, caixa, horaDoPrint(dados.data), c.topo, c.textoTopo));
   return { primitivas: prims, alturaUsada: Math.min(caixa.h, y - caixa.y), cortadas, suportado: true };
 }
 

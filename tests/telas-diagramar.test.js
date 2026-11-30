@@ -117,7 +117,12 @@ test('conversa: overflow mostra o fim e devolve as cortadas', () => {
   const txt = todosOsTextos(r);
   assert.ok(txt.includes('número 40'), 'a última aparece');
   assert.ok(!txt.includes('número 1 '), 'a primeira não');
-  assert.equal(baloes(r).length, 40 - r.cortadas);
+  // a de cima pode aparecer pela metade, entrando por baixo do cabeçalho (barra de status + topo)
+  const bs = baloes(r);
+  const topoCorpo = 48 + 112 + 10; // status, topo e a folga do corpo
+  const parciais = bs.filter(b => b.y < topoCorpo);
+  assert.ok(parciais.length <= 1);
+  assert.equal(bs.length - parciais.length, 40 - r.cortadas);
   dentro(r);
 });
 
