@@ -134,7 +134,7 @@ Pronto quando: cinco cartas do mesmo modelo, pela ponte, têm manchas, dobras e 
 Commit: `(feature) per-instance variation of effects, stains and stamps`
 Nota: `variarDocumento(handout, { semente, forca, catalogo })` reconhece as peças soltas pelo id da biblioteca ou pelo nome da camada (expansões) e também gira a tinta de carimbo (`ink.style: 'stamp'`). Desvios: sobreposições de textura que cobrem a página (≥ 85%) são **espelhadas** em vez de movidas, para não deixar faixa limpa na borda; camadas presas a campos só trocam semente; a troca de textura só junta irmãs em `texturas/` com a mesma proporção. As dobras procedurais não dependiam da semente (vincos fixos nos terços): `drawFold` ganhou `params.jitter` opcional, que só a variação liga, então os documentos existentes não mudam. Na gaveta, o "Variar" é um segundo botão no detalhe do modelo (não há menu de contexto ali).
 
-### R3 — `atelie_documento_acabar`  ⬜
+### R3 — `atelie_documento_acabar`  ✅
 Objetivo: o assistente escolhe papel, idade, receita de envelhecimento, silhueta e intensidade.
 Depende de: R1.
 Ler: `AGING_PRESETS`, `AGING_HINTS`, `SILHOUETTES`; `isPaperLayer`, `insertionIndex`.
@@ -148,6 +148,7 @@ A ferramenta `atelie_documento_acabar { id, … }` abre, aplica, arquiva e devol
 Testes: aplicar duas vezes não duplica a pilha; o corte fica por último; um papel inexistente dá um erro com a lista.
 Pronto quando: "carta da casa → queimada com bordas rasgadas" sai numa chamada.
 Commit: `(feature) assistant finishing tool: paper, aging recipe, silhouette`
+Nota: `acabar` (em `acabamento/aplicar.js`) também aceita `silhueta: 'nenhuma'` e `envelhecimento: 'nenhum'` para tirar o acabamento. A pilha nova entra no topo do documento (acima do papel e do texto) e o corte por último; o que o modelo já trazia de fábrica (sem `meta.acabamento`) não é removido, então um modelo já envelhecido recebe a receita por cima. `papel` aceita o slug (`kraft`, `oficio-creme`) e valida contra o catálogo (`ctx.catalogo`); sem papel da casa na camada, o pedido de papel/idade é ignorado e explicado. O `textWear` só sobe o desgaste da tinta, nunca o reduz. `semente` é sorteada quando não vem. Em `atelie_documento_criar` o parâmetro é `acabamento: {…}`.
 
 ### R4 — Elementos pela ponte  ⬜
 Objetivo: o assistente acrescenta carimbo, clipe, fita, post-it, foto presa, lacre, alfinete, etiqueta, mancha e qualquer elemento da casa ou do AC.

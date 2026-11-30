@@ -43,9 +43,9 @@ function criarContexto({ campanha = true, existentes = [] } = {}) {
   return { ctx, ferramentas, chamar, docs, log };
 }
 
-test('expõe as seis ferramentas, com prefixo atelie_', () => {
+test('expõe as sete ferramentas, com prefixo atelie_', () => {
   const { ferramentas } = criarContexto();
-  assert.deepEqual(Object.keys(ferramentas).sort(), ['atelie_documento_criar', 'atelie_documento_editar', 'atelie_documento_ler', 'atelie_documentos_listar', 'atelie_imagem_receber', 'atelie_modelos_listar']);
+  assert.deepEqual(Object.keys(ferramentas).sort(), ['atelie_documento_acabar', 'atelie_documento_criar', 'atelie_documento_editar', 'atelie_documento_ler', 'atelie_documentos_listar', 'atelie_imagem_receber', 'atelie_modelos_listar']);
 });
 
 test('modelos_listar: filtra por categoria, era (id ou rótulo) e tom, e devolve os campos', async () => {
@@ -306,4 +306,30 @@ test('documento_criar pede variação por padrão; variar: false desliga', async
   await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Carta A' });
   await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Carta B', variar: false });
   assert.deepEqual(log.instanciar, [{ variar: true }, { variar: false }]);
+});
+
+test('atelie_documento_acabar aplica receita e silhueta, arquiva e não duplica ao repetir', async () => {
+  const { chamar, docs } = criarContexto();
+  const criado = await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Carta', campos: { Corpo: 'x' } });
+  const r1 = await chamar('atelie_documento_acabar', { id: criado.id, envelhecimento: 'queimado', intensidade: 1.2 });
+  assert.ok(r1.mudancas.some(m => m.startsWith('envelhecimento: queimado')));
+  const n1 = docs.get(criado.id).layers.length;
+  await chamar('atelie_documento_acabar', { id: criado.id, envelhecimento: 'queimado' });
+  assert.equal(docs.get(criado.id).layers.length, n1);
+  assert.equal(docs.get(criado.id).layers.filter(l => l.meta?.acabamento).length > 0, true);
+});
+
+test('atelie_documento_acabar rejeita pedido vazio e opção desconhecida com a lista', async () => {
+  const { chamar } = criarContexto();
+  const criado = await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Carta' });
+  await assert.rejects(chamar('atelie_documento_acabar', { id: criado.id }), /ao menos um/);
+  await assert.rejects(chamar('atelie_documento_acabar', { id: criado.id, envelhecimento: 'fogo' }), /queimado/);
+});
+
+test('atelie_documento_criar aceita acabamento', async () => {
+  const { chamar, docs } = criarContexto();
+  const r = await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Carta', acabamento: { envelhecimento: 'molhado', silhueta: 'deckle' } });
+  assert.equal(r.acabamento.mudancas.length >= 2, true);
+  const ls = docs.get(r.id).layers;
+  assert.equal(ls[ls.length - 1].effect.type, 'cut');
 });

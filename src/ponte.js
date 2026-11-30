@@ -3,6 +3,7 @@
 // O contexto (montado em `main.js`) entrega o que o Ateliê sabe fazer; nada aqui toca o DOM ou o `localStorage` direto,
 // exceto `iniciarPonte`, que liga as peças reais.
 import { json } from '../vendor/mesa-core/ponte.js';
+import { acabar, ENVELHECIMENTOS, SILHUETAS, IDADES } from './domain/acabamento/aplicar.js';
 import { addLayer, fillFields, inheritedTextStyle, insertionIndex, removeLayer, textLayer, updateLayer, validateHandout } from './domain/handouts.js';
 
 export const MAXIMO_DE_MODELOS = 40;
@@ -164,6 +165,19 @@ const resumoDoDocumento = (h, ctx) => ({
   revisao: h.revision, criadoPeloAssistente: ctx.criados.tem(h.id),
 });
 
+const esquemaAcabamento = {
+  type: 'object', additionalProperties: false,
+  description: 'Papel, idade, envelhecimento e silhueta; reaplicar troca o anterior.',
+  properties: {
+    papel: { type: 'string', description: 'Papel da casa: "oficio-creme", "kraft"… (só onde o modelo tem papel da casa).' },
+    idade: { type: 'string', enum: IDADES },
+    envelhecimento: { type: 'string', enum: [...ENVELHECIMENTOS, 'nenhum'], description: 'Receita de desgaste.' },
+    intensidade: { type: 'number', minimum: 0, maximum: 1.5, description: 'Força do envelhecimento (padrão 1).' },
+    silhueta: { type: 'string', enum: [...SILHUETAS, 'nenhuma'], description: 'Corte das bordas (rasgado, queimado, picote…).' },
+    semente: { type: 'integer', description: 'Para repetir o mesmo resultado (padrão: sorteada).' },
+  },
+};
+
 const esquemaCampos = { type: 'object', additionalProperties: { type: 'string' }, description: 'Texto por rótulo de campo.' };
 
 export function ferramentasDoAtelie(ctx) {
@@ -186,6 +200,11 @@ export function ferramentasDoAtelie(ctx) {
     } catch (erro) {
       return `não registrada (${erro?.message ?? erro})`;
     }
+  };
+  const acabarDocumento = async (h, pedido) => {
+    if (typeof pedido !== 'object' || pedido === null || Array.isArray(pedido)) throw new Error('"acabamento" deve ser um objeto.');
+    const catalogo = pedido.papel !== undefined || pedido.idade !== undefined ? (await ctx.catalogo?.()) ?? null : null;
+    return acabar(h, { ...pedido, semente: pedido.semente ?? 1 + Math.floor(Math.random() * 1e6), catalogo });
   };
   const validarPedido = args => {
     if (args.campos !== undefined && (typeof args.campos !== 'object' || args.campos === null || Array.isArray(args.campos))) throw new Error('"campos" deve ser um objeto { rótulo: texto }.');
@@ -226,6 +245,7 @@ export function ferramentasDoAtelie(ctx) {
           categoria: { type: 'string' },
           tags: { type: 'array', items: { type: 'string' } },
           variar: { type: 'boolean', description: 'Sorteia manchas, carimbos e ângulos; texto fica (padrão: verdadeiro).' },
+          acabamento: esquemaAcabamento,
         },
       },
       async executar(args) {
@@ -238,13 +258,19 @@ export function ferramentasDoAtelie(ctx) {
 
         const doc = await ctx.instanciar(modelo.id, { variar: args.variar !== false });
         ctx.criados.marcar(doc.id);
-        const { handout, ignorados } = aplicarPedido(doc, args);
+        let { handout, ignorados } = aplicarPedido(doc, args);
+        let acabamento;
+        if (args.acabamento !== undefined) {
+          const r = await acabarDocumento(handout, args.acabamento);
+          handout = r.handout;
+          acabamento = { mudancas: r.mudancas, ignorados: r.ignorados };
+        }
         const invalido = (() => { try { validateHandout(handout); return null; } catch (e) { return e; } })();
         if (invalido) throw new Error(`O documento ficou inválido (${invalido.message}). Revise os textos e tente de novo.`);
         ctx.aplicar(handout);
         const salvo = await lerEArquivar(doc.id, 'Não consegui arquivar o documento (veja o aviso no Ateliê). Ele ficou aberto numa aba, sem arquivar.');
         const pista = await pistaDe(salvo);
-        return [json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, ignorados, pista })];
+        return [json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, ignorados, ...(acabamento ? { acabamento } : {}), pista })];
       },
     },
     {
@@ -271,6 +297,27 @@ export function ferramentasDoAtelie(ctx) {
         const salvo = await lerEArquivar(atual.id, 'Não consegui arquivar a edição (veja o aviso no Ateliê). A mudança ficou na aba, sem arquivar.');
         const pista = ctx.criados.tem(salvo.id) ? await pistaDe(salvo) : undefined;
         return [json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, ignorados, ...(pista ? { pista } : {}) })];
+      },
+    },
+    {
+      nome: 'atelie_documento_acabar',
+      descricao: 'Dá acabamento a um documento: papel, idade, envelhecimento (queimado, molhado…) e silhueta (rasgado…). Use depois de criar. Reaplicar troca o acabamento anterior. Detalhes: plataforma_guia ferramentas-atelie.',
+      esquema: { ...esquemaAcabamento, required: ['id'], properties: { id: { type: 'string', description: 'De atelie_documentos_listar.' }, ...esquemaAcabamento.properties }, description: undefined },
+      async executar(args) {
+        const { id, ...pedido } = args;
+        exigir(Object.keys(pedido).some(k => pedido[k] !== undefined), 'Passe ao menos um de: papel, idade, envelhecimento, intensidade, silhueta.');
+        const atual = await achar(id);
+        await ctx.abrir(atual.id);
+        const aberto = ctx.documentoAberto();
+        if (!aberto || aberto.id !== atual.id) throw new Error('Não consegui abrir o documento no Ateliê. Peça ao mestre para abrir o Ateliê e tente de novo.');
+        const { handout, mudancas, ignorados } = await acabarDocumento(aberto, pedido);
+        const invalido = (() => { try { validateHandout(handout); return null; } catch (e) { return e; } })();
+        if (invalido) throw new Error(`O acabamento deixou o documento inválido (${invalido.message}).`);
+        if (!mudancas.length) throw new Error(ignorados.length ? ignorados.join(' ') : 'Nada mudou.');
+        ctx.aplicar(handout);
+        const salvo = await lerEArquivar(atual.id, 'Não consegui arquivar o acabamento (veja o aviso no Ateliê). A mudança ficou na aba, sem arquivar.');
+        const pista = ctx.criados.tem(salvo.id) ? await pistaDe(salvo) : undefined;
+        return [json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, mudancas, ignorados, ...(pista ? { pista } : {}) })];
       },
     },
     {
@@ -370,6 +417,7 @@ export async function iniciarPonte(adaptador) {
       const ext = tipo === 'image/jpeg' ? 'jpg' : tipo.split('/')[1];
       return api.uploads.send(new File([bytes], `imagem-do-assistente.${ext}`, { type: tipo }));
     },
+    catalogo: async () => ((await api.library.list())?.items ?? []),
     registrarPista: adaptador.registrarPista,
     refDoDocumento: adaptador.refDoDocumento,
     criados: criarRegistroDeCriados(),
