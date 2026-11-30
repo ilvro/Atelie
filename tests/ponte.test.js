@@ -35,6 +35,7 @@ function criarContexto({ campanha = true, existentes = [] } = {}) {
   let aberto = null;
   const ctx = {
     modelos: async () => MODELOS,
+    novoDocumento: async h => { aberto = structuredClone(h); return h; },
     instanciar: async (_id, opcoes) => { log.instanciar.push(opcoes); const h = { ...modeloDeCarta(), id: `00000000-0000-4000-8000-${String(docs.size + 1).padStart(12, '0')}`, revision: 0 }; aberto = h; return h; },
     abrir: async id => { aberto = structuredClone(docs.get(id)); },
     documentoAberto: () => aberto,
@@ -54,9 +55,9 @@ function criarContexto({ campanha = true, existentes = [] } = {}) {
   return { ctx, ferramentas, chamar, docs, log };
 }
 
-test('expõe as onze ferramentas, com prefixo atelie_', () => {
+test('expõe as doze ferramentas, com prefixo atelie_', () => {
   const { ferramentas } = criarContexto();
-  assert.deepEqual(Object.keys(ferramentas).sort(), ['atelie_camadas_acrescentar', 'atelie_documento_acabar', 'atelie_documento_criar', 'atelie_documento_editar', 'atelie_documento_ler', 'atelie_documento_ver', 'atelie_documentos_listar', 'atelie_elementos_listar', 'atelie_imagem_receber', 'atelie_modelos_listar', 'atelie_texto_marcar']);
+  assert.deepEqual(Object.keys(ferramentas).sort(), ['atelie_camadas_acrescentar', 'atelie_documento_acabar', 'atelie_documento_compor', 'atelie_documento_criar', 'atelie_documento_editar', 'atelie_documento_ler', 'atelie_documento_ver', 'atelie_documentos_listar', 'atelie_elementos_listar', 'atelie_imagem_receber', 'atelie_modelos_listar', 'atelie_texto_marcar']);
 });
 
 test('modelos_listar: filtra por categoria, era (id ou rótulo) e tom, e devolve os campos', async () => {
@@ -462,4 +463,35 @@ test('ver: true em criar e acabar devolve o resultado e a imagem; sem ver, só o
   const id = JSON.parse(com[0].texto).id;
   const acabado = await ferramentas.atelie_documento_acabar.executar({ id, anotacoes: [{ texto: 'hum' }], ver: true });
   assert.deepEqual(acabado.map(c => c.tipo), ['texto', 'imagem']);
+});
+
+const comPapel = c => { c.ctx.catalogo = async () => [...CATALOGO, { id: 'casa-papel-oficio-creme-usado', kind: 'element', name: 'Papel ofício creme', category: 'Papéis' }]; return c; };
+
+test('documento_compor: monta sem modelo, aplica acabamento, anotações e UV, arquiva e registra a pista', async () => {
+  const { chamar, docs, log } = comPapel(criarContexto());
+  const r = await chamar('atelie_documento_compor', {
+    nome: 'Carta do banco', formato: 'A4',
+    blocos: [{ tipo: 'titulo', texto: 'Aviso' }, { tipo: 'paragrafos', texto: 'Prezado sr. X, o saldo está vencido.' }, { tipo: 'assinatura', nome: 'J. Mendes' }],
+    acabamento: { envelhecimento: 'usado' }, anotacoes: [{ texto: 'cobrar!', onde: 'margem-dir' }], textoUV: 'cofre 12-4',
+  });
+  assert.equal(r.revisao, 1);
+  assert.ok(r.campos.includes('Texto'));
+  assert.equal(r.pista, 'registrada como pista na campanha ativa');
+  assert.ok(r.acabamento.mudancas.length);
+  assert.equal(r.anotadas.length, 1);
+  const salvo = docs.get(r.id);
+  assert.ok(salvo.layers.some(l => l.light === 'uv' && l.text.content === 'cofre 12-4'));
+  assert.equal(log.arquivados, 1);
+});
+
+test('documento_compor: bloco inválido dá erro legível e não arquiva nada', async () => {
+  const { ferramentas, log } = comPapel(criarContexto());
+  await assert.rejects(() => ferramentas.atelie_documento_compor.executar({ nome: 'X', blocos: [{ tipo: 'poema' }] }), /Tipo de bloco/);
+  assert.equal(log.arquivados, 0);
+});
+
+test('documento_compor: ver devolve a imagem junto', async () => {
+  const { ferramentas } = comPapel(criarContexto());
+  const r = await ferramentas.atelie_documento_compor.executar({ nome: 'X', blocos: [{ tipo: 'titulo', texto: 'Oi' }], ver: true });
+  assert.equal(r.length, 2);
 });

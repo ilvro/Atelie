@@ -2103,4 +2103,10 @@ O Ateliê agora fala o barramento da plataforma da mesa (`Atlas/docs/PLATAFORMA.
 - Renderizado no navegador (Playwright, servidor dev com dados temporários): relatório policial com "não bate com o depoimento!" em vermelho na margem e seta até "23h40"; termo de depoimento com marcador, giz de cera e sangue.
 
 ### Pendências reais
-- R7 (olhos do assistente) e R8 (documento livre). O guia do assistente ainda não descreve `anotacoes` (G2).
+- O guia do assistente ainda não descreve `anotacoes` nem `atelie_documento_compor` (G2).
+
+### R7 e R8
+- R7: `atelie_documento_ver` e `ver: true` em `criar`/`acabar`.
+- R8, documento livre: `src/domain/acabamento/compor.js` (`compor`) e a ferramenta `atelie_documento_compor`. Dez tipos de bloco empilhados pelo fluxo real do texto; a folha cresce até 1,6× e depois a letra encolhe até 55%. Aceita acabamento, anotações, texto UV e `ver`.
+- Validação: `npm test` 374 passando (`tests/compor.test.js`, três casos novos em `tests/ponte.test.js`); layout de uma carta de banco conferido no navegador (sem os carregadores de imagem e fonte, então sem papel e emblema na prévia).
+- Pendência: conferir à mão com a ponte ligada (papel, emblema e fontes carregados) e ajustar o corpo da letra por formato se a folha ficar vazia.

@@ -217,7 +217,7 @@ Pronto quando: o assistente cria, olha e ajusta na mesma conversa.
 Commit: `(feature) assistant can view a document as an image`
 Nota: `atelie_documento_ver` desenha o documento na hora com `renderHandout` (`ctx.assar`, WebP), em vez de reaproveitar o assado guardado: o guardado é PNG de 2048 px e só existe depois de arquivar, e assim a imagem sempre bate com a revisão lida. Lado maior de 128 a 1024 px (padrão 1024). `luz: 'uv'` sem camadas UV e `lado: 'verso'` sem verso dão erro legível; o verso é lido pelo `back.handoutId`. `ver: true` em `criar` e `acabar` devolve o resultado e a imagem. Só o `ctx.assar` real depende do navegador e não tem teste automático (conferir à mão com a ponte ligada).
 
-### R8 — Documento livre (composição do zero)  ⬜
+### R8 — Documento livre (composição do zero)  ✅
 Objetivo: quando nenhum modelo serve, o assistente monta uma folha nova com peças de alto nível.
 Depende de: R1, R4, R5, R6.
 Ler: `montagem.js` (`carta`, `formulario`, `tabela`, `base`), `kit.js` (`letterhead`, `formField`, `signature`, `initials`, `photo`).
@@ -239,6 +239,7 @@ Não fazer: diagramação em colunas de jornal (N3 traz modelos de jornal).
 Testes: o fluxo não sobrepõe blocos; a página cresce até o limite e depois reduz a fonte (como o `autofit` de `reforma.js`); o resultado é válido.
 Pronto quando: "carta do banco de 1957 ao sr. X, com timbre do BCP, tabela de débitos e assinatura" sai sem modelo.
 Commit: `(feature) assistant composes a document from high-level blocks`
+Nota: `compor(spec, { catalogo, medir })` em `acabamento/compor.js` (puro; a ponte só abre, aplica e arquiva). Formatos `A4`, `carta`, `bilhete`, `cartao`, `recibo`, `quadrado`, `tira`, cada um com um papel padrão. Fonte por apelido (`maquina`, `manuscrita`, `caligrafia`, `impressa-antiga`, `jornal`, `gotica`, `estencil`, `tela`…), com tinta e corpo por fonte; o bloco herda a do documento. Cada bloco vira camadas nomeadas e campos (`Timbre`, `Título`, `Texto`, o rótulo de cada par do formulário, o título de cada coluna da tabela, `Assinatura`, a legenda da foto); rótulos repetidos ganham número. Fluxo: a altura de cada texto vem de `layoutText` com a medida real (`ctx.medir`); se passa do fim, a folha cresce até 1,6× (teto de 4096 px) e, passando disso, a letra reduz em passos de 6% até 55%; abaixo disso dá erro pedindo para cortar texto. O `rodape-codigo` fica fora do fluxo, ancorado no fim, e o fluxo reserva o espaço. Desvios: o timbre aceita texto livre e `emblema` (id de elemento, como os `casa-emblema-universo-*`), não importa o universo de `scripts/` para o runtime; `foto` e `ilustracao` pedem `imagem` (id do catálogo) e a legenda vira campo; moldura e fixação de foto seguem por `atelie_camadas_acrescentar`. O papel cresce esticado com a folha. A ponte ganhou `atelie_documento_compor` (aceita `acabamento`, `anotacoes`, `textoUV`, `ver`) e o contexto `novoDocumento`.
 
 ---
 

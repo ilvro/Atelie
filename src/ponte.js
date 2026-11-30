@@ -5,6 +5,7 @@
 import { json, imagem } from '../vendor/mesa-core/ponte.js';
 import { acabar, ENVELHECIMENTOS, SILHUETAS, IDADES } from './domain/acabamento/aplicar.js';
 import { acrescentarCamadas, listarElementos, MAXIMO_DE_ELEMENTOS, CORES, FIXACOES, FORMAS_DE_CARIMBO, MANCHAS, MOLDURAS, TIPOS_DE_PEDIDO } from './domain/acabamento/elementos.js';
+import { compor, ALINHAMENTOS, FORMATOS, FONTES, MAXIMO_DE_BLOCOS, SEPARADORES, TIPOS_DE_BLOCO } from './domain/acabamento/compor.js';
 import { TAMANHOS } from './domain/acabamento/posicionar.js';
 import { marcarTrechos, TIPOS_DE_MARCA } from './domain/acabamento/marcas.js';
 import { anotacoesDoDocumento, anotar, MAOS, MAXIMO_DE_ANOTACOES, TAMANHOS_DE_LETRA } from './domain/acabamento/anotacoes.js';
@@ -229,6 +230,35 @@ const esquemaAnotacoes = {
   },
 };
 
+const esquemaBloco = {
+  type: 'object', required: ['tipo'], additionalProperties: false,
+  description: 'Um bloco da folha; cada tipo usa só alguns campos (veja o guia).',
+  properties: {
+    tipo: { type: 'string', enum: TIPOS_DE_BLOCO },
+    texto: { type: 'string', description: 'timbre, titulo, paragrafos, separador, rodape-codigo.' },
+    textos: { type: 'array', items: { type: 'string' }, description: 'paragrafos: um item por parágrafo.' },
+    subtitulo: { type: 'string', description: 'timbre: endereço, lema…' },
+    emblema: { type: 'string', description: 'timbre: id de um elemento (atelie_elementos_listar).' },
+    pares: { type: 'array', items: { type: 'object', properties: { rotulo: { type: 'string' }, valor: { type: 'string' } } }, description: 'formulario: [{ rotulo, valor }].' },
+    colunas: { anyOf: [{ type: 'integer', enum: [1, 2] }, { type: 'array', items: { type: 'object', properties: { titulo: { type: 'string' }, largura: { type: 'number' }, alinhar: { type: 'string' } } } }], description: 'formulario: 1 ou 2; tabela: [{ titulo, largura?, alinhar? }].' },
+    linhas: { type: 'array', items: { type: 'array', items: { type: 'string' } }, description: 'tabela: uma lista de células por linha.' },
+    total: { type: 'string', description: 'tabela: linha de total abaixo.' },
+    nome: { type: 'string', description: 'assinatura: nome do signatário.' },
+    cargo: { type: 'string' }, data: { type: 'string' },
+    assinado: { type: 'string', description: 'assinatura: como assina (padrão: o nome).' },
+    imagem: { type: 'string', description: 'foto, ilustracao: id de atelie_elementos_listar.' },
+    legenda: { type: 'string', description: 'foto, ilustracao: legenda à mão (vira campo).' },
+    largura: { type: 'string', enum: ['pequeno', 'medio', 'grande', 'total'] },
+    estilo: { type: 'string', enum: SEPARADORES, description: 'separador.' },
+    codigo: { type: 'string', description: 'rodape-codigo: texto em código de barras.' },
+    campo: { type: 'string', description: 'paragrafos: rótulo do campo (padrão Texto).' },
+    fonte: { type: 'string', enum: Object.keys(FONTES), description: 'Letra do bloco (padrão: a do documento).' },
+    tamanho: { type: 'string', enum: ['pequeno', 'medio', 'grande'] },
+    alinhamento: { type: 'string', enum: ALINHAMENTOS },
+    cor: { type: 'string', description: '#rrggbb.' },
+  },
+};
+
 const esquemaVer = { type: 'boolean', description: 'Devolve também a imagem do documento pronto (para conferir e corrigir).' };
 
 const esquemaCampos = { type: 'object', additionalProperties: { type: 'string' }, description: 'Texto por rótulo de campo.' };
@@ -355,6 +385,50 @@ export function ferramentasDoAtelie(ctx) {
         const salvo = await lerEArquivar(doc.id, 'Não consegui arquivar o documento (veja o aviso no Ateliê). Ele ficou aberto numa aba, sem arquivar.');
         const pista = await pistaDe(salvo);
         return comVista(json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, ignorados, ...(acabamento ? { acabamento } : {}), ...(anotadas ? { anotadas } : {}), pista }), args.ver, salvo);
+      },
+    },
+    {
+      nome: 'atelie_documento_compor',
+      descricao: 'Monta um documento do zero, sem modelo, com blocos empilhados (timbre, título, parágrafos, formulário, tabela, assinatura, foto, separador, rodapé com código, ilustração). A folha cresce ou a letra encolhe para caber. Aceita acabamento, anotações e texto UV. Use quando nenhum modelo serve. Detalhes: plataforma_guia ferramentas-atelie.',
+      esquema: {
+        type: 'object', required: ['nome', 'blocos'], additionalProperties: false,
+        properties: {
+          nome: { type: 'string', description: 'Nome do documento.' },
+          formato: { type: 'string', enum: Object.keys(FORMATOS), description: 'Tamanho da folha (padrão A4).' },
+          papel: { type: 'string', description: 'Papel da casa: "oficio-creme", "kraft", "papel-maquina"… (padrão: o do formato).' },
+          idade: { type: 'string', enum: IDADES, description: 'Idade do papel (padrão usado).' },
+          fonte: { type: 'string', enum: Object.keys(FONTES), description: 'Letra padrão dos blocos (padrão maquina).' },
+          tinta: { type: 'string', description: 'Cor do texto, #rrggbb (padrão quase preto).' },
+          blocos: { type: 'array', minItems: 1, maxItems: MAXIMO_DE_BLOCOS, items: esquemaBloco },
+          categoria: { type: 'string' },
+          tags: { type: 'array', items: { type: 'string' } },
+          textoUV: { type: 'string', description: 'Visível só sob a luz UV.' },
+          acabamento: esquemaAcabamento,
+          anotacoes: esquemaAnotacoes,
+          ver: esquemaVer,
+        },
+      },
+      async executar(args) {
+        exigir(typeof ctx.novoDocumento === 'function', 'O Ateliê não consegue abrir documentos novos nesta ponte.');
+        validarPedido(args);
+        const { handout: composto, resumo } = compor(args, { catalogo: (await ctx.catalogo?.()) ?? null, ...(ctx.medir ? { medir: ctx.medir } : {}) });
+        const doc = await ctx.novoDocumento(composto);
+        ctx.criados.marcar(doc.id);
+        let { handout, ignorados } = aplicarPedido(doc, { textoUV: args.textoUV });
+        let acabamento;
+        if (args.acabamento !== undefined) {
+          const r = await acabarDocumento(handout, args.acabamento);
+          handout = r.handout;
+          acabamento = { mudancas: r.mudancas, ignorados: r.ignorados };
+        }
+        let anotadas;
+        if (args.anotacoes !== undefined) ({ handout, anotadas } = anotarDocumento(handout, args.anotacoes));
+        const invalido = (() => { try { validateHandout(handout); return null; } catch (e) { return e; } })();
+        if (invalido) throw new Error(`O documento ficou inválido (${invalido.message}). Revise os blocos e tente de novo.`);
+        ctx.aplicar(handout);
+        const salvo = await lerEArquivar(doc.id, 'Não consegui arquivar o documento (veja o aviso no Ateliê). Ele ficou aberto numa aba, sem arquivar.');
+        const pista = await pistaDe(salvo);
+        return comVista(json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, ...resumo, ignorados, ...(acabamento ? { acabamento } : {}), ...(anotadas ? { anotadas } : {}), pista }), args.ver, salvo);
       },
     },
     {
@@ -632,6 +706,7 @@ export async function iniciarPonte(adaptador) {
   const { editor, api, images, fonts } = adaptador;
   const ctx = {
     modelos: async () => ((await api.library.list())?.items ?? []).filter(i => i.kind === 'template'),
+    novoDocumento: async handout => { await editor.loadHandout(handout, { newTab: true }); return handout; },
     instanciar: (modeloId, { variar = true } = {}) => editor.instantiateTemplate(modeloId, { newTab: true, variar }),
     abrir: id => editor.openDocumentById(id, { newTab: true }),
     documentoAberto: () => editor.state?.handout ?? null,

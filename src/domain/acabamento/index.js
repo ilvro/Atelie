@@ -7,3 +7,4 @@ export * from './aplicar.js';
 export * from './posicionar.js';
 export * from './elementos.js';
 export * from './anotacoes.js';
+export * from './compor.js';
