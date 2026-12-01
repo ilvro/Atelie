@@ -15,6 +15,7 @@ import { EFFECTS } from '../render/handout-effects.js';
 import { mountFontSelector, getCachedFont } from './font-selector.js';
 import { play } from '../ui/sound.js';
 import { wireModal } from '../ui/modal.js';
+import { telaPanelMarkup, aplicarCampoDaTela, ligarPainelDaTela, mostrarErroDaTela } from './tela-panel.js';
 
 /** The per-range marks of a text layer: a kind picker for the textarea selection and the list of marks. */
 function marksMarkup(txt, stateAttr) {
@@ -206,6 +207,16 @@ export function createPropertiesPanel(container, { state, api, fonts } = {}) {
     if (field === 'field:label') {
       const nextHandout = setField(state.handout, layer.id, String(rawValue || ''));
       state.edit(nextHandout, { label: 'Renomear campo do preencher', coalesce: `${layer.id}-field-label` });
+      return;
+    }
+
+    if (field.startsWith('tela:')) {
+      if (layer.kind !== 'tela') return;
+      const r = aplicarCampoDaTela(layer, field, rawValue, { digitando: isInputEvent });
+      if (!r) return;
+      if (r.erro !== undefined) { mostrarErroDaTela(container, r.erro); return; }
+      if (JSON.stringify(r.tela) === JSON.stringify(layer.tela)) return;
+      state.edit(updateLayer(state.handout, layer.id, { tela: r.tela }), { label: r.label, coalesce: r.coalesce ? `${layer.id}-tela-${r.coalesce}` : null });
       return;
     }
 
@@ -750,6 +761,9 @@ export function createPropertiesPanel(container, { state, api, fonts } = {}) {
           ${numberField('h:adjust.invert', 'Inversão · %', Math.round((adj.invert || 0) * 100), { min: 0, max: 100, step: 1, disabled: isLocked })}
         </fieldset>
       `;
+    } else if (layer.kind === 'tela' && layer.tela) {
+      html += telaPanelMarkup(layer, { locked: isLocked });
+      html += fieldMarkup;
     } else if (layer.kind === 'effect') {
       const eff = layer.effect || {};
       const params = eff.params || {};
@@ -904,6 +918,17 @@ export function createPropertiesPanel(container, { state, api, fonts } = {}) {
         api,
         fonts,
         disabled: isLocked,
+      });
+    }
+
+    if (layer.kind === 'tela') {
+      ligarPainelDaTela(container, {
+        getLayer: getSelectedLayer,
+        aplicar: (tela, label) => {
+          const cur = getSelectedLayer();
+          if (!cur || cur.locked || cur.kind !== 'tela') return;
+          state.edit(updateLayer(state.handout, cur.id, { tela }), { label });
+        },
       });
     }
 

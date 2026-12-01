@@ -55,9 +55,9 @@ function criarContexto({ campanha = true, existentes = [] } = {}) {
   return { ctx, ferramentas, chamar, docs, log };
 }
 
-test('expõe as doze ferramentas, com prefixo atelie_', () => {
+test('expõe as treze ferramentas, com prefixo atelie_', () => {
   const { ferramentas } = criarContexto();
-  assert.deepEqual(Object.keys(ferramentas).sort(), ['atelie_camadas_acrescentar', 'atelie_documento_acabar', 'atelie_documento_compor', 'atelie_documento_criar', 'atelie_documento_editar', 'atelie_documento_ler', 'atelie_documento_ver', 'atelie_documentos_listar', 'atelie_elementos_listar', 'atelie_imagem_receber', 'atelie_modelos_listar', 'atelie_texto_marcar']);
+  assert.deepEqual(Object.keys(ferramentas).sort(), ['atelie_camadas_acrescentar', 'atelie_documento_acabar', 'atelie_documento_compor', 'atelie_documento_criar', 'atelie_documento_editar', 'atelie_documento_ler', 'atelie_documento_ver', 'atelie_documentos_listar', 'atelie_elementos_listar', 'atelie_imagem_receber', 'atelie_modelos_listar', 'atelie_tela_criar', 'atelie_texto_marcar']);
 });
 
 test('modelos_listar: filtra por categoria, era (id ou rótulo) e tom, e devolve os campos', async () => {
@@ -494,4 +494,76 @@ test('documento_compor: ver devolve a imagem junto', async () => {
   const { ferramentas } = comPapel(criarContexto());
   const r = await ferramentas.atelie_documento_compor.executar({ nome: 'X', blocos: [{ tipo: 'titulo', texto: 'Oi' }], ver: true });
   assert.equal(r.length, 2);
+});
+
+// ── T9: telas ────────────────────────────────────────────────────────────────
+
+const APARELHOS = [
+  { id: 'casa-aparelho-celular-grafite', kind: 'element', name: 'Aparelho · celular moderno grafite', category: 'Aparelhos', tags: ['celular'], width: 600, height: 1220, meta: { tela: { x: 44, y: 46, w: 512, h: 1128, raio: 70 } } },
+  { id: 'casa-superficie-wood026', kind: 'element', name: 'Madeira', category: 'Superfícies', tags: [], width: 2048, height: 2048 },
+];
+
+const CONVERSA_DA_FAMILIA = {
+  contato: { nome: 'Família' },
+  grupo: { nome: 'Família', membros: [{ nome: 'Mãe' }, { nome: 'Pai' }, { nome: 'Lia' }] },
+  mensagens: [
+    { de: 'Pai', texto: 'Boa noite, gente', hora: '22:10', data: 'Ontem' },
+    { de: 'Mãe', texto: 'Alguém acordado?', hora: '02:01', data: 'Hoje' },
+    { de: 'Mãe', tipo: 'audio', duracao: '0:47', hora: '02:03' },
+    { de: 'Mãe', tipo: 'apagada', hora: '02:05' },
+    { de: 'eu', texto: 'Mãe?', hora: '02:31', estado: 'enviada' },
+  ],
+};
+
+test('tela_criar: conversa de grupo no celular rachado sai numa chamada, arquivada e registrada', async () => {
+  const { ctx, chamar, docs, log } = criarContexto();
+  ctx.catalogo = async () => [...CATALOGO, ...APARELHOS];
+  const r = await chamar('atelie_tela_criar', { nome: 'Grupo da família, 2h', tipo: 'conversa', pele: 'tucano', tema: 'escuro', dados: CONVERSA_DA_FAMILIA, aparelho: 'celular-preto', efeitos: ['tela-rachada'] });
+  assert.equal(r.aparelho, 'casa-aparelho-celular-grafite');
+  assert.deepEqual(r.tela, { rotulo: 'Tela', tipo: 'conversa', pele: 'tucano', tema: 'escuro' });
+  assert.equal(log.pistas.length, 1);
+  const salvo = docs.get(r.id);
+  const kinds = salvo.layers.map(l => l.name);
+  assert.deepEqual(kinds, ['Mesa', 'Tela', 'Aparelho', 'Tela rachada']);
+  const tela = salvo.layers.find(l => l.kind === 'tela');
+  assert.equal(tela.width, 512);
+  assert.equal(tela.height, 1128);
+  assert.equal(tela.tela.dados.mensagens[2].duracao, '0:47');
+  assert.deepEqual(salvo.fields, [{ layerId: tela.id, label: 'Tela' }]);
+  assert.equal(salvo.layers.find(l => l.kind === 'effect').effect.params.raio, 70);
+});
+
+test('tela_criar: sem aparelho, a página é a tela; foto-de-tela cobre a página', async () => {
+  const { chamar, docs } = criarContexto();
+  const r = await chamar('atelie_tela_criar', { nome: 'Print', tipo: 'terminal', dados: { linhas: ['C:\\> dir'] }, efeitos: ['foto-de-tela'] });
+  const salvo = docs.get(r.id);
+  assert.deepEqual([salvo.page.width, salvo.page.height], [1400, 1040]);
+  assert.equal(salvo.layers.at(-1).effect.type, 'foto-de-tela');
+  assert.equal(salvo.layers.at(-1).width, 1400);
+});
+
+test('tela_criar: dados inválidos dão erro legível com a mensagem e o campo, sem arquivar', async () => {
+  const { ferramentas, log } = criarContexto();
+  const dados = { contato: { nome: 'Rita' }, mensagens: [{ de: 'Rita', texto: 'oi', hora: '10:00' }, { de: 'eu', texto: 'oi', hora: '10:01' }, { de: 'eu', texto: 'e aí', hora: '10:02', estado: 'visto' }] };
+  await assert.rejects(() => ferramentas.atelie_tela_criar.executar({ nome: 'X', tipo: 'conversa', dados }), /Mensagem 3, campo estado: Valor inválido.*Campos de conversa:/);
+  await assert.rejects(() => ferramentas.atelie_tela_criar.executar({ nome: 'X', tipo: 'conversa', dados: { mensagens: [{ de: 'a', texto: 'x', hora: '25:00' }] } }), /Mensagem 1, campo hora/);
+  await assert.rejects(() => ferramentas.atelie_tela_criar.executar({ nome: 'X', tipo: 'conversa', dados: {}, aparelho: 'torradeira' }), /Não há o aparelho "torradeira"/);
+  await assert.rejects(() => ferramentas.atelie_tela_criar.executar({ nome: 'X', tipo: 'conversa', dados: {}, efeitos: ['fumaça'] }), /Efeito "fumaça"/);
+  assert.equal(log.arquivados, 0);
+});
+
+test('documento_ler devolve as telas; documento_editar troca os dados por rótulo, com validação', async () => {
+  const { chamar, ferramentas } = criarContexto();
+  const { id } = await chamar('atelie_tela_criar', { nome: 'Chat', tipo: 'conversa', dados: CONVERSA_DA_FAMILIA });
+  const lido = await chamar('atelie_documento_ler', { id });
+  assert.equal(lido.telas.length, 1);
+  assert.equal(lido.telas[0].rotulo, 'Tela');
+  assert.equal(lido.telas[0].dados.mensagens.length, 5);
+  const novos = { ...CONVERSA_DA_FAMILIA, mensagens: [...CONVERSA_DA_FAMILIA.mensagens, { de: 'Lia', texto: 'quem apagou?', hora: '02:40' }] };
+  const r = await chamar('atelie_documento_editar', { id, telas: { tela: novos } });
+  assert.equal(r.revisao, 2);
+  assert.equal((await chamar('atelie_documento_ler', { id })).telas[0].dados.mensagens.length, 6);
+  await assert.rejects(() => ferramentas.atelie_documento_editar.executar({ id, telas: { Tela: { mensagens: [{ de: 'eu', hora: '10:00', tipo: 'audio' }] } } }), /Tela "Tela": Mensagem 1, campo duracao/);
+  const ignorado = await ferramentas.atelie_documento_editar.executar({ id, telas: { Outra: {} } }).catch(e => e);
+  assert.match(ignorado.message, /Nenhum campo bateu: Outra/);
 });

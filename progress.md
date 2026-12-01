@@ -2159,3 +2159,10 @@ O Ateliê agora fala o barramento da plataforma da mesa (`Atlas/docs/PLATAFORMA.
 - Render: fontes mono, pixel e serifas da casa por tipo de tela; degradê radial, linhas de varredura, grade de LCD, ruído, contorno no texto e filtro de imagem. A medida do canvas passa a considerar peso e fonte em todas as telas.
 - Validação: `npm test` 467 passando (`tests/telas-web-retro.test.js`, 12 casos). Folha `docs/referencias/telas-detalhe-*.png` (`node scripts/colecao/folha-telas.js`, depois de `npm run build`).
 - Pendência: revisão pelo usuário. `lista-conversas` ainda sem desenho; limites na seção do plano.
+
+### T9, editor e ponte das telas
+- Painel da camada `tela` (`src/editor/tela-panel.js`) no painel de propriedades: pele, tema, escala; para a conversa, contato, grupo, digitando, não lidas e um cartão por mensagem (remetente, tipo, texto, hora, estado, duração, dia), com alternar remetente, subir, descer, excluir, arrastar e "Mais uma mensagem" (hora +2 min). Dados em JSON para todos os tipos. Tudo validado antes de gravar, com o erro legível na faixa do painel.
+- Preencher: a conversa como roteiro de texto (uma mensagem por linha), as outras telas em JSON.
+- Ponte: `atelie_tela_criar` (tipo, pele, tema, dados, aparelho, fundo, efeitos `tela-rachada`/`foto-de-tela`, texto UV, `ver`); `atelie_documento_editar` com `telas`; `atelie_documento_ler` devolve as telas. Domínio puro em `src/domain/telas/editar.js`.
+- Validação: `npm test` 483 passando (`tests/telas-editar.test.js`, 12 casos; 4 casos novos em `tests/ponte.test.js`); `tests/e2e/tela-panel.test.js` passando.
+- Pendência: o guia do assistente no Atlas (G2); painel estruturado só para a conversa.

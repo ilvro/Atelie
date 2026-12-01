@@ -1,6 +1,7 @@
 import { escapeHTML as esc, icon as renderIcon } from '../ui/icons.js';
 import { tape } from '../ui/primitives.js';
 import { fillFields } from '../domain/handouts.js';
+import { roteiroDaConversa, conversaDoRoteiro, validarTela } from '../domain/telas/editar.js';
 import { getSampleText } from './sample-text.js';
 import { play, isSoundEnabled } from '../ui/sound.js';
 import { wireModal } from '../ui/modal.js';
@@ -27,6 +28,8 @@ export function createFillPanel(shell, { state, api, images } = {}) {
     const activeFieldId = isInputActive ? activeEl.dataset.fieldId : null;
     const activeSelectionStart = isInputActive ? activeEl.selectionStart : null;
     const activeSelectionEnd = isInputActive ? activeEl.selectionEnd : null;
+    // O roteiro e o JSON de uma tela ficam como a pessoa digitou (o texto gerado dos dados pode diferir na forma).
+    const activeTelaValue = isInputActive && activeEl.classList.contains('fill-tela-input') ? activeEl.value : null;
 
     if (!state || !state.handout) {
       container.innerHTML = `
@@ -57,6 +60,7 @@ export function createFillPanel(shell, { state, api, images } = {}) {
 
       const isText = layer.kind === 'text';
       const isImage = layer.kind === 'image';
+      const isTela = layer.kind === 'tela' && layer.tela;
 
       fieldsHTML += `
         <div class="fill-field-card" data-layer-id="${esc(layer.id)}">
@@ -64,7 +68,7 @@ export function createFillPanel(shell, { state, api, images } = {}) {
             <button type="button" class="fill-field-tape-btn" data-action="highlight-layer" data-layer-id="${esc(layer.id)}" title="Destacar na página">
               <span class="at-tape fill-tape-label">${esc(field.label || layer.name)}</span>
             </button>
-            <span class="fill-field-type-badge">${isText ? 'Texto' : isImage ? 'Imagem' : layer.kind}</span>
+            <span class="fill-field-type-badge">${isText ? 'Texto' : isImage ? 'Imagem' : isTela ? 'Tela' : layer.kind}</span>
           </div>
 
           <div class="fill-field-body">
@@ -86,6 +90,22 @@ export function createFillPanel(shell, { state, api, images } = {}) {
               ${renderIcon('sparkle', 14)}
               <span>Preencher com exemplo</span>
             </button>
+          </div>
+        `;
+      } else if (isTela) {
+        const conversa = layer.tela.tipo === 'conversa';
+        const valor = conversa ? roteiroDaConversa(layer.tela.dados) : JSON.stringify(layer.tela.dados, null, 2);
+        const linhas = Math.min(14, Math.max(4, valor.split('\n').length + 1));
+        fieldsHTML += `
+          <div class="fill-input-wrap">
+            <textarea class="at-textarea fill-field-input fill-tela-input${conversa ? '' : ' is-json'}" rows="${linhas}" spellcheck="${conversa}" data-field-id="${esc(layer.id)}" data-tela="${conversa ? 'roteiro' : 'json'}">${esc(valor)}</textarea>
+          </div>
+          <p class="fill-tela-dica">${conversa
+            ? 'Uma mensagem por linha: <code>02:04 Mãe: texto</code>. Use <code>eu</code> para quem segura o celular, <code>[áudio 0:47]</code>, <code>[foto]</code>, <code>[apagada]</code>, <code>[chamada perdida]</code>, <code>-- aviso do sistema</code> e <code>== Ontem ==</code> para o dia.'
+            : 'Os dados da tela em JSON; valem ao sair do campo.'}</p>
+          <p class="fill-tela-erro" role="alert" data-erro-de="${esc(layer.id)}" hidden></p>
+          <div class="fill-actions-row">
+            <button type="button" class="at-btn is-sm" data-action="tela-no-painel" data-layer-id="${esc(layer.id)}">${conversa ? 'Editar mensagem a mensagem…' : 'Abrir nas propriedades…'}</button>
           </div>
         `;
       } else if (isImage) {
@@ -138,6 +158,7 @@ export function createFillPanel(shell, { state, api, images } = {}) {
       const restored = container.querySelector(`.fill-field-input[data-field-id="${activeFieldId}"]`);
       if (restored) {
         restored.focus();
+        if (activeTelaValue !== null) restored.value = activeTelaValue;
         if (activeSelectionStart !== null && activeSelectionEnd !== null) {
           try { restored.setSelectionRange(activeSelectionStart, activeSelectionEnd); } catch {}
         }
@@ -161,8 +182,41 @@ export function createFillPanel(shell, { state, api, images } = {}) {
       });
     });
 
+    container.querySelectorAll('[data-action="tela-no-painel"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.select(btn.dataset.layerId);
+        shell?.inspector?.tab?.('properties');
+      });
+    });
+
+    // Telas: o roteiro da conversa vale a cada tecla (se todas as linhas fazem sentido); o JSON, ao sair do campo.
+    container.querySelectorAll('.fill-tela-input').forEach(input => {
+      const layerId = input.dataset.fieldId;
+      const erro = container.querySelector(`[data-erro-de="${CSS.escape(layerId)}"]`);
+      const mostrar = texto => { if (erro) { erro.textContent = texto; erro.hidden = !texto; } };
+      const aplicar = final => {
+        const layer = state.handout.layers.find(l => l.id === layerId);
+        if (!layer?.tela) return;
+        let dados;
+        if (input.dataset.tela === 'roteiro') {
+          const r = conversaDoRoteiro(input.value, layer.tela.dados);
+          if (r.erros.length) { mostrar(`Linha ${r.erros[0].linha}: ${r.erros[0].motivo}.`); return; }
+          dados = r.dados;
+        } else {
+          try { dados = JSON.parse(input.value); } catch (e) { mostrar(`JSON inválido: ${e.message}`); return; }
+        }
+        try { validarTela({ ...layer.tela, dados }); } catch (e) { mostrar(e.message); return; }
+        mostrar('');
+        if (!final && input.dataset.tela !== 'roteiro') return;
+        if (JSON.stringify(dados) === JSON.stringify(layer.tela.dados)) return;
+        state.edit(fillFields(state.handout, { [layerId]: dados }), { label: 'Preencher a tela', coalesce: 'fill-' + layerId });
+      };
+      input.addEventListener('input', () => aplicar(false));
+      input.addEventListener('change', () => aplicar(true));
+    });
+
     // Text inputs and textareas
-    container.querySelectorAll('.fill-field-input').forEach(input => {
+    container.querySelectorAll('.fill-field-input:not(.fill-tela-input)').forEach(input => {
       input.addEventListener('input', (e) => {
         const layerId = input.dataset.fieldId;
         const val = e.target.value;

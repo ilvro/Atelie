@@ -9,6 +9,8 @@ import { compor, ALINHAMENTOS, FORMATOS, FONTES, MAXIMO_DE_BLOCOS, SEPARADORES, 
 import { TAMANHOS } from './domain/acabamento/posicionar.js';
 import { marcarTrechos, TIPOS_DE_MARCA } from './domain/acabamento/marcas.js';
 import { anotacoesDoDocumento, anotar, MAOS, MAXIMO_DE_ANOTACOES, TAMANHOS_DE_LETRA } from './domain/acabamento/anotacoes.js';
+import { montarDocumentoDeTela, acharAparelho, telasDoDocumento, validarTela, resumoDoEsquema, EFEITOS_DE_TELA, FUNDO_MESA } from './domain/telas/editar.js';
+import { TELA_TIPOS, TELA_PELES, TELA_TEMAS } from './domain/telas/esquema.js';
 import { addLayer, fillFields, inheritedTextStyle, insertionIndex, removeLayer, textLayer, updateLayer, validateHandout } from './domain/handouts.js';
 
 export const MAXIMO_DE_MODELOS = 40;
@@ -72,7 +74,7 @@ function bytesDeBase64(texto) {
  * Aplica ao documento o que o assistente pediu (nome, categoria, tags, campos, texto UV), sem mutar o original.
  * Devolve `{ handout, ignorados, mudou }`: `ignorados` são os rótulos que o documento não tem.
  */
-export function aplicarPedido(handout, { nome, categoria, tags, campos, textoUV } = {}) {
+export function aplicarPedido(handout, { nome, categoria, tags, campos, textoUV, telas } = {}) {
   let h = structuredClone(handout);
   const ignorados = [];
   let mudou = false;
@@ -86,6 +88,20 @@ export function aplicarPedido(handout, { nome, categoria, tags, campos, textoUV 
       const alvo = existentes.find(c => c.rotulo === rotulo) ?? existentes.find(c => mesmo(c.rotulo, rotulo));
       if (!alvo) { ignorados.push(rotulo); continue; }
       h = updateLayer(h, alvo.layerId, { text: { content: String(valor ?? '') } });
+      mudou = true;
+    }
+  }
+
+  if (telas && typeof telas === 'object') {
+    const existentes = telasDoDocumento(h);
+    for (const [rotulo, dados] of Object.entries(telas)) {
+      const alvo = existentes.find(t => t.rotulo === rotulo) ?? existentes.find(t => mesmo(t.rotulo, rotulo)) ?? existentes.find(t => t.layerId === rotulo);
+      if (!alvo) { ignorados.push(rotulo); continue; }
+      if (typeof dados !== 'object' || dados === null || Array.isArray(dados)) throw new Error(`Tela "${alvo.rotulo}": os dados devem ser um objeto.`);
+      const camada = h.layers.find(l => l.id === alvo.layerId);
+      let tela;
+      try { tela = validarTela({ ...camada.tela, dados }); } catch (e) { throw new Error(`Tela "${alvo.rotulo}": ${e.message}`); }
+      h = updateLayer(h, camada.id, { tela });
       mudou = true;
     }
   }
@@ -301,6 +317,7 @@ export function ferramentasDoAtelie(ctx) {
     if (args.campos !== undefined && (typeof args.campos !== 'object' || args.campos === null || Array.isArray(args.campos))) throw new Error('"campos" deve ser um objeto { rótulo: texto }.');
     if (args.textoUV !== undefined && typeof args.textoUV !== 'string') throw new Error('"textoUV" deve ser texto.');
     if (args.tags !== undefined && !Array.isArray(args.tags)) throw new Error('"tags" deve ser uma lista de textos.');
+    if (args.telas !== undefined && (typeof args.telas !== 'object' || args.telas === null || Array.isArray(args.telas))) throw new Error('"telas" deve ser um objeto { rótulo: dados }.');
   };
 
   /** A imagem do documento, assada em `tamanho` px no lado maior (até 1024), pela luz e o lado pedidos. */
@@ -432,8 +449,66 @@ export function ferramentasDoAtelie(ctx) {
       },
     },
     {
+      nome: 'atelie_tela_criar',
+      descricao: `Cria uma tela digital como pista: conversa de mensageiro, e-mail, post, bloqueio do celular, chamadas, comprovante, fórum, terminal, câmera… Só o print ou dentro de um aparelho (celular, notebook, monitor antigo…) sobre a mesa, com tela rachada e/ou foto da tela. Arquiva e registra na campanha. Os campos de cada tipo vêm no erro se faltar algo. Detalhes: plataforma_guia ferramentas-atelie.`,
+      esquema: {
+        type: 'object', required: ['nome', 'tipo', 'dados'], additionalProperties: false,
+        properties: {
+          nome: { type: 'string', description: 'Nome do documento.' },
+          tipo: { type: 'string', enum: TELA_TIPOS },
+          pele: { type: 'string', enum: Object.keys(TELA_PELES), description: 'Aparência (padrão: a do tipo).' },
+          tema: { type: 'string', enum: TELA_TEMAS, description: 'Padrão claro.' },
+          dados: { type: 'object', description: 'Conteúdo da tela, pelo tipo. Campos no guia; um erro também os lista.' },
+          aparelho: { anyOf: [{ type: 'string' }, { type: 'null' }], description: 'celular, celular-coral-capinha, notebook, monitor-crt-bege, pager… (guia).' },
+          fundo: { type: 'string', description: 'Com aparelho: mesa (padrão), nenhum ou #rrggbb.' },
+          efeitos: { type: 'array', items: { type: 'string', enum: EFEITOS_DE_TELA }, description: 'Vidro estilhaçado e/ou foto tirada da tela (moiré, reflexo).' },
+          textoUV: { type: 'string', description: 'Visível só sob a luz UV.' },
+          categoria: { type: 'string', description: 'Padrão "Telas".' },
+          tags: { type: 'array', items: { type: 'string' } },
+          ver: esquemaVer,
+        },
+      },
+      async executar(args) {
+        exigir(typeof ctx.novoDocumento === 'function', 'O Ateliê não consegue abrir documentos novos nesta ponte.');
+        exigir(typeof args.nome === 'string' && args.nome.trim(), '"nome" é obrigatório.');
+        exigir(TELA_TIPOS.includes(args.tipo), `"tipo" deve ser um de: ${TELA_TIPOS.join(', ')}.`);
+        exigir(typeof args.dados === 'object' && args.dados !== null && !Array.isArray(args.dados), `"dados" deve ser um objeto. Campos de ${args.tipo}: ${resumoDoEsquema(args.tipo)}.`);
+        exigir(args.efeitos === undefined || Array.isArray(args.efeitos), '"efeitos" deve ser uma lista.');
+        validarPedido(args);
+        const aparelho = args.aparelho ? acharAparelho(await catalogo(), args.aparelho) : null;
+        let montado;
+        try {
+          montado = montarDocumentoDeTela({
+            nome: args.nome.trim(), tipo: args.tipo, pele: args.pele, tema: args.tema, dados: args.dados,
+            aparelho, efeitos: args.efeitos ?? [], fundo: args.fundo, semente: 1 + Math.floor(Math.random() * 1e6),
+            mesa: !aparelho || (await catalogo()).some(i => i.id === FUNDO_MESA),
+          });
+        } catch (e) {
+          throw new Error(e.caminho !== undefined ? `${e.message} Campos de ${args.tipo}: ${resumoDoEsquema(args.tipo)}.` : e.message);
+        }
+        montado.category = typeof args.categoria === 'string' ? args.categoria : 'Telas';
+        if (Array.isArray(args.tags)) montado.tags = args.tags.map(String).map(t => t.trim()).filter(Boolean);
+        const doc = await ctx.novoDocumento(montado);
+        ctx.criados.marcar(doc.id);
+        const { handout } = aplicarPedido(doc, { textoUV: args.textoUV });
+        const invalido = (() => { try { validateHandout(handout); return null; } catch (e) { return e; } })();
+        if (invalido) throw new Error(`A tela ficou inválida (${invalido.message}).`);
+        ctx.aplicar(handout);
+        const salvo = await lerEArquivar(doc.id, 'Não consegui arquivar a tela (veja o aviso no Ateliê). Ela ficou aberta numa aba, sem arquivar.');
+        const pista = await pistaDe(salvo);
+        const tela = telasDoDocumento(salvo)[0];
+        return comVista(json({
+          id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision,
+          tela: { rotulo: tela?.rotulo, tipo: tela?.tipo, pele: tela?.pele, tema: tela?.tema },
+          pagina: { largura: salvo.page.width, altura: salvo.page.height },
+          ...(aparelho ? { aparelho: aparelho.id } : {}),
+          efeitos: args.efeitos ?? [], pista,
+        }), args.ver, salvo);
+      },
+    },
+    {
       nome: 'atelie_documento_editar',
-      descricao: 'Edita um documento: nome, campos, texto UV e/ou anotações à mão; arquiva de novo. Detalhes: plataforma_guia ferramentas-atelie.',
+      descricao: 'Edita um documento: nome, campos, dados das telas, texto UV e/ou anotações à mão; arquiva de novo. Detalhes: plataforma_guia ferramentas-atelie.',
       esquema: {
         type: 'object', required: ['id'], additionalProperties: false,
         properties: {
@@ -441,6 +516,7 @@ export function ferramentasDoAtelie(ctx) {
           nome: { type: 'string' },
           campos: esquemaCampos,
           textoUV: { type: 'string', description: '"" remove.' },
+          telas: { type: 'object', additionalProperties: { type: 'object' }, description: '{ "<rótulo da tela>": dados }: troca os dados inteiros da tela.' },
           anotacoes: esquemaAnotacoes,
           limparAnotacoes: { type: 'boolean', description: 'Tira as anotações à mão anteriores (antes das novas).' },
         },
@@ -451,7 +527,7 @@ export function ferramentasDoAtelie(ctx) {
         await ctx.abrir(atual.id);
         const aberto = ctx.documentoAberto();
         if (!aberto || aberto.id !== atual.id) throw new Error('Não consegui abrir o documento no Ateliê. Peça ao mestre para abrir o Ateliê e tente de novo.');
-        let { handout, ignorados, mudou } = aplicarPedido(aberto, { nome: args.nome, campos: args.campos, textoUV: args.textoUV });
+        let { handout, ignorados, mudou } = aplicarPedido(aberto, { nome: args.nome, campos: args.campos, textoUV: args.textoUV, telas: args.telas });
         let anotadas;
         if (args.anotacoes !== undefined || args.limparAnotacoes === true) {
           const r = anotarDocumento(handout, args.anotacoes ?? [], args.limparAnotacoes === true);
@@ -459,7 +535,7 @@ export function ferramentasDoAtelie(ctx) {
           anotadas = r.anotadas;
           if (r.anotadas.length || r.removidas) mudou = true;
         }
-        if (!mudou) throw new Error(ignorados.length ? `Nenhum campo bateu: ${ignorados.join(', ')}. Veja os rótulos com atelie_documento_ler.` : 'Nada a alterar: passe nome, campos, textoUV ou anotacoes.');
+        if (!mudou) throw new Error(ignorados.length ? `Nenhum campo bateu: ${ignorados.join(', ')}. Veja os rótulos com atelie_documento_ler.` : 'Nada a alterar: passe nome, campos, telas, textoUV ou anotacoes.');
         const invalido = (() => { try { validateHandout(handout); return null; } catch (e) { return e; } })();
         if (invalido) throw new Error(`A edição deixou o documento inválido (${invalido.message}).`);
         ctx.aplicar(handout);
@@ -643,7 +719,7 @@ export function ferramentasDoAtelie(ctx) {
     },
     {
       nome: 'atelie_documento_ler',
-      descricao: 'Lê um documento: campos com o texto atual, texto UV e revisão.',
+      descricao: 'Lê um documento: campos com o texto atual, telas com os dados, texto UV e revisão.',
       esquema: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: { type: 'string' } } },
       async executar(args) {
         const h = await achar(args.id);
@@ -652,6 +728,7 @@ export function ferramentasDoAtelie(ctx) {
           ...resumoDoDocumento(h, ctx), ref: ctx.refDoDocumento(h.id),
           campos: camposDoDocumento(h).map(({ rotulo, texto }) => ({ rotulo, texto })),
           camposDeImagem: camposDeImagemDoDocumento(h),
+          ...(telasDoDocumento(h).length ? { telas: telasDoDocumento(h).map(({ rotulo, tipo, pele, tema, dados }) => ({ rotulo, tipo, pele, tema, dados })) } : {}),
           ...(uv.length ? { textoUV: uv.join('\n\n') } : {}),
           ...(marcasDoDocumento(h).length ? { marcas: marcasDoDocumento(h) } : {}),
           ...(anotacoesDoDocumento(h).length ? { anotacoes: anotacoesDoDocumento(h).map(({ texto, mao, pessoa }) => ({ texto, mao, pessoa })) } : {}),
