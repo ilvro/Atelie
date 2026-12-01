@@ -7,6 +7,19 @@ import { peleDe } from './peles.js';
 
 export const medirPadrao = (s, px) => String(s).length * px * 0.5;
 export const formataNumero = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+/** Semente de 32 bits a partir de um texto (forma de onda, mapa): os mesmos dados dão sempre o mesmo desenho. */
+export function sementeDe(str) {
+  let h = 2166136261;
+  for (const ch of String(str)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return h || 1;
+}
+
+/** Sorteio determinístico em [0, 1) a partir de uma semente. */
+export function sorteio(semente) {
+  let s = semente >>> 0 || 1;
+  return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+}
+
 export const inicial = nome => (String(nome ?? '?').trim()[0] ?? '?').toUpperCase();
 
 // ── Contexto e blocos de texto ───────────────────────────────────────────────

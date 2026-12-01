@@ -2145,3 +2145,9 @@ O Ateliê agora fala o barramento da plataforma da mesa (`Atlas/docs/PLATAFORMA.
 - Modelo novo `email-corrente-impressa` (`scripts/colecao/modelos/lote-t.js`), feito com `tela`; o `camadasDe` passou a levar os dados da camada `tela`.
 - Validação: `npm test` 447 passando (8 casos novos). Folha `docs/referencias/telas-detalhe-email-*.png` (`node scripts/colecao/folha-telas.js`, depois de `npm run build`).
 - Pendência: revisão pelo usuário. O `email-impresso` antigo só é refeito na T10.
+
+### T7, celular além do chat
+- `src/domain/telas/celular.js`: bloqueio (papel de parede ou degradê, relógio grande, data, pilha de notificações com ícone do app, chamadas perdidas, bateria baixa em vermelho), chamadas (perdidas em vermelho com as vezes, seções por dia, duração, abas), localização (mapa sorteado com o trajeto pelas ruas, marcadores numerados, linha do tempo com chegada, saída, permanência e deslocamento), galeria (grade por dia, vídeos, lixeira com o prazo de cada item), notas (lista, nota aberta e as duas lado a lado no tablet) e comprovante de banco fictício (cor da marca pelo nome, chave mascarada, ID da transação).
+- Peles `sistema` e `banco`; o render ganhou degradê, traço tracejado, opacidade na imagem e sombra no texto; 23 ícones novos.
+- Validação: `npm test` 455 passando (`tests/telas-celular.test.js`, 8 casos). Folha `docs/referencias/telas-detalhe-{bloqueio,chamadas,localizacao,galeria,notas,comprovante}*.png` (`node scripts/colecao/folha-telas.js`, depois de `npm run build`).
+- Pendência: revisão pelo usuário. Limites na seção de limites do plano.

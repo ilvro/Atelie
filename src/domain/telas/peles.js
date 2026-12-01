@@ -142,6 +142,42 @@ const FAMILIAS = {
       barra: '#202124', textoBarra: '#e8eaed', link: '#8ab4f8', visitado: '#c58af9', url: '#81c995', destaque: '#f28b82', icone: '#9aa0a6',
     },
   },
+  /** O próprio celular (T7): bloqueio, chamadas, linha do tempo, galeria e notas. */
+  sistema: {
+    fonte: FONTE_UI,
+    tamanho: 30,
+    tamanhoPequeno: 24,
+    alturaLinha: 1.3,
+    margem: 32,
+    alturaStatus: 48,
+    alturaTopo: 96,
+    claro: {
+      fundo: '#ffffff', topo: '#ffffff', texto: '#111214', suave: '#6e7178', linha: '#e3e4e8', agrupado: '#f2f2f6', cartao: '#ffffff',
+      destaque: '#2f6fde', perdida: '#e0362c', campo: '#ebebef', icone: '#3d4048', notas: '#c7940a', avatar: '#a2a7b1', textoAvatar: '#ffffff',
+      sucesso: '#1f9d55', mapa: '#e9ece4', ruas: '#ffffff', trajeto: '#2f6fde', abas: '#f8f8fa', inativo: '#8e9198',
+    },
+    escuro: {
+      fundo: '#0c0c0e', topo: '#0c0c0e', texto: '#f2f2f4', suave: '#9a9ca3', linha: '#2a2a2e', agrupado: '#0c0c0e', cartao: '#1c1c1f',
+      destaque: '#5b9bff', perdida: '#ff5b52', campo: '#1c1c1f', icone: '#c7c9cf', notas: '#f2c230', avatar: '#5c616b', textoAvatar: '#ffffff',
+      sucesso: '#3ccf7d', mapa: '#252b2f', ruas: '#3a4247', trajeto: '#5b9bff', abas: '#141416', inativo: '#7b7e86',
+    },
+  },
+  /** Banco fictício: comprovantes. A cor da marca vem do nome do banco (`corDoBanco`). */
+  banco: {
+    fonte: FONTE_UI,
+    tamanho: 28,
+    tamanhoPequeno: 23,
+    alturaLinha: 1.3,
+    margem: 32,
+    alturaStatus: 48,
+    alturaTopo: 100,
+    claro: {
+      fundo: '#f1f2f4', cartao: '#ffffff', texto: '#14171c', suave: '#666d78', linha: '#e1e4e8', sucesso: '#1c8a52', textoMarca: '#ffffff', icone: '#3d4450',
+    },
+    escuro: {
+      fundo: '#0f1114', cartao: '#1a1d22', texto: '#eef0f3', suave: '#9aa1ad', linha: '#2b3038', sucesso: '#3fcf86', textoMarca: '#ffffff', icone: '#c3c8d1',
+    },
+  },
   neutra: {
     fonte: FONTE_UI,
     tamanho: 28,
@@ -238,7 +274,18 @@ const FAMILIA_DA_PELE = {
   mural: 'social',
   'forum-aurora': 'forum',
   navegador: 'navegador',
+  sistema: 'sistema',
+  banco: 'banco',
 };
+
+/** Cores de marca dos bancos fictícios; o nome escolhe uma, sempre a mesma. */
+export const CORES_BANCO = Object.freeze(['#0d5c63', '#7a2e3a', '#1f4e9c', '#2f6b3a', '#4a3a8c', '#8a5a14']);
+
+export function corDoBanco(nome) {
+  let h = 0;
+  for (const ch of String(nome ?? '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return CORES_BANCO[h % CORES_BANCO.length];
+}
 
 /**
  * A pele resolvida para um tema: `{ id, familia, tema, ...metricas, cores }`.

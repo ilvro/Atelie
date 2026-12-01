@@ -6,11 +6,13 @@
  *
  * Primitivas (coordenadas absolutas, a partir de `caixa.x`/`caixa.y`):
  *   { tipo: 'rect', x, y, w, h, raio, preenche, traco?, larguraTraco?, opacidade?, cantos?, sombra?, padrao?, semente? }
- *   { tipo: 'caminho', x, y, w, h, d, preenche }          `d` em coordenadas absolutas (rabinho do balão)
- *   { tipo: 'texto', x, y, w, h, tamanho, peso, italico, cor, fonte, align, linhas: [{ texto, x, y }] }
+ *   { tipo: 'caminho', x, y, w, h, d, preenche?, traco?, larguraTraco?, tracejado?, opacidade? }
+ *       `d` em coordenadas absolutas (rabinho do balão, trajeto no mapa); a largura do traço também é absoluta
+ *   `rect` aceita ainda `gradiente: { cores, angulo }` (0 = de cima para baixo)
+ *   { tipo: 'texto', x, y, w, h, tamanho, peso, italico, cor, fonte, align, linhas: [{ texto, x, y }], sombra? }
  *       `linhas` em coordenadas relativas à caixa do texto; `y` é a linha de base
  *   { tipo: 'icone', nome, x, y, w, h, cor }
- *   { tipo: 'imagem', x, y, w, h, src, raio, rotulo, preenche, ajuste? }   `src` é null | { library } | { upload };
+ *   { tipo: 'imagem', x, y, w, h, src, raio, rotulo, preenche, ajuste?, opacidade? }   `src` é null | { library } | { upload };
  *       `ajuste: 'conter'` mostra a imagem inteira (figurinha); sem ele, a imagem cobre a caixa
  *
  * `medir(texto, px, peso?)` dá a largura do texto num corpo (canvas no navegador, aproximação nos testes).
@@ -22,12 +24,16 @@
 import { normalizarTela } from './esquema.js';
 import { corDoRemetente } from './peles.js';
 import {
-  medirPadrao, formataNumero, inicial, criarContexto, rect, icone, circulo, bloco, centrado, linhasQueCabem, horaDoPrint, barraStatus,
+  medirPadrao, formataNumero, inicial, criarContexto, rect, icone, circulo, bloco, centrado, linhasQueCabem, horaDoPrint, barraStatus, sementeDe, sorteio,
 } from './base.js';
 import { diagramarEmailLeitura, diagramarEmailCaixa } from './email.js';
+import { diagramarBloqueio, diagramarChamadas, diagramarLocalizacao, diagramarGaleria, diagramarNotas, diagramarComprovante } from './celular.js';
 
 /** Tipos com diagramação pronta. Os outros devolvem só o fundo (`suportado: false`) até suas fichas. */
-export const TIPOS_DIAGRAMADOS = Object.freeze(['conversa', 'email-leitura', 'email-caixa', 'post']);
+export const TIPOS_DIAGRAMADOS = Object.freeze([
+  'conversa', 'email-leitura', 'email-caixa', 'post',
+  'bloqueio', 'chamadas', 'localizacao', 'galeria', 'notas-app', 'comprovante',
+]);
 
 // ── Conversa ─────────────────────────────────────────────────────────────────
 
@@ -62,18 +68,6 @@ function horaDe(ctx, m, lado) {
       return out;
     },
   };
-}
-
-/** Semente de 32 bits a partir de um texto (forma de onda, mapa): a mesma mensagem dá sempre o mesmo desenho. */
-function sementeDe(str) {
-  let h = 2166136261;
-  for (const ch of String(str)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
-  return h || 1;
-}
-
-function sorteio(semente) {
-  let s = semente >>> 0 || 1;
-  return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
 }
 
 const segundosDe = dur => String(dur ?? '0:00').split(':').map(Number).reduce((acc, n) => acc * 60 + (Number.isFinite(n) ? n : 0), 0);
@@ -796,6 +790,12 @@ const DIAGRAMADORES = {
   'email-leitura': diagramarEmailLeitura,
   'email-caixa': diagramarEmailCaixa,
   post: diagramarPost,
+  bloqueio: diagramarBloqueio,
+  chamadas: diagramarChamadas,
+  localizacao: diagramarLocalizacao,
+  galeria: diagramarGaleria,
+  'notas-app': diagramarNotas,
+  comprovante: diagramarComprovante,
 };
 
 /**

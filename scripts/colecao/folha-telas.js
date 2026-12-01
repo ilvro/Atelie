@@ -1,5 +1,5 @@
 /**
- * Folha de contato das telas (T3): cada pele × tema, com uma conversa de 15 mensagens que passa por todos
+ * Folha de contato das telas (T3 a T7): cada pele × tema, com uma conversa de 15 mensagens que passa por todos
  * os tipos de mensagem, um e-mail e um post. Serve para revisar as peles a olho.
  *
  *   npm run build && node scripts/colecao/folha-telas.js
@@ -161,6 +161,100 @@ const mensagensT5 = (pele, tema) => ({
   dados: { contato: { nome: 'Rita Moraes', visto: '03:12', avatar: foto('retrato-mulher-jovem-franja') }, mensagens: MENSAGENS_T5, digitando: 'Rita', naoLidas: 12 },
 });
 
+/** T7: as telas do próprio celular. */
+const bloqueio = (tema, extra = {}) => ({
+  tipo: 'bloqueio', pele: 'sistema', tema,
+  dados: {
+    hora: '03:12', data: 'sexta-feira, 13 de março', bateria: 3, operadora: 'VivaCel', chamadasPerdidas: 14,
+    notificacoes: [
+      { app: 'Tucano', titulo: 'Rita Moraes', texto: 'NÃO venha. Ele ainda está na rua, parado embaixo do poste.', hora: '02:16' },
+      { app: 'Banco Aurora', titulo: 'Transferência recebida', texto: 'Você recebeu R$ 4.800,00 de CARLOS M. ME.', hora: '02:14' },
+      { app: 'Calendário', titulo: 'Capela velha', texto: 'Hoje, 03:00 · não ir sozinha', hora: '02:00' },
+      { app: 'Mensagens', titulo: '+55 21 9 8417-0013', texto: 'eu sei o que tem no porão', hora: '01:47' },
+      { app: 'Vila Mail', titulo: 'Delegado Otávio Prates', texto: 'Re: Arquivo do caso Marques — NÃO encaminhar', hora: '01:12' },
+    ],
+    ...extra,
+  },
+});
+
+const chamadas = tema => ({
+  tipo: 'chamadas', pele: 'sistema', tema,
+  dados: {
+    chamadas: [
+      { nome: 'Rita Moraes', numero: 'celular', hora: '02:41', data: 'Hoje', tipo: 'perdida', vezes: 14 },
+      { numero: '+55 21 9 8417-0013', hora: '02:20', data: 'Hoje', tipo: 'recebida', duracao: '0:07' },
+      { nome: 'Rita Moraes', numero: 'celular', hora: '02:11', data: 'Hoje', tipo: 'feita', duracao: '3:52' },
+      { nome: 'Mãe', numero: 'casa', hora: '23:58', data: 'Ontem', tipo: 'perdida' },
+      { nome: 'Delegado Prates', numero: 'trabalho', hora: '22:10', data: 'Ontem', tipo: 'recebida', duracao: '12:40' },
+      { numero: 'Desconhecido', hora: '21:03', data: 'Ontem', tipo: 'perdida', vezes: 3 },
+      { nome: 'Júlia Andrade', numero: 'celular', hora: '18:47', data: 'Ontem', tipo: 'feita', duracao: '0:31' },
+      { nome: 'Clínica São Lázaro', hora: '10:15', data: 'Ontem', tipo: 'recebida', duracao: '2:05' },
+      { nome: 'Júlia Andrade', numero: 'celular', hora: '19:02', data: 'quarta-feira', tipo: 'perdida', vezes: 2 },
+    ],
+  },
+});
+
+const localizacao = tema => ({
+  tipo: 'localizacao', pele: 'sistema', tema,
+  dados: {
+    data: 'quinta-feira, 12 de março',
+    lugares: [
+      { nome: 'Casa', endereco: 'Rua das Palmeiras, 88', chegada: '00:00', saida: '07:42' },
+      { nome: 'Escola Estadual Vila Aurora', endereco: 'Av. Central, 1200', chegada: '07:58', saida: '12:30', modo: 'onibus' },
+      { nome: 'Biblioteca Municipal', endereco: 'Praça da Matriz, s/n', chegada: '12:41', saida: '18:04', modo: 'a-pe' },
+      { nome: 'Linha do trem (km 14)', endereco: 'Sem endereço', chegada: '18:31', saida: '18:33', modo: 'bicicleta' },
+      { nome: 'Capela Velha', endereco: 'Rua das Acácias, 214', chegada: '23:47', modo: 'carro' },
+    ],
+  },
+});
+
+const galeria = (tema, album = 'Recentes') => ({
+  tipo: 'galeria', pele: 'sistema', tema,
+  dados: {
+    album,
+    ...(album === 'Recentes' ? {} : { aviso: 'Os itens são apagados para sempre depois de 30 dias.' }),
+    fotos: [
+      { imagem: foto('lugar-estrada-arvores'), data: 'Ontem' },
+      { imagem: foto('retrato-mulher-jovem-franja'), data: 'Ontem' },
+      { imagem: foto('lugar-aldeia-igreja'), data: 'Ontem', video: '0:42' },
+      { imagem: foto('lugar-casa-branca-inverno'), data: 'Ontem' },
+      { imagem: foto('lugar-estacao-trilhos'), data: 'Hoje' },
+      { imagem: foto('lugar-igreja-interior'), data: 'Hoje', apagada: true },
+      { imagem: foto('lugar-rua-torre'), data: 'Hoje' },
+      { imagem: foto('retrato-homem-chapeu-coco'), data: 'Hoje', video: '0:09' },
+      { imagem: foto('lugar-casarao-1895'), data: 'Hoje' },
+      { imagem: foto('lugar-matriz-coluna'), data: 'Hoje' },
+      { imagem: foto('lugar-fabrica-tijolos'), data: 'Hoje' },
+    ],
+  },
+});
+
+const NOTAS = [
+  { titulo: 'não esquecer', previa: 'a chave fica embaixo do vaso azul', data: '02:10' },
+  { titulo: 'senhas', previa: 'banco: 0417 · e-mail: julia1987', data: 'Ontem' },
+  { titulo: 'Capela velha — horários', previa: 'o sino tocou 03:00, 03:00, 03:12 (?)', data: 'quarta-feira' },
+  { titulo: 'lista do mercado', previa: 'pão, leite, pilhas, vela, sal grosso', data: '10/03' },
+  { titulo: 'trabalho de história', previa: 'livro de registros da paróquia — SUMIU', data: '06/03' },
+];
+
+const notas = (tema, aberta = false) => ({
+  tipo: 'notas-app', pele: 'sistema', tema,
+  dados: {
+    notas: NOTAS,
+    ...(aberta ? { aberta: { titulo: 'não esquecer', data: '13 de março de 2024 às 02:10', texto: 'a chave fica embaixo do vaso azul, não no tapete.\n\nse eu não voltar até as 4, liga pra Rita. NÃO liga pro delegado.\n\no homem do poste não tem rosto. eu olhei três vezes.' } } : {}),
+  },
+});
+
+const comprovante = (tema, banco = 'Banco Aurora') => ({
+  tipo: 'comprovante', pele: 'banco', tema,
+  dados: {
+    banco, tipo: 'Transferência instantânea enviada', valor: 'R$ 4.800,00', data: '13 mar. 2024', hora: '02:14',
+    para: { nome: 'Carlos M. Marques ME', chave: '(21) 98417-0013', documento: '12.345.678/0001-99', instituicao: 'Cooperativa Vale do Rio' },
+    de: { nome: 'Júlia Andrade', documento: '417.239.885-10' },
+    descricao: 'último pagamento. depois disso, me deixa em paz',
+  },
+});
+
 const celulas = [
   ...['tucano', 'correio-azul', 'bolha', 'sms'].flatMap(p => ['claro', 'escuro'].map(t => [`${p} · ${t}`, conversa(p, t)])),
   ['tucano · grupo', grupo('tucano', 'claro')],
@@ -174,6 +268,18 @@ const celulas = [
   ['vila-mail · caixa escuro', caixa('vila-mail', 'escuro')],
   ['vila-mail · busca', caixa('vila-mail', 'claro', { busca: 'capela' })],
   ...['retrato', 'mural'].flatMap(p => ['claro', 'escuro'].map(t => [`${p} · ${t}`, post(p, t)])),
+  ['bloqueio · claro', bloqueio('claro')],
+  ['bloqueio · foto', bloqueio('escuro', { papelDeParede: foto('lugar-estrada-arvores') })],
+  ['chamadas · claro', chamadas('claro')],
+  ['chamadas · escuro', chamadas('escuro')],
+  ['localizacao · claro', localizacao('claro')],
+  ['localizacao · escuro', localizacao('escuro')],
+  ['galeria · claro', galeria('claro')],
+  ['galeria · excluídos', galeria('escuro', 'Excluídos recentemente')],
+  ['notas · lista', notas('claro')],
+  ['notas · aberta', notas('escuro', true)],
+  ['comprovante · claro', comprovante('claro')],
+  ['comprovante · escuro', comprovante('escuro', 'Banco do Vale')],
 ];
 
 const documento = (nome, tela, altura = 1440, largura = 720, fundo = '#00000000') => {
@@ -226,6 +332,24 @@ try {
     ['email-impresso', emailCorrente('impresso', 'claro'), 1240, 1754, '#ffffff'],
   ]) {
     const { url } = await render(documento(nome, tela, h, w, fundo), 1);
+    await fs.writeFile(path.join(refDir, `telas-detalhe-${nome}.png`), Buffer.from(url.split(',')[1], 'base64'));
+  }
+
+  // T7: o celular além do chat
+  for (const [nome, tela, w, h] of [
+    ['bloqueio', bloqueio('claro'), 720, 1440],
+    ['bloqueio-foto', bloqueio('escuro', { papelDeParede: foto('lugar-estrada-arvores') }), 720, 1440],
+    ['chamadas', chamadas('claro'), 720, 1440],
+    ['localizacao', localizacao('claro'), 720, 1440],
+    ['localizacao-escuro', localizacao('escuro'), 720, 1440],
+    ['galeria', galeria('claro'), 720, 1440],
+    ['galeria-excluidos', galeria('escuro', 'Excluídos recentemente'), 720, 1440],
+    ['notas', notas('claro'), 720, 1440],
+    ['notas-aberta', notas('claro', true), 720, 1440],
+    ['notas-tablet', notas('escuro', true), 1600, 1100],
+    ['comprovante', comprovante('claro'), 720, 1440],
+  ]) {
+    const { url } = await render(documento(nome, tela, h, w), 1);
     await fs.writeFile(path.join(refDir, `telas-detalhe-${nome}.png`), Buffer.from(url.split(',')[1], 'base64'));
   }
 

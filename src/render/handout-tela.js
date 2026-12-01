@@ -208,6 +208,21 @@ function pintarRet(ctx, p, encaixe, u) {
     tracarRet(ctx, x, y, w, h, cantos);
     ctx.fill();
   }
+  if (p.gradiente?.cores?.length > 1) {
+    // degradê linear pelo ângulo (0 = de cima para baixo, 90 = da esquerda para a direita)
+    const a = ((p.gradiente.angulo ?? 0) * Math.PI) / 180;
+    const dx = Math.sin(a);
+    const dy = Math.cos(a);
+    const meio = (Math.abs(dx) * w + Math.abs(dy) * h) / 2;
+    const cx = x + w / 2;
+    const cy = y + h / 2;
+    const g = ctx.createLinearGradient(cx - dx * meio, cy - dy * meio, cx + dx * meio, cy + dy * meio);
+    const n = p.gradiente.cores.length;
+    p.gradiente.cores.forEach((cor, i) => g.addColorStop(i / (n - 1), cor));
+    ctx.fillStyle = g;
+    tracarRet(ctx, x, y, w, h, cantos);
+    ctx.fill();
+  }
   if (p.padrao) pintarPadrao(ctx, { ...p, x, y, w, h }, u);
   if (p.traco && (p.larguraTraco ?? 1) > 0) {
     ctx.strokeStyle = p.traco;
@@ -230,11 +245,25 @@ function path2d(d) {
   return p;
 }
 
+/** Caminho em coordenadas absolutas: preenchido (rabinho do balão) e/ou traçado (trajeto no mapa). */
 function pintarCaminho(ctx, p) {
   const caminho = path2d(p.d);
-  if (!caminho || !p.preenche) return;
-  ctx.fillStyle = p.preenche;
-  ctx.fill(caminho);
+  if (!caminho || (!p.preenche && !p.traco)) return;
+  ctx.save();
+  if (p.opacidade !== undefined) ctx.globalAlpha *= p.opacidade;
+  if (p.preenche) {
+    ctx.fillStyle = p.preenche;
+    ctx.fill(caminho);
+  }
+  if (p.traco) {
+    ctx.strokeStyle = p.traco;
+    ctx.lineWidth = p.larguraTraco ?? 1;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (p.tracejado) ctx.setLineDash(p.tracejado);
+    ctx.stroke(caminho);
+  }
+  ctx.restore();
 }
 
 function pintarIcone(ctx, p) {
@@ -262,6 +291,12 @@ function pintarTexto(ctx, p) {
   ctx.save();
   ctx.font = fonteCss(p.fonte, p.tamanho, p.peso, p.italico);
   ctx.fillStyle = p.cor;
+  if (p.sombra) {
+    // texto claro sobre foto (relógio do bloqueio): um halo escuro e macio, como o sistema faz
+    ctx.shadowColor = p.sombra;
+    ctx.shadowBlur = p.tamanho * 0.22;
+    ctx.shadowOffsetY = p.tamanho * 0.02;
+  }
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
   for (const l of p.linhas) ctx.fillText(l.texto, p.x + l.x, p.y + l.y);
@@ -272,6 +307,7 @@ function pintarTexto(ctx, p) {
 function pintarVazio(ctx, p, u) {
   if (!p.preenche) return;
   ctx.save();
+  if (p.opacidade !== undefined) ctx.globalAlpha *= p.opacidade;
   ctx.fillStyle = p.preenche;
   tracarRet(ctx, p.x, p.y, p.w, p.h, cantosDe(p, p.w, p.h));
   ctx.fill();
@@ -294,6 +330,13 @@ function pintarImagem(ctx, p, imagens, faltando, u) {
   }
   const iw = img.width;
   const ih = img.height;
+  ctx.save();
+  if (p.opacidade !== undefined) ctx.globalAlpha *= p.opacidade;
+  pintarImagemCarregada(ctx, p, img, iw, ih);
+  ctx.restore();
+}
+
+function pintarImagemCarregada(ctx, p, img, iw, ih) {
   if (p.ajuste === 'conter') {
     // figurinha: a imagem inteira, centrada, sem recorte (como `object-fit: contain`)
     const k = Math.min(p.w / iw, p.h / ih);
