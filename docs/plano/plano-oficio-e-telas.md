@@ -558,7 +558,7 @@ Quatro conjuntos novos (formato `CONJUNTOS` em `modelos/conjuntos.js`), cada um 
 
 Os arquivos do guia e do catálogo vivem no **Atlas** (`Atlas/docs/assistente/guia/`, `Atlas/scripts/ponte/catalogo-base.json`, `mcp.ts`). O commit vai para o repositório do Atlas, com o estilo dele.
 
-### G1 — Ofício de handout (primeira versão)  ⬜
+### G1 — Ofício de handout (primeira versão)  ✅
 Objetivo: o assistente para de fazer documentos genéricos já com o que existe hoje.
 Depende de: D1.
 Arquivos: criar `Atlas/docs/assistente/guia/oficio-de-documentos.md` (`> resumo:`); mudar `documentos-fichas-trilha.md` (apontar para ela) e `nucleo.md` (incluir na lista de seções).
@@ -574,6 +574,7 @@ Conteúdo, curto e prático:
 9. **Antes de entregar,** confira: tem nome, data e lugar? Tem algo que o jogador vai querer reler? Parece com o último documento que você fez? Se sim, troque o suporte.
 Pronto quando: o `plataforma_guia` lista a seção, e um teste do Atlas que lê o guia (`ponte-presets.test.ts` ou o equivalente que valida o guia) passa.
 Commit (Atlas): `(docs) assistant guide on crafting handouts`
+Nota: a seção também entrou em `LEIAME.md` e `instrucoes.md` do assistente. `npm test` do Atlas tem 2 falhas de mapas de exemplo (Fase 10), alheias a esta ficha; o `nucleo.md` ficou com 5,2 KB (limite 6 KB).
 
 ### G2 — Ferramentas e descrições atualizadas  ⬜
 Objetivo: o catálogo e o guia descrevem as ferramentas novas (D, R, T) com exemplos.
@@ -612,5 +613,5 @@ Commit (Atlas): `(docs) assistant catalog and guide for finishing, marks and scr
 - **T1:** ~~a camada `tela` ainda não aparece no render, nas miniaturas~~ (resolvido na T3); falta o painel de propriedades (T9). Os limites são por lista (80 mensagens, 120 linhas de terminal ou IRC, 60 itens nas demais), sem teto de texto somado na tela.
 - **T4:** o moiré, o reflexo e o dedo cobrem a caixa inteira do efeito, não só a tela; para fotografar só o aparelho, a caixa do efeito precisa ser menor. Durante o arraste de uma camada abaixo de uma `foto-de-tela`, o palco redesenha tudo (sem cache de cima), como já faz com os cortes. O celular de teclas e o pager ainda mostram a tela comum, porque `sms-retro` e `pager` só serão desenhados na T8.
 - **T5:** a foto é sempre 4:3 (a diagramação não conhece a proporção da imagem, que só o render carrega). Não há barra "N mensagens não lidas" no meio da conversa (o `naoLidas` é só o contador da barra). A onda do áudio não mostra a parte já ouvida.
-- **T3:** o desenho só existe para conversa, e-mail (leitura) e post; Fórum Aurora e Navegador têm só paleta. A figurinha é a imagem inteira, sem recorte do fundo. A medida do negrito vem do canvas, mas os testes seguem com a aproximação.
 - **T6:** a caixa de entrada na pele `impresso` usa a lista do celular, sem cabeçalho nem rodapé de impressão. O rótulo da caixa é texto livre e sempre cinza (sem cor por rótulo). A lateral do desktop mostra as pastas que couberem, sem rolagem nem "Mais". A corrente impressa sai como uma só mensagem com as anteriores citadas, não como "N mensagens" em blocos separados.
+- **T3:** o desenho só existe para conversa, e-mail (leitura) e post; Fórum Aurora e Navegador têm só paleta. A figurinha é a imagem inteira, sem recorte do fundo. A medida do negrito vem do canvas, mas os testes seguem com a aproximação.
