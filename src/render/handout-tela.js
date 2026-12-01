@@ -6,18 +6,40 @@
  * que o `renderHandout` carrega antes (ver `TELA_FONTES`).
  */
 import { diagramarTela } from '../domain/telas/diagramar.js';
-import { FONTE_UI } from '../domain/telas/peles.js';
+import { FONTE_UI, FONTE_MONO, FONTE_PIXEL, FONTE_TITULO, FONTE_SERIFA } from '../domain/telas/peles.js';
 import { ICONES, ICONE_GRADE } from '../domain/telas/icones.js';
 import { createOffscreenCanvas } from './offscreen.js';
 
 /** A família real da fonte lógica de interface, com as reservas do sistema. */
 const PILHA_UI = '"Inter", "Noto Sans", "Roboto", "Segoe UI", system-ui, sans-serif';
-const PILHAS = { [FONTE_UI]: PILHA_UI };
+const PILHAS = {
+  [FONTE_UI]: PILHA_UI,
+  [FONTE_MONO]: '"Share Tech Mono", "Cutive Mono", ui-monospace, monospace',
+  [FONTE_PIXEL]: '"VT323", ui-monospace, monospace',
+  [FONTE_TITULO]: '"Playfair Display", Georgia, serif',
+  [FONTE_SERIFA]: '"Libre Baskerville", Georgia, serif',
+};
 
-/** Fontes da casa que a tela usa; o `renderHandout` as carrega como as das camadas de texto. */
-export const TELA_FONTES = Object.freeze([
-  { family: 'Inter', library: 'casa-font-inter-regular', weight: '100 900', italic: false },
-]);
+const F = {
+  ui: { family: 'Inter', library: 'casa-font-inter-regular', weight: '100 900', italic: false },
+  mono: { family: 'Share Tech Mono', library: 'casa-font-sharetechmono-regular', weight: 400, italic: false },
+  pixel: { family: 'VT323', library: 'casa-font-vt323-regular', weight: 400, italic: false },
+  titulo: { family: 'Playfair Display', library: 'casa-font-playfairdisplay-regular', weight: '400 900', italic: false },
+  serifa: { family: 'Libre Baskerville', library: 'casa-font-librebaskerville-regular', weight: '400 700', italic: false },
+};
+
+/** Fontes da casa que as telas usam; o `renderHandout` as carrega como as das camadas de texto. */
+export const TELA_FONTES = Object.freeze(Object.values(F));
+
+/** As fontes que uma tela precisa: a de interface sempre, e as próprias do tipo (pixel, mono, serifa). */
+export function fontesDaTela(tela) {
+  switch (tela?.tipo) {
+    case 'noticia-web': return [F.ui, F.titulo, F.serifa];
+    case 'sms-retro': case 'pager': case 'terminal': case 'cctv': return [F.ui, F.pixel];
+    case 'irc': return [F.ui, F.mono];
+    default: return [F.ui];
+  }
+}
 
 const fonteCss = (fonte, px, peso = 400, italico = false) => `${italico ? 'italic ' : ''}${peso} ${px}px ${PILHAS[fonte] ?? PILHA_UI}`;
 
@@ -28,13 +50,16 @@ const medidas = new Map();
 const MAX_MEDIDAS = 6000;
 
 /** `medir(texto, px, peso)` pelo canvas; em Node sem canvas, a aproximação da largura média da letra. */
-function medirCanvas(texto, px, peso = 400) {
+// sem valores padrão na assinatura: `medir.length` diz à diagramação que esta medida sabe o peso e a fonte
+function medirCanvas(texto, px, pesoDado, fonteDada) {
+  const peso = pesoDado ?? 400;
+  const fonte = fonteDada ?? FONTE_UI;
   if (medidor === null) medidor = createOffscreenCanvas(1, 1)?.getContext('2d') ?? false;
   if (!medidor) return String(texto).length * px * (peso >= 600 ? 0.56 : 0.52);
-  const chave = `${peso}|${px}|${texto}`;
+  const chave = `${fonte}|${peso}|${px}|${texto}`;
   let w = medidas.get(chave);
   if (w === undefined) {
-    medidor.font = fonteCss(FONTE_UI, px, peso);
+    medidor.font = fonteCss(fonte, px, peso);
     w = medidor.measureText(String(texto)).width;
     if (medidas.size >= MAX_MEDIDAS) medidas.clear();
     medidas.set(chave, w);
@@ -169,6 +194,24 @@ function pintarPadrao(ctx, p, u) {
     ruas(4, 3, false);
     ruas(2, 9, true);
     ruas(1, 9, false);
+  } else if (p.padrao === 'linhas') {
+    // linhas de varredura de tubo: uma faixa escura a cada `passo`
+    const passo = Math.max(2, p.passo ?? 4 * u);
+    const esp = Math.max(1, passo * 0.45);
+    for (let yy = p.y; yy < p.y + p.h; yy += passo) ctx.fillRect(p.x, yy, p.w, esp);
+  } else if (p.padrao === 'lcd') {
+    // a grade entre os pontos do cristal líquido: frestas claras e finas nas duas direções
+    const passo = Math.max(2, p.passo ?? 6 * u);
+    const esp = Math.max(0.5, passo * 0.14);
+    for (let yy = p.y; yy < p.y + p.h; yy += passo) ctx.fillRect(p.x, yy, p.w, esp);
+    for (let xx = p.x; xx < p.x + p.w; xx += passo) ctx.fillRect(xx, p.y, esp, p.h);
+  } else if (p.padrao === 'ruido') {
+    // granulado de vídeo: pontos claros espalhados pela semente
+    let semente = ((p.semente ?? 3) % 2147483646) + 1;
+    const rnd = () => { semente = (semente * 16807) % 2147483647; return semente / 2147483647; };
+    const passo = Math.max(1, p.passo ?? 2 * u);
+    const n = Math.min(60000, Math.round((p.w * p.h) / (passo * passo * 6)));
+    for (let i = 0; i < n; i++) ctx.fillRect(p.x + rnd() * p.w, p.y + rnd() * p.h, passo, passo * (0.5 + rnd()));
   } else if (p.padrao === 'losangos') {
     const passo = 44 * u;
     const r = 4.5 * u;
@@ -209,14 +252,20 @@ function pintarRet(ctx, p, encaixe, u) {
     ctx.fill();
   }
   if (p.gradiente?.cores?.length > 1) {
-    // degradê linear pelo ângulo (0 = de cima para baixo, 90 = da esquerda para a direita)
-    const a = ((p.gradiente.angulo ?? 0) * Math.PI) / 180;
-    const dx = Math.sin(a);
-    const dy = Math.cos(a);
-    const meio = (Math.abs(dx) * w + Math.abs(dy) * h) / 2;
     const cx = x + w / 2;
     const cy = y + h / 2;
-    const g = ctx.createLinearGradient(cx - dx * meio, cy - dy * meio, cx + dx * meio, cy + dy * meio);
+    let g;
+    if (p.gradiente.tipo === 'radial') {
+      // do centro até os cantos (vinheta, luz do visor, brilho do vidro)
+      g = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.hypot(w, h) / 2);
+    } else {
+      // degradê linear pelo ângulo (0 = de cima para baixo, 90 = da esquerda para a direita)
+      const a = ((p.gradiente.angulo ?? 0) * Math.PI) / 180;
+      const dx = Math.sin(a);
+      const dy = Math.cos(a);
+      const meio = (Math.abs(dx) * w + Math.abs(dy) * h) / 2;
+      g = ctx.createLinearGradient(cx - dx * meio, cy - dy * meio, cx + dx * meio, cy + dy * meio);
+    }
     const n = p.gradiente.cores.length;
     p.gradiente.cores.forEach((cor, i) => g.addColorStop(i / (n - 1), cor));
     ctx.fillStyle = g;
@@ -299,6 +348,16 @@ function pintarTexto(ctx, p) {
   }
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
+  if (p.contorno) {
+    // texto queimado na imagem (câmera): contorno escuro por baixo do preenchimento
+    ctx.save();
+    ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = p.contorno.cor;
+    ctx.lineWidth = p.contorno.largura;
+    ctx.lineJoin = 'round';
+    for (const l of p.linhas) ctx.strokeText(l.texto, p.x + l.x, p.y + l.y);
+    ctx.restore();
+  }
   for (const l of p.linhas) ctx.fillText(l.texto, p.x + l.x, p.y + l.y);
   ctx.restore();
 }
@@ -332,8 +391,70 @@ function pintarImagem(ctx, p, imagens, faltando, u) {
   const ih = img.height;
   ctx.save();
   if (p.opacidade !== undefined) ctx.globalAlpha *= p.opacidade;
-  pintarImagemCarregada(ctx, p, img, iw, ih);
+  const filtrada = p.filtro ? imagemFiltrada(ctx, p, img, iw, ih) : null;
+  if (filtrada) ctx.drawImage(filtrada, p.x, p.y, p.w, p.h);
+  else pintarImagemCarregada(ctx, p, img, iw, ih);
   ctx.restore();
+}
+
+const filtradas = new Map();
+
+/**
+ * A foto lavada da câmera de segurança: recortada como `cover`, reduzida (`resolucao`), em cinza com um tom,
+ * contraste, brilho e ruído pela semente. Feita uma vez por tamanho de saída e guardada.
+ */
+function imagemFiltrada(ctx, p, img, iw, ih) {
+  const t = ctx.getTransform?.();
+  const escala = t ? Math.hypot(t.a, t.b) : 1;
+  const W = Math.max(1, Math.round(p.w * escala));
+  const H = Math.max(1, Math.round(p.h * escala));
+  const f = p.filtro;
+  const chave = `${img.width}x${img.height}|${W}x${H}|${JSON.stringify(f)}`;
+  let saida = filtradas.get(chave);
+  if (saida) return saida;
+  const r = Math.max(0.05, Math.min(1, f.resolucao ?? 1));
+  const pw = Math.max(1, Math.round(W * r));
+  const ph = Math.max(1, Math.round(H * r));
+  const pequeno = createOffscreenCanvas(pw, ph);
+  const pc = pequeno?.getContext('2d', { willReadFrequently: true });
+  if (!pc) return null;
+  const k = Math.max(pw / iw, ph / ih);
+  const sw = pw / k;
+  const sh = ph / k;
+  pc.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, pw, ph);
+  let dados;
+  try {
+    dados = pc.getImageData(0, 0, pw, ph);
+  } catch {
+    return null; // imagem de outra origem: desenha sem o filtro
+  }
+  const d = dados.data;
+  const tom = /^#[0-9a-f]{6}$/i.test(f.tom ?? '') ? [1, 3, 5].map(i => parseInt(f.tom.slice(i, i + 2), 16) / 255) : [1, 1, 1];
+  const contraste = f.contraste ?? 1;
+  const brilho = f.brilho ?? 1;
+  const ruido = f.ruido ?? 0;
+  const cinza = f.cinza ?? 0;
+  let semente = ((f.semente ?? 7) % 2147483646) + 1;
+  const rnd = () => { semente = (semente * 16807) % 2147483647; return semente / 2147483647; };
+  for (let i = 0; i < d.length; i += 4) {
+    const l = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+    const n = (rnd() - 0.5) * ruido;
+    for (let ch = 0; ch < 3; ch++) {
+      const base = (d[i + ch] / 255) * (1 - cinza) + l * cinza * tom[ch];
+      const v = ((base - 0.5) * contraste + 0.5) * brilho + n;
+      d[i + ch] = Math.max(0, Math.min(255, v * 255));
+    }
+  }
+  pc.putImageData(dados, 0, 0);
+  saida = createOffscreenCanvas(W, H);
+  const sc = saida?.getContext('2d');
+  if (!sc) return null;
+  sc.imageSmoothingEnabled = true;
+  sc.imageSmoothingQuality = 'low';
+  sc.drawImage(pequeno, 0, 0, W, H);
+  if (filtradas.size > 12) filtradas.clear();
+  filtradas.set(chave, saida);
+  return saida;
 }
 
 function pintarImagemCarregada(ctx, p, img, iw, ih) {

@@ -9,6 +9,11 @@ import { TELA_PELES } from './esquema.js';
 
 /** Fonte lógica da interface; o render (T3) a resolve para uma família real da casa. */
 export const FONTE_UI = 'tela-ui';
+/** Fontes lógicas das telas web e retrô (T8): o render as resolve para fontes livres da casa. */
+export const FONTE_MONO = 'tela-mono';
+export const FONTE_PIXEL = 'tela-pixel';
+export const FONTE_TITULO = 'tela-titulo';
+export const FONTE_SERIFA = 'tela-serifa';
 
 const METRICAS_MENSAGEIRO = {
   fonte: FONTE_UI,
@@ -98,11 +103,11 @@ const FAMILIAS = {
     alturaTopo: 104,
     claro: {
       fundo: '#ffffff', topo: '#ffffff', textoTopo: '#1b1b1b', texto: '#1b1b1b', suave: '#737373', linha: '#e6e6e6',
-      avatar: '#c9a27a', textoAvatar: '#ffffff', destaque: '#d6336c', foto: '#d9d9d9', icone: '#1b1b1b',
+      avatar: '#c9a27a', textoAvatar: '#ffffff', destaque: '#d6336c', foto: '#d9d9d9', icone: '#1b1b1b', botao: '#efefef', textoBotao: '#1b1b1b', campo: '#f2f2f2',
     },
     escuro: {
       fundo: '#101010', topo: '#181818', textoTopo: '#f2f2f2', texto: '#f2f2f2', suave: '#9a9a9a', linha: '#2a2a2a',
-      avatar: '#8c6a47', textoAvatar: '#ffffff', destaque: '#f06595', foto: '#2b2b2b', icone: '#f2f2f2',
+      avatar: '#8c6a47', textoAvatar: '#ffffff', destaque: '#f06595', foto: '#2b2b2b', icone: '#f2f2f2', botao: '#262626', textoBotao: '#f2f2f2', campo: '#1f1f1f',
     },
   },
   forum: {
@@ -136,10 +141,14 @@ const FAMILIAS = {
     claro: {
       fundo: '#ffffff', topo: '#f1f3f4', textoTopo: '#202124', texto: '#202124', suave: '#5f6368', linha: '#dadce0',
       barra: '#ffffff', textoBarra: '#3c4043', link: '#1a0dab', visitado: '#681da8', url: '#188038', destaque: '#d93025', icone: '#5f6368',
+      abas: '#e3e5e8', abaAtiva: '#ffffff', campo: '#eef0f2', cartao: '#ffffff', fundoPagina: '#f6f7f9', faixa: '#f3f3f1',
+      cookies: '#ffffff', textoCookies: '#202124', sombra: 'rgba(0, 0, 0, 0.16)', anuncio: '#f4f2ec', textoAnuncio: '#6b6558', selo: '#e8eaed',
     },
     escuro: {
       fundo: '#202124', topo: '#35363a', textoTopo: '#e8eaed', texto: '#e8eaed', suave: '#9aa0a6', linha: '#3c4043',
       barra: '#202124', textoBarra: '#e8eaed', link: '#8ab4f8', visitado: '#c58af9', url: '#81c995', destaque: '#f28b82', icone: '#9aa0a6',
+      abas: '#1b1c1e', abaAtiva: '#35363a', campo: '#2a2b2e', cartao: '#292a2d', fundoPagina: '#18191b', faixa: '#26272a',
+      cookies: '#2a2b2e', textoCookies: '#e8eaed', sombra: 'rgba(0, 0, 0, 0.5)', anuncio: '#2c2a25', textoAnuncio: '#b5ad9c', selo: '#3c4043',
     },
   },
   /** O próprio celular (T7): bloqueio, chamadas, linha do tempo, galeria e notas. */
@@ -177,6 +186,48 @@ const FAMILIAS = {
     escuro: {
       fundo: '#0f1114', cartao: '#1a1d22', texto: '#eef0f3', suave: '#9aa1ad', linha: '#2b3038', sucesso: '#3fcf86', textoMarca: '#ffffff', icone: '#c3c8d1',
     },
+  },
+  /**
+   * Retrô (T8): o celular de teclas e o pager (cristal líquido), o cliente de IRC e as janelas dos anos 90.
+   * As cores de cada aparelho vivem com prefixo (`lcd*`, `irc*`, `jan*`); o tema escuro apaga a luz do visor,
+   * escurece o cliente de IRC e troca o esquema de cores das janelas.
+   */
+  retro: {
+    fonte: FONTE_PIXEL,
+    tamanho: 64,
+    alturaLinha: 1.0,
+    margem: 24,
+    alturaStatus: 0,
+    claro: {
+      fundo: '#a9c48e', lcd: '#a9c48e', lcdCentro: '#bcd6a0', lcdTinta: '#1c2716', lcdGrade: 'rgba(255, 255, 255, 0.22)', lcdFantasma: 'rgba(28, 39, 22, 0.06)',
+      ircFundo: '#ffffff', ircTexto: '#141414', ircSuave: '#7a7a7a', ircPainel: '#ececec', ircLinha: '#b9b9b9', ircAcao: '#9a1d9a', ircEntrada: '#16801c', ircSaida: '#a01818', ircTopo: '#dcdcdc', ircSelecao: '#2b4f8c', ircTextoSelecao: '#ffffff', ircOp: '#a01818',
+      janDesktop: '#2f7473', janFace: '#c4c4c0', janLuz: '#ffffff', janSombra: '#808080', janEscura: '#1a1a1a', janTitulo: ['#14306e', '#5b88c4'], janTituloInativo: ['#7d7d7d', '#b8b8b8'], janTextoTitulo: '#ffffff', janTexto: '#111111', janCampo: '#ffffff', janSelecao: '#14306e', janTextoSelecao: '#ffffff', janBarra: '#c4c4c0',
+    },
+    escuro: {
+      fundo: '#7f8a77', lcd: '#7f8a77', lcdCentro: '#8a957f', lcdTinta: '#252b21', lcdGrade: 'rgba(255, 255, 255, 0.12)', lcdFantasma: 'rgba(37, 43, 33, 0.05)',
+      ircFundo: '#0d0d0f', ircTexto: '#d6d6d6', ircSuave: '#7c7c84', ircPainel: '#17171b', ircLinha: '#2c2c33', ircAcao: '#d78bd7', ircEntrada: '#6fcf6f', ircSaida: '#ef7a7a', ircTopo: '#1d1d22', ircSelecao: '#3b5c99', ircTextoSelecao: '#ffffff', ircOp: '#ef7a7a',
+      janDesktop: '#25313b', janFace: '#8f9ba3', janLuz: '#c9d2d8', janSombra: '#4e585f', janEscura: '#14181b', janTitulo: ['#283a4c', '#6e879c'], janTituloInativo: ['#5d666d', '#88929a'], janTextoTitulo: '#f2f4f6', janTexto: '#0e1215', janCampo: '#d9dfe3', janSelecao: '#283a4c', janTextoSelecao: '#ffffff', janBarra: '#8f9ba3',
+    },
+  },
+  /** Terminal de fósforo: a cor vem de `dados.fosforo`; o tema escuro só apaga o brilho do vidro. */
+  terminal: {
+    fonte: FONTE_PIXEL,
+    tamanho: 38,
+    alturaLinha: 1.08,
+    margem: 34,
+    alturaStatus: 0,
+    claro: { fundo: '#060a07', vidro: 0.16, linhas: 'rgba(0, 0, 0, 0.32)' },
+    escuro: { fundo: '#030504', vidro: 0.07, linhas: 'rgba(0, 0, 0, 0.42)' },
+  },
+  /** Câmera de segurança: imagem lavada, ruído e o texto da gravação queimado por cima. */
+  cctv: {
+    fonte: FONTE_PIXEL,
+    tamanho: 46,
+    alturaLinha: 1.05,
+    margem: 30,
+    alturaStatus: 0,
+    claro: { fundo: '#101211', texto: '#f4f4ee', contorno: 'rgba(0, 0, 0, 0.85)', gravando: '#ff3326', tom: '#d9e6dc', linhas: 'rgba(0, 0, 0, 0.22)' },
+    escuro: { fundo: '#060707', texto: '#f4f4ee', contorno: 'rgba(0, 0, 0, 0.85)', gravando: '#ff3326', tom: '#b8c9d9', linhas: 'rgba(0, 0, 0, 0.3)' },
   },
   neutra: {
     fonte: FONTE_UI,
@@ -276,7 +327,19 @@ const FAMILIA_DA_PELE = {
   navegador: 'navegador',
   sistema: 'sistema',
   banco: 'banco',
+  retro: 'retro',
+  terminal: 'terminal',
+  cctv: 'cctv',
 };
+
+/** Cores de marca dos sites fictícios (jornais, buscadores); o nome escolhe uma, sempre a mesma. */
+export const CORES_MARCA = Object.freeze(['#b3121f', '#0b3d91', '#1f5f3f', '#6b2c91', '#b8580a', '#1d1d1d', '#00707a', '#8a1538']);
+
+export function corDaMarca(nome, paleta = CORES_MARCA) {
+  let h = 0;
+  for (const ch of String(nome ?? '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return paleta[h % paleta.length];
+}
 
 /** Cores de marca dos bancos fictícios; o nome escolhe uma, sempre a mesma. */
 export const CORES_BANCO = Object.freeze(['#0d5c63', '#7a2e3a', '#1f4e9c', '#2f6b3a', '#4a3a8c', '#8a5a14']);

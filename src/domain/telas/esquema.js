@@ -61,6 +61,7 @@ const pessoa = (opts) => obj({ nome: nome({ obrig: true, padrao: 'Remetente' }),
 
 /** `auto`: desktop quando a tela tem 1000 pt ou mais de largura (na escala dela); celular abaixo disso. */
 const FORMATO_EMAIL = escolha(['auto', 'celular', 'desktop'], 'auto');
+const FORMATO_WEB = FORMATO_EMAIL;
 
 const ESTADOS = ['enviando', 'enviada', 'entregue', 'lida'];
 const TIPOS_MENSAGEM = ['texto', 'audio', 'foto', 'apagada', 'sistema', 'chamada-perdida', 'localizacao', 'link', 'figurinha'];
@@ -226,10 +227,12 @@ export const TELA_ESQUEMAS = Object.freeze({
       usuario: texto(L.nome),
       bio: texto(300),
       avatar: imagem(),
+      verificado: bool(false),
+      link: texto(L.curto),
       seguidores: num(0, 1e10, { inteiro: true }),
       seguindo: num(0, 1e10, { inteiro: true }),
       publicacoes: num(0, 1e7, { inteiro: true }),
-      fotos: lista(imagem(), 12),
+      fotos: lista(imagem(), 30),
     },
   },
   comentarios: {
@@ -256,6 +259,7 @@ export const TELA_ESQUEMAS = Object.freeze({
       comentarios: lista(comentario, 20),
       cookies: bool(false),
       anuncio: bool(false),
+      formato: FORMATO_WEB,
     },
   },
   forum: {
@@ -282,13 +286,16 @@ export const TELA_ESQUEMAS = Object.freeze({
       termo: texto(200, { obrig: true, padrao: '' }),
       resultados: lista(obj({ titulo: texto(200, { obrig: true }), url: texto(300), trecho: texto(400) }), 20),
       sugestoes: textos(10),
+      formato: FORMATO_WEB,
     },
   },
   historico: {
     pele: 'navegador',
     dados: {
       data: texto(60),
-      entradas: lista(obj({ hora: texto(20, { obrig: true }), titulo: texto(200, { obrig: true }), url: texto(300) }), L.itens),
+      /** `data` da entrada abre uma seção nova (como "Ontem"); sem ela, vale a `data` da página. */
+      entradas: lista(obj({ hora: texto(20, { obrig: true }), titulo: texto(200, { obrig: true }), url: texto(300), data: texto(60) }), L.itens),
+      formato: FORMATO_WEB,
     },
   },
   localizacao: {

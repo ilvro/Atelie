@@ -4,7 +4,7 @@ import { drawTextLayer } from './handout-text.js';
 import { drawEffect, drawCutMask, getEffectCanvas, createRng, EFEITOS_DE_COMPOSICAO } from './handout-effects.js';
 import { fotografarTela } from './efeitos-tela.js';
 import { drawPathShape } from './handout-path.js';
-import { drawTelaLayer, imagensParaCarregar, limparMedidasTela, TELA_FONTES } from './handout-tela.js';
+import { drawTelaLayer, imagensParaCarregar, limparMedidasTela, TELA_FONTES, fontesDaTela } from './handout-tela.js';
 
 export const visibleIn = (layer, light) => layer.visible && (layer.light === 'both' || layer.light === light);
 
@@ -396,7 +396,7 @@ export function fontsOf(handout, light = 'normal') {
   for (const layer of handout.layers ?? []) {
     if (!visibleIn(layer, light)) continue;
     if (layer.kind === 'text') add(layer.text?.font);
-    if (layer.kind === 'tela') TELA_FONTES.forEach(add);
+    if (layer.kind === 'tela') fontesDaTela(layer.tela).forEach(add);
   }
   return out;
 }
@@ -412,7 +412,8 @@ export function imagesOf(handout, light = 'normal') {
   return out;
 }
 
-let telaFontsReady = false;
+/** Fontes de tela já carregadas: a primeira vez de cada uma limpa as medidas feitas com a reserva. */
+const telaFontsReady = new Set();
 
 function applyAdjustment(sourceCanvas, targetCtx, adjust, scale, opacity = 1) {
   const pw = sourceCanvas.width;
@@ -661,8 +662,9 @@ export async function renderHandout(
 
   await Promise.all([...imagePromises, ...fontPromises]);
   // a tela mediu com a fonte de reserva enquanto a de interface não tinha chegado: mede de novo
-  if (!telaFontsReady && fonts.some(f => TELA_FONTES.includes(f))) {
-    telaFontsReady = true;
+  const novasDeTela = fonts.filter(f => TELA_FONTES.includes(f) && !telaFontsReady.has(f));
+  if (novasDeTela.length) {
+    novasDeTela.forEach(f => telaFontsReady.add(f));
     limparMedidasTela();
   }
 

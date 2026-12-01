@@ -2151,3 +2151,11 @@ O Ateliê agora fala o barramento da plataforma da mesa (`Atlas/docs/PLATAFORMA.
 - Peles `sistema` e `banco`; o render ganhou degradê, traço tracejado, opacidade na imagem e sombra no texto; 23 ícones novos.
 - Validação: `npm test` 455 passando (`tests/telas-celular.test.js`, 8 casos). Folha `docs/referencias/telas-detalhe-{bloqueio,chamadas,localizacao,galeria,notas,comprovante}*.png` (`node scripts/colecao/folha-telas.js`, depois de `npm run build`).
 - Pendência: revisão pelo usuário. Limites na seção de limites do plano.
+
+### T8, web, social e retrô
+- `src/domain/telas/web.js`: notícia num portal fictício (cabeçalho da marca, seções, manchete em serifa, linha fina, foto com legenda, corpo em serifa, publicidade, "Leia também"/"Mais lidas", comentários e faixa de cookies), resultados do buscador Farol (termo em negrito no trecho, pesquisas relacionadas), histórico do navegador por dia e o tópico do Fórum Aurora (coluna do autor, citação, assinatura, "editado pela última vez"). Notícia, busca e histórico com moldura de navegador de celular ou de desktop.
+- `src/domain/telas/social.js`: perfil no Retrato (anel, números, grade) e no Mural (capa, abas, mídia); comentários com respostas recuadas e a caixa de escrever.
+- `src/domain/telas/retro.js`: SMS do celular de teclas e pager em cristal líquido (ícones em pontos, fonte de pixels), canal de IRC, terminal de fósforo (verde, âmbar, branco), janela dos anos 90 (erro, aviso, explorador com arquivo corrompido) e câmera de segurança (foto lavada, ruído, REC, data e hora queimadas).
+- Render: fontes mono, pixel e serifas da casa por tipo de tela; degradê radial, linhas de varredura, grade de LCD, ruído, contorno no texto e filtro de imagem. A medida do canvas passa a considerar peso e fonte em todas as telas.
+- Validação: `npm test` 467 passando (`tests/telas-web-retro.test.js`, 12 casos). Folha `docs/referencias/telas-detalhe-*.png` (`node scripts/colecao/folha-telas.js`, depois de `npm run build`).
+- Pendência: revisão pelo usuário. `lista-conversas` ainda sem desenho; limites na seção do plano.

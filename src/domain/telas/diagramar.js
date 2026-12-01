@@ -28,11 +28,16 @@ import {
 } from './base.js';
 import { diagramarEmailLeitura, diagramarEmailCaixa } from './email.js';
 import { diagramarBloqueio, diagramarChamadas, diagramarLocalizacao, diagramarGaleria, diagramarNotas, diagramarComprovante } from './celular.js';
+import { diagramarNoticia, diagramarBusca, diagramarHistorico, diagramarForum } from './web.js';
+import { diagramarPerfil, diagramarComentarios } from './social.js';
+import { diagramarSmsRetro, diagramarPager, diagramarIrc, diagramarTerminal, diagramarJanelaRetro, diagramarCctv } from './retro.js';
 
 /** Tipos com diagramação pronta. Os outros devolvem só o fundo (`suportado: false`) até suas fichas. */
 export const TIPOS_DIAGRAMADOS = Object.freeze([
   'conversa', 'email-leitura', 'email-caixa', 'post',
   'bloqueio', 'chamadas', 'localizacao', 'galeria', 'notas-app', 'comprovante',
+  'noticia-web', 'perfil', 'comentarios', 'forum', 'busca', 'historico',
+  'sms-retro', 'pager', 'irc', 'terminal', 'janela-retro', 'cctv',
 ]);
 
 // ── Conversa ─────────────────────────────────────────────────────────────────
@@ -796,6 +801,18 @@ const DIAGRAMADORES = {
   galeria: diagramarGaleria,
   'notas-app': diagramarNotas,
   comprovante: diagramarComprovante,
+  'noticia-web': diagramarNoticia,
+  perfil: diagramarPerfil,
+  comentarios: diagramarComentarios,
+  forum: diagramarForum,
+  busca: diagramarBusca,
+  historico: diagramarHistorico,
+  'sms-retro': diagramarSmsRetro,
+  pager: diagramarPager,
+  irc: diagramarIrc,
+  terminal: diagramarTerminal,
+  'janela-retro': diagramarJanelaRetro,
+  cctv: diagramarCctv,
 };
 
 /**

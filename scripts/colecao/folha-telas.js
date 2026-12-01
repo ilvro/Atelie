@@ -255,6 +255,166 @@ const comprovante = (tema, banco = 'Banco Aurora') => ({
   },
 });
 
+// ── T8: web, social e retrô ──────────────────────────────────────────────────
+
+const noticia = (tema, extra = {}) => ({
+  tipo: 'noticia-web', tema,
+  dados: {
+    veiculo: 'Folha da Vila', url: 'https://www.folhadavila.com.br/cidade/2026/03/estudante-some-a-caminho-de-casa', secao: 'Cidade',
+    manchete: 'Estudante some a caminho de casa e polícia encontra bicicleta perto da linha do trem',
+    linhaFina: 'Júlia Andrade, 17, saiu da biblioteca municipal às 18h de quinta-feira; família diz que ela nunca usava o atalho pelos trilhos',
+    autor: 'Marina Teles', data: '13 mar. 2026, 07h42 · Atualizado há 2 horas',
+    imagem: foto('lugar-estacao-trilhos'), legenda: 'A estação desativada de Vila Aurora, onde a bicicleta foi encontrada. Foto: Arquivo/Folha da Vila',
+    corpo: 'A Polícia Civil de Vila Aurora investiga o desaparecimento de Júlia Andrade, de 17 anos, vista pela última vez na saída da biblioteca municipal, por volta das 18h de quinta-feira (12).\n\nSegundo colegas, a estudante disse que pegaria o atalho pela linha do trem. A bicicleta dela foi encontrada às 19h30, encostada no muro da estação desativada, com o farol ainda aceso.\n\n"Ela tinha medo daquele lugar. Nunca passava por lá depois que escurecia", disse a mãe, Rita Andrade, à reportagem.\n\nO delegado Otávio Prates afirmou que não descarta nenhuma hipótese. Quem tiver informações pode ligar para o Disque-Denúncia.',
+    leiaTambem: ['Moradores relatam luzes na estação abandonada desde fevereiro', 'Prefeitura promete iluminar o atalho dos trilhos "até o fim do ano"', 'Há 30 anos, outro desaparecimento no mesmo trecho nunca foi resolvido'],
+    comentarios: [
+      { autor: 'Carlos M.', texto: 'Meu avô dizia que ninguém devia passar ali depois das seis. Agora entendo.', data: 'há 1 hora', curtidas: 214 },
+      { autor: 'Folha da Vila', texto: 'Carlos, você pode nos contar mais? Escreva para redacao@folhadavila.com.br.', data: 'há 50 min', resposta: true },
+      { autor: 'anônimo_77', texto: 'Ela não foi a primeira. Procurem o que aconteceu em 1996.', data: 'há 12 min', curtidas: 38 },
+    ],
+    anuncio: true, cookies: true, ...extra,
+  },
+});
+
+const busca = (tema, extra = {}) => ({
+  tipo: 'busca', tema,
+  dados: {
+    termo: 'como saber se alguém está morando no seu sótão',
+    resultados: [
+      { titulo: '7 sinais de que há alguém vivendo na sua casa sem você saber', url: 'https://www.casaesegura.com.br/dicas/sinais-intruso', trecho: 'Comida que some, portas que você deixou fechadas abertas e barulhos no sótão à noite: veja como saber se alguém está morando escondido no seu sótão.' },
+      { titulo: 'Fórum Aurora — barulho no forro toda noite às 3h, alguém mais?', url: 'https://forumaurora.net/viewtopic.php?t=4417', trecho: 'Moro sozinha há dois anos e de uns meses pra cá ouço passos no sótão sempre às 3h. Já chamei dedetizador, disse que não é rato...' },
+      { titulo: 'Homem vivia escondido no sótão de família por meses', url: 'https://folhadavila.com.br/policia/homem-sotao', trecho: 'A família só percebeu quando a câmera do bebê gravou um vulto descendo do alçapão durante a madrugada.' },
+      { titulo: 'Como instalar uma câmera escondida no sótão', url: 'https://www.tecnovale.com/tutoriais/camera-sotao', trecho: 'Passo a passo para monitorar o sótão pelo celular, com detector de movimento e gravação noturna.' },
+    ],
+    sugestoes: ['passos no sótão à noite', 'alguém mexeu nas minhas coisas', 'como trocar a fechadura sozinho'],
+    ...extra,
+  },
+});
+
+const historico = (tema, extra = {}) => ({
+  tipo: 'historico', tema,
+  dados: {
+    data: 'Hoje – sexta-feira, 13 de março de 2026',
+    entradas: [
+      { hora: '03:41', titulo: 'como apagar o histórico de outra pessoa', url: 'https://farol.com/busca?q=apagar+historico' },
+      { hora: '03:38', titulo: 'Rita Andrade (@rita.andrade) • Retrato', url: 'https://retrato.app/rita.andrade' },
+      { hora: '03:22', titulo: 'quanto tempo o corpo leva para - Farol', url: 'https://farol.com/busca?q=quanto+tempo+o+corpo' },
+      { hora: '03:15', titulo: 'Mapa da linha férrea desativada de Vila Aurora', url: 'https://mapas.vila.gov.br/ferrovia' },
+      { hora: '03:02', titulo: 'Estudante some a caminho de casa — Folha da Vila', url: 'https://folhadavila.com.br/cidade/estudante-some' },
+      { hora: '02:58', titulo: 'cal virgem onde comprar 24 horas', url: 'https://farol.com/busca?q=cal+virgem' },
+      { hora: '23:10', titulo: 'Vila Mail — Caixa de entrada (3)', url: 'https://vilamail.com/caixa', data: 'Ontem – quinta-feira, 12 de março de 2026' },
+      { hora: '22:47', titulo: 'Horários do último trem — Linha Aurora', url: 'https://trens.vila.gov.br/horarios' },
+    ],
+    ...extra,
+  },
+});
+
+const forum = (tema, extra = {}) => ({
+  tipo: 'forum', tema,
+  dados: {
+    forum: 'Fórum Aurora', secao: 'Assuntos estranhos', topico: 'Barulho no forro toda noite às 3h, alguém mais?',
+    posts: [
+      { autor: 'lua_cheia82', cargo: 'Membro novo', data: 'Qua 14 Mar, 2007 03:12', texto: 'Moro sozinha há dois anos e de uns meses pra cá ouço passos no sótão sempre às 3h. Já chamei dedetizador, disse que não é rato. Hoje achei a escada do alçapão abaixada.\n\nAlguém mais da Vila Aurora passou por isso?', assinatura: '~ a lua sabe ~' },
+      { autor: 'Velho_Prates', cargo: 'Moderador', data: 'Qua 14 Mar, 2007 09:40', texto: '> lua_cheia82 escreveu:\n> Hoje achei a escada do alçapão abaixada.\nNão suba lá sozinha. Chame alguém e, se puder, saia de casa hoje. Te mandei uma mensagem particular.', assinatura: 'As regras do fórum estão no tópico fixo. Leia antes de postar.', editado: 'por Velho_Prates em Qua 14 Mar, 2007 09:52, editado 2 vezes no total' },
+      { autor: 'cético_de_plantão', data: 'Qua 14 Mar, 2007 11:03', texto: 'Casa velha estala com a mudança de temperatura. Aposto que é isso.' },
+    ],
+    ...extra,
+  },
+});
+
+const perfil = (pele, tema) => ({
+  tipo: 'perfil', pele, tema,
+  dados: {
+    nome: 'Júlia Andrade', usuario: 'ju.andrade', verificado: false, avatar: foto('retrato-mulher-jovem-franja'),
+    bio: 'aurora • 17 • biblioteca > tudo\nnão me procurem depois das seis 🌙', link: 'linktr.ee/ju.andrade',
+    publicacoes: 214, seguidores: 1284, seguindo: 391,
+    fotos: ['lugar-estacao-trilhos', 'lugar-estrada-arvores', 'lugar-casa-branca-inverno', 'lugar-rua-torre', 'lugar-igreja-interior', 'lugar-aldeia-igreja', 'lugar-catedral-praca', 'lugar-rio-obra', 'lugar-mansao-colunas', 'lugar-casarao-1895', 'lugar-fabrica-tijolos', 'lugar-porto-industrial'].map(foto),
+  },
+});
+
+const comentarios = (pele, tema) => ({
+  tipo: 'comentarios', pele, tema,
+  dados: {
+    post: { autor: 'Júlia Andrade', texto: 'alguém sabe de quem é essa casa? a luz do sótão acende toda noite' },
+    comentarios: [
+      { autor: 'Bia Souza', texto: 'ju isso é a casa dos Moraes, tá vazia desde 96', data: '2 h', curtidas: 41 },
+      { autor: 'Júlia Andrade', texto: 'mas eu vi alguém na janela ontem', data: '2 h', resposta: true, curtidas: 3 },
+      { autor: 'Léo', texto: 'para de ir lá sozinha', data: '1 h', curtidas: 12 },
+      { autor: 'usuario_4417', texto: 'Ela vai voltar. Ela sempre volta.', data: '3 min' },
+      { autor: 'Caio R.', texto: 'quem é esse perfil?? ninguém segue ele', data: '1 min', resposta: true },
+    ],
+  },
+});
+
+const smsRetro = tema => ({
+  tipo: 'sms-retro', tema,
+  dados: {
+    contato: 'Rita', operadora: 'Aurora Cel',
+    mensagens: [
+      { de: 'Rita', texto: 'vc ta acordado?', hora: '02:03' },
+      { de: 'eu', texto: 'to. q foi', hora: '02:05' },
+      { de: 'Rita', texto: 'tem alguem no quintal. nao liga a luz', hora: '02:06' },
+      { de: 'Rita', texto: 'ele ta olhando pra janela do seu quarto', hora: '02:09' },
+    ],
+  },
+});
+
+const pager = tema => ({
+  tipo: 'pager', tema,
+  dados: { mensagens: [{ texto: 'LIGUE P/ CASA', hora: '23:50' }, { texto: '911 911 911', hora: '01:12' }, { texto: 'NAO VOLTE PELA ESTRADA VELHA. ELES SABEM DO CARRO', hora: '02:14', de: '555-0199' }] },
+});
+
+const irc = tema => ({
+  tipo: 'irc', tema,
+  dados: {
+    servidor: 'irc.auroranet.org', canal: '#vila-aurora', topico: 'bem-vindos ao canal da vila | regras: sem flood | reunião sexta 22h',
+    nicks: ['@Velho_Prates', '+lua_cheia', 'caio_r', 'bia', 'ghost_4417', 'Leo`', 'marina_t', 'zumbi99'],
+    linhas: [
+      { hora: '02:01', nick: 'lua_cheia', texto: 'alguém acordado?' },
+      { hora: '02:02', nick: 'caio_r', texto: 'eu. não consigo dormir com esse barulho de trem' },
+      { hora: '02:02', nick: 'lua_cheia', texto: 'caio... a linha tá desativada desde 98' },
+      { hora: '02:03', nick: 'caio_r', tipo: 'acao', texto: 'olha pela janela' },
+      { hora: '02:04', nick: 'ghost_4417', tipo: 'entrada', texto: '(~nobody@200.141.0.13) entrou em #vila-aurora' },
+      { hora: '02:04', nick: 'ghost_4417', texto: 'o trem das 2h05 ainda passa. só pra quem precisa ir.' },
+      { hora: '02:05', tipo: 'sistema', texto: 'Velho_Prates define o modo: +m' },
+      { hora: '02:05', nick: 'caio_r', tipo: 'saida', texto: '(Conexão perdida)' },
+    ],
+  },
+});
+
+const terminal = (fosforo, tema = 'claro') => ({
+  tipo: 'terminal', tema,
+  dados: {
+    titulo: 'SISTEMA DE ARQUIVOS DA DELEGACIA — VILA AURORA', prompt: 'C:\\CASOS>',
+    linhas: ['C:\\CASOS> dir 1996', '', ' Volume na unidade C: ARQUIVO', ' Pasta de C:\\CASOS\\1996', '', 'MORAES   TXT     4.112  14/03/96  03:12', 'MORAES   JPG   182.551  14/03/96  03:15', 'TRILHOS  DOC    20.480  15/03/96  10:40', 'PRATES   ---         0  ??/??/??  ??:??', '        4 arquivo(s)    207.143 bytes', '', 'C:\\CASOS> type 1996\\PRATES', 'ERRO: acesso negado. Este registro foi lacrado por ordem judicial.'],
+    cursor: true, fosforo,
+  },
+});
+
+const janela = (tipo, tema = 'claro') => ({
+  tipo: 'janela-retro', tema,
+  dados: tipo === 'arquivos'
+    ? {
+      titulo: 'C:\\Meus documentos\\Fotos 1996', tipo: 'arquivos', sistema: 'Aurora 97',
+      arquivos: [
+        { nome: 'Aniversario', data: '02/03/96 18:22' },
+        { nome: 'casa_moraes_01.jpg', tamanho: '182 KB', data: '13/03/96 22:41' },
+        { nome: 'casa_moraes_02.jpg', tamanho: '176 KB', data: '13/03/96 22:43' },
+        { nome: 'casa_moraes_03.jpg', data: '14/03/96 03:12', corrompido: true },
+        { nome: 'leia-me.txt', tamanho: '1 KB', data: '14/03/96 03:20' },
+        { nome: 'visualizador.exe', tamanho: '412 KB', data: '01/01/96 12:00' },
+      ],
+      mensagem: 'Não é possível abrir casa_moraes_03.jpg. O arquivo está danificado ou foi alterado depois de ser gravado.',
+      botoes: ['OK'],
+    }
+    : { titulo: tipo === 'aviso' ? 'Aviso' : 'Erro fatal', tipo, sistema: 'Aurora 97', mensagem: tipo === 'aviso' ? 'Outra pessoa está usando este computador.\nDeseja desconectá-la e continuar?' : 'O programa DIARIO.EXE executou uma operação ilegal e será fechado.\n\nSe o problema persistir, não abra o arquivo 13-03.DOC.', botoes: tipo === 'aviso' ? ['Sim', 'Não'] : ['Fechar', 'Detalhes >>'] },
+});
+
+const cctv = (tema, img = 'lugar-rua-torre') => ({
+  tipo: 'cctv', tema,
+  dados: { camera: 'CAM 03', local: 'Estação Aurora · plataforma 2', data: '13-03-2026', hora: '02:05:17', imagem: img ? foto(img) : null, gravando: true },
+});
+
 const celulas = [
   ...['tucano', 'correio-azul', 'bolha', 'sms'].flatMap(p => ['claro', 'escuro'].map(t => [`${p} · ${t}`, conversa(p, t)])),
   ['tucano · grupo', grupo('tucano', 'claro')],
@@ -280,6 +440,28 @@ const celulas = [
   ['notas · aberta', notas('escuro', true)],
   ['comprovante · claro', comprovante('claro')],
   ['comprovante · escuro', comprovante('escuro', 'Banco do Vale')],
+  ['noticia · claro', noticia('claro')],
+  ['noticia · escuro', noticia('escuro', { cookies: false })],
+  ['busca · claro', busca('claro')],
+  ['busca · escuro', busca('escuro')],
+  ['historico · claro', historico('claro')],
+  ['historico · escuro', historico('escuro')],
+  ['forum · claro', forum('claro')],
+  ['forum · escuro', forum('escuro')],
+  ['perfil · retrato', perfil('retrato', 'claro')],
+  ['perfil · mural', perfil('mural', 'escuro')],
+  ['comentarios · mural', comentarios('mural', 'claro')],
+  ['comentarios · retrato', comentarios('retrato', 'escuro')],
+  ['sms-retro · claro', smsRetro('claro')],
+  ['pager · escuro', pager('escuro')],
+  ['irc · claro', irc('claro')],
+  ['irc · escuro', irc('escuro')],
+  ['terminal · verde', terminal('verde')],
+  ['terminal · âmbar', terminal('ambar', 'escuro')],
+  ['janela · erro', janela('erro')],
+  ['janela · arquivos', janela('arquivos', 'escuro')],
+  ['cctv', cctv('claro')],
+  ['cctv · sem imagem', cctv('escuro', null)],
 ];
 
 const documento = (nome, tela, altura = 1440, largura = 720, fundo = '#00000000') => {
@@ -348,6 +530,36 @@ try {
     ['notas-aberta', notas('claro', true), 720, 1440],
     ['notas-tablet', notas('escuro', true), 1600, 1100],
     ['comprovante', comprovante('claro'), 720, 1440],
+  ]) {
+    const { url } = await render(documento(nome, tela, h, w), 1);
+    await fs.writeFile(path.join(refDir, `telas-detalhe-${nome}.png`), Buffer.from(url.split(',')[1], 'base64'));
+  }
+
+  // T8: web, social e retrô
+  for (const [nome, tela, w, h] of [
+    ['noticia', noticia('claro'), 720, 2400],
+    ['noticia-desktop', noticia('claro'), 1600, 1000],
+    ['noticia-desktop-escuro', noticia('escuro', { cookies: false }), 1600, 1400],
+    ['busca', busca('claro'), 720, 1440],
+    ['busca-desktop', busca('claro'), 1600, 1000],
+    ['historico', historico('claro'), 720, 1440],
+    ['historico-desktop', historico('escuro'), 1600, 1000],
+    ['forum', forum('claro'), 1600, 1300],
+    ['forum-celular', forum('escuro'), 720, 1440],
+    ['perfil-retrato', perfil('retrato', 'claro'), 720, 1440],
+    ['perfil-mural', perfil('mural', 'escuro'), 720, 1440],
+    ['comentarios', comentarios('mural', 'claro'), 720, 1440],
+    ['comentarios-retrato', comentarios('retrato', 'escuro'), 720, 1440],
+    ['sms-retro', smsRetro('claro'), 576, 480],
+    ['pager', pager('claro'), 720, 272],
+    ['irc', irc('claro'), 1400, 840],
+    ['irc-escuro', irc('escuro'), 720, 1000],
+    ['terminal', terminal('verde'), 1400, 1040],
+    ['terminal-ambar', terminal('ambar'), 1400, 1040],
+    ['janela-erro', janela('erro'), 1400, 1040],
+    ['janela-aviso', janela('aviso', 'escuro'), 1400, 1040],
+    ['janela-arquivos', janela('arquivos'), 1400, 1040],
+    ['cctv', cctv('claro'), 1280, 960],
   ]) {
     const { url } = await render(documento(nome, tela, h, w), 1);
     await fs.writeFile(path.join(refDir, `telas-detalhe-${nome}.png`), Buffer.from(url.split(',')[1], 'base64'));

@@ -470,10 +470,10 @@ test('post: texto enorme é cortado e a imagem continua dentro da caixa', () => 
 });
 
 test('tipos sem diagramação ainda devolvem só o fundo', () => {
-  const r = tela({ tipo: 'terminal' });
+  const r = tela({ tipo: 'lista-conversas' });
   assert.equal(r.suportado, false);
   assert.equal(r.primitivas.length, 1);
-  assert.ok(!TIPOS_DIAGRAMADOS.includes('terminal'));
+  assert.ok(!TIPOS_DIAGRAMADOS.includes('lista-conversas'));
 });
 
 test('dados inválidos dão erro com o caminho; caixa inválida também', () => {

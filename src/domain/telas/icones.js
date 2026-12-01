@@ -71,6 +71,17 @@ export const ICONES = Object.freeze({
   calendario: { modo: 'traco', largura: 1.9, d: 'M5 6 H19 C19.6 6 20 6.4 20 7 V19 C20 19.6 19.6 20 19 20 H5 C4.4 20 4 19.6 4 19 V7 C4 6.4 4.4 6 5 6 Z M4 10.5 H20 M8 3.5 V7.5 M16 3.5 V7.5' },
   grade: { modo: 'traco', largura: 1.8, d: 'M4.5 4.5 H10.5 V10.5 H4.5 Z M13.5 4.5 H19.5 V10.5 H13.5 Z M4.5 13.5 H10.5 V19.5 H4.5 Z M13.5 13.5 H19.5 V19.5 H13.5 Z' },
   escudo: { modo: 'traco', largura: 1.9, d: 'M12 3 L19.5 6 V11.5 C19.5 16 16.3 19.6 12 21 C7.7 19.6 4.5 16 4.5 11.5 V6 Z M8.8 12 L11.2 14.4 L15.6 10' },
+  // T8: web, social e retrô
+  recarregar: { modo: 'traco', largura: 2.1, d: 'M19 12 A7 7 0 1 1 16.9 7 M17.5 3.5 V7.5 H13.5' },
+  adicionar: { modo: 'traco', largura: 2.2, d: 'M12 5 V19 M5 12 H19' },
+  minimizar: { modo: 'traco', largura: 2, d: 'M5 12.5 H19' },
+  maximizar: { modo: 'traco', largura: 1.9, d: 'M5.5 5.5 H18.5 V18.5 H5.5 Z' },
+  'coracao-cheio': { modo: 'preenche', d: 'M12 20.5 C4.8 14.9 3 11.7 3 8.7 C3 6 5.1 4 7.6 4 C9.5 4 11.1 5 12 6.6 C12.9 5 14.5 4 16.4 4 C18.9 4 21 6 21 8.7 C21 11.7 19.2 14.9 12 20.5 Z' },
+  marcador: { modo: 'traco', largura: 2, d: 'M6.5 3.5 H17.5 V20.5 L12 16.4 L6.5 20.5 Z' },
+  etiqueta: { modo: 'traco', largura: 1.9, d: 'M3.5 12.6 V4.5 C3.5 3.9 3.9 3.5 4.5 3.5 H12.6 L20.5 11.4 C20.9 11.8 20.9 12.4 20.5 12.8 L12.8 20.5 C12.4 20.9 11.8 20.9 11.4 20.5 Z M8 6.6 A1.4 1.4 0 1 0 8.01 6.6 Z' },
+  globo: { modo: 'traco', largura: 1.8, d: 'M12 3 A9 9 0 1 0 12.01 3 Z M3 12 H21 M12 3 C9.3 5.6 8.2 8.7 8.2 12 C8.2 15.3 9.3 18.4 12 21 C14.7 18.4 15.8 15.3 15.8 12 C15.8 8.7 14.7 5.6 12 3 Z' },
+  envelope: { modo: 'traco', largura: 1.9, d: 'M4 6 H20 C20.6 6 21 6.4 21 7 V17 C21 17.6 20.6 18 20 18 H4 C3.4 18 3 17.6 3 17 V7 C3 6.4 3.4 6 4 6 Z M3.5 6.8 L12 13 L20.5 6.8' },
+  citar: { modo: 'preenche', d: 'M4 17.5 V12.2 C4 8.6 5.6 6.3 9.2 5.5 L9.8 7 C8 7.7 7.2 8.8 7.1 10.6 H10 V17.5 Z M13.5 17.5 V12.2 C13.5 8.6 15.1 6.3 18.7 5.5 L19.3 7 C17.5 7.7 16.7 8.8 16.6 10.6 H19.5 V17.5 Z' },
 });
 
 export const ICONE_NOMES = Object.freeze(Object.keys(ICONES));
