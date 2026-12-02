@@ -11,6 +11,8 @@ import { marcarTrechos, TIPOS_DE_MARCA } from './domain/acabamento/marcas.js';
 import { anotacoesDoDocumento, anotar, MAOS, MAXIMO_DE_ANOTACOES, TAMANHOS_DE_LETRA } from './domain/acabamento/anotacoes.js';
 import { montarDocumentoDeTela, acharAparelho, telasDoDocumento, validarTela, resumoDoEsquema, EFEITOS_DE_TELA, FUNDO_MESA } from './domain/telas/editar.js';
 import { TELA_TIPOS, TELA_PELES, TELA_TEMAS } from './domain/telas/esquema.js';
+import { textoDoCampo, telaComCampo, campoDeImagem, chaveDoCampo } from './domain/telas/campos.js';
+import { erroLegivel } from './domain/telas/editar.js';
 import { addLayer, fillFields, inheritedTextStyle, insertionIndex, removeLayer, textLayer, updateLayer, validateHandout } from './domain/handouts.js';
 
 export const MAXIMO_DE_MODELOS = 40;
@@ -42,6 +44,7 @@ export function camposDoDocumento(h) {
   for (const f of h.fields || []) {
     const camada = (h.layers || []).find(l => l.id === f.layerId);
     if (camada?.kind === 'text' && camada.text) saida.push({ rotulo: f.label, layerId: f.layerId, texto: camada.text.content ?? '' });
+    else if (camada?.kind === 'tela' && f.caminho && !campoDeImagem(camada.tela, f.caminho)) saida.push({ rotulo: f.label, layerId: f.layerId, caminho: f.caminho, texto: textoDoCampo(camada.tela, f.caminho) });
   }
   return saida;
 }
@@ -52,6 +55,7 @@ export function camposDeImagemDoDocumento(h) {
   for (const f of h.fields || []) {
     const camada = (h.layers || []).find(l => l.id === f.layerId);
     if (camada?.kind === 'image') saida.push({ rotulo: f.label, layerId: f.layerId, temImagem: Boolean(camada.image?.src) });
+    else if (camada?.kind === 'tela' && f.caminho && campoDeImagem(camada.tela, f.caminho)) saida.push({ rotulo: f.label, layerId: f.layerId, caminho: f.caminho, temImagem: Boolean(textoDoCampo(camada.tela, f.caminho)) });
   }
   return saida;
 }
@@ -87,6 +91,14 @@ export function aplicarPedido(handout, { nome, categoria, tags, campos, textoUV,
     for (const [rotulo, valor] of Object.entries(campos)) {
       const alvo = existentes.find(c => c.rotulo === rotulo) ?? existentes.find(c => mesmo(c.rotulo, rotulo));
       if (!alvo) { ignorados.push(rotulo); continue; }
+      if (alvo.caminho) {
+        const camada = h.layers.find(l => l.id === alvo.layerId);
+        let tela;
+        try { tela = telaComCampo(camada.tela, alvo.caminho, String(valor ?? '')); } catch (e) { throw new Error(`Campo "${alvo.rotulo}": ${e.motivo ? erroLegivel(e.caminho, e.motivo) : e.message}`); }
+        h = updateLayer(h, alvo.layerId, { tela });
+        mudou = true;
+        continue;
+      }
       h = updateLayer(h, alvo.layerId, { text: { content: String(valor ?? '') } });
       mudou = true;
     }
@@ -682,7 +694,7 @@ export function ferramentasDoAtelie(ctx) {
         const aberto = ctx.documentoAberto();
         if (!aberto || aberto.id !== atual.id) throw new Error('Não consegui abrir o documento no Ateliê. Peça ao mestre para abrir o Ateliê e tente de novo.');
         const enviada = await ctx.guardarImagem(bytes, args.tipo);
-        ctx.aplicar(fillFields(aberto, { [alvo.layerId]: { upload: enviada.id } }));
+        ctx.aplicar(fillFields(aberto, { [chaveDoCampo(alvo)]: { upload: enviada.id } }));
         const salvo = await lerEArquivar(atual.id, 'Não consegui arquivar a imagem (veja o aviso no Ateliê). A mudança ficou na aba, sem arquivar.');
         const pista = ctx.criados.tem(salvo.id) ? await pistaDe(salvo) : undefined;
         return [json({ definido: true, campo: alvo.rotulo, id: salvo.id, revisao: salvo.revision, ...(pista ? { pista } : {}) })];

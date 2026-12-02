@@ -58,7 +58,14 @@ export function areaDaTela(camadaAparelho, item) {
     height: arred(height),
     rotation: L.rotation || 0,
     raio: arred((t.raio ?? 0) * Math.min(m.kx, m.ky)),
+    ...(t.seguro ? { seguro: { topo: arred((t.seguro.topo ?? 0) * m.ky), lados: arred((t.seguro.lados ?? 0) * m.kx) } } : {}),
   };
+}
+
+/** A área segura do aparelho (px da página) em pt da tela, na escala dela. Sem área segura, tira a anterior. */
+export function seguroEmPt(area, escala) {
+  if (!area.seguro) return { seguro: undefined };
+  return { seguro: { topo: arred(area.seguro.topo / escala), lados: arred(area.seguro.lados / escala) } };
 }
 
 /**
@@ -82,7 +89,7 @@ export function encaixarTela(handout, camadaAparelho, item, { tela: telaId, esca
     width: area.width,
     height: area.height,
     rotation: area.rotation,
-    tela: { ...alvo.tela, escala: novaEscala },
+    tela: { ...alvo.tela, escala: novaEscala, ...seguroEmPt(area, novaEscala) },
   };
   const resto = handout.layers.filter(l => l.id !== alvo.id);
   const i = resto.findIndex(l => l.id === aparelho.id);

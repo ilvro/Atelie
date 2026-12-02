@@ -45,7 +45,8 @@ function celularModerno(corId, capinha) {
   const o = capinha ? 30 : 0; // a capinha afasta o aparelho da borda
   const W = 600 + o * 2;
   const H = 1220 + o * 2;
-  const tela = { x: 44 + o, y: 46 + o, w: 512, h: 1128, raio: 70 };
+  // `seguro`: a ilha desce 60 px abaixo do topo da tela, e os cantos de raio 70 pedem recuo na barra de status
+  const tela = { x: 44 + o, y: 46 + o, w: 512, h: 1128, raio: 70, seguro: { topo: 76, lados: 30 } };
   const aro = rr(20 + o, 20 + o, 560, 1180, 96);
   const vidro = rr(29 + o, 29 + o, 542, 1162, 88);
   const defs = shadowDef('s', 7, 8, 0.45)

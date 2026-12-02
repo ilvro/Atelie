@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "id": "casa-tpl-topico-forum",
+  "revision": 0,
+  "name": "Tópico de fórum",
+  "category": "Tecnologia",
+  "tags": [
+    "tecnologia"
+  ],
+  "folder": null,
+  "favorite": false,
+  "guides": {
+    "x": [],
+    "y": []
+  },
+  "page": {
+    "width": 1600,
+    "height": 1300,
+    "background": "#00000000"
+  },
+  "layers": [
+    {
+      "id": "l-1-topico-forum",
+      "name": "Tela",
+      "kind": "tela",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 0,
+      "y": 0,
+      "width": 1600,
+      "height": 1300,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "tela": {
+        "tipo": "forum",
+        "pele": "forum-aurora",
+        "tema": "claro",
+        "escala": 1,
+        "dados": {
+          "forum": "Fórum Aurora",
+          "secao": "Assombrações e lendas › Vila Aurora",
+          "topico": "Alguém mais ouviu o sino do Solar? (tópico sério)",
+          "posts": [
+            {
+              "autor": "lanterna_83",
+              "avatar": null,
+              "cargo": "Membro",
+              "data": "14/03/2006 03:22",
+              "texto": "Moro a duas quadras do Solar dos Pinhais. Toda madrugada de sexta, às 3h em ponto, um sino toca três vezes. O casarão não tem sino.\n\nGravei ontem. O arquivo ficou com 0 KB.",
+              "assinatura": "\"quem entrou, voltou. quem voltou, ficou.\"",
+              "editado": "Editado pela última vez por lanterna_83 em 14/03/2006 03:40"
+            },
+            {
+              "autor": "DonaOdete",
+              "avatar": null,
+              "cargo": "Veterana",
+              "data": "14/03/2006 07:15",
+              "texto": "> Toda madrugada de sexta, às 3h em ponto\nMeu pai era vigia lá em 1954. Ele dizia a mesma coisa. Não grave mais nada, menino."
+            },
+            {
+              "autor": "moderador",
+              "avatar": null,
+              "cargo": "Moderador",
+              "data": "14/03/2006 09:02",
+              "texto": "Tópico trancado a pedido da família do usuário lanterna_83."
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "fields": [
+    {
+      "layerId": "l-1-topico-forum",
+      "label": "Tópico",
+      "caminho": "topico"
+    },
+    {
+      "layerId": "l-1-topico-forum",
+      "label": "Primeiro post",
+      "caminho": "posts[0].texto"
+    }
+  ],
+  "source": {
+    "kind": "blank"
+  },
+  "back": null
+}

@@ -1,0 +1,552 @@
+{
+  "schema": 1,
+  "id": "casa-tpl-grupo-familia",
+  "revision": 0,
+  "name": "Grupo da família",
+  "category": "Tecnologia",
+  "tags": [
+    "tecnologia"
+  ],
+  "folder": null,
+  "favorite": false,
+  "guides": {
+    "x": [],
+    "y": []
+  },
+  "page": {
+    "width": 1000,
+    "height": 1580,
+    "background": "#00000000"
+  },
+  "layers": [
+    {
+      "id": "l-1-grupo-familia",
+      "name": "Mesa",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 0,
+      "y": 0,
+      "width": 1000,
+      "height": 1580,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-superficie-wood026"
+        },
+        "fit": "cover",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-2-grupo-familia",
+      "name": "Tela",
+      "kind": "tela",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 244,
+      "y": 216,
+      "width": 512,
+      "height": 1128,
+      "rotation": -6,
+      "clip": false,
+      "light": "both",
+      "tela": {
+        "tipo": "conversa",
+        "pele": "tucano",
+        "tema": "escuro",
+        "escala": 0.71,
+        "seguro": {
+          "topo": 107.04,
+          "lados": 42.25
+        },
+        "dados": {
+          "contato": {
+            "nome": "Família",
+            "online": false,
+            "avatar": null
+          },
+          "grupo": {
+            "nome": "Família",
+            "membros": [
+              {
+                "nome": "Mãe"
+              },
+              {
+                "nome": "Pai"
+              },
+              {
+                "nome": "Lia"
+              },
+              {
+                "nome": "Vó Cida"
+              }
+            ]
+          },
+          "mensagens": [
+            {
+              "de": "Pai",
+              "texto": "Boa noite, gente. Amanhã cedo eu busco o carro na oficina.",
+              "hora": "22:10",
+              "data": "Ontem",
+              "tipo": "texto",
+              "resposta": null,
+              "encaminhada": false,
+              "editada": false,
+              "imagem": null,
+              "link": null
+            },
+            {
+              "de": "Vó Cida",
+              "texto": "Deus abençoe a todos. Fechem as janelas que vai esfriar",
+              "hora": "22:12",
+              "data": "Ontem",
+              "tipo": "texto",
+              "resposta": null,
+              "encaminhada": false,
+              "editada": false,
+              "imagem": null,
+              "link": null
+            },
+            {
+              "de": "Lia",
+              "texto": "boa noite pai",
+              "hora": "22:14",
+              "data": "Ontem",
+              "tipo": "texto",
+              "resposta": null,
+              "encaminhada": false,
+              "editada": false,
+              "imagem": null,
+              "link": null
+            },
+            {
+              "de": "Mãe",
+              "texto": "Alguém acordado?",
+              "hora": "02:01",
+              "data": "Hoje",
+              "tipo": "texto",
+              "resposta": null,
+              "encaminhada": false,
+              "editada": false,
+              "imagem": null,
+              "link": null
+            },
+            {
+              "de": "Mãe",
+              "texto": "Tem alguém no quintal",
+              "hora": "02:02",
+              "data": "Hoje",
+              "tipo": "texto",
+              "resposta": null,
+              "encaminhada": false,
+              "editada": false,
+              "imagem": null,
+              "link": null
+            },
+            {
+              "de": "Mãe",
+              "hora": "02:03",
+              "data": "Hoje",
+              "tipo": "audio",
+              "resposta": null,
+              "encaminhada": false,
+              "editada": false,
+              "duracao": "0:47",
+              "imagem": null,
+              "link": null
+            },
+            {
+              "de": "Mãe",
+              "hora": "02:05",
+              "data": "Hoje",
+              "tipo": "apagada",
+              "resposta": null,
+              "encaminhada": false,
+              "editada": false,
+              "imagem": null,
+              "link": null
+            },
+            {
+              "de": "Mãe",
+              "hora": "02:05",
+              "data": "Hoje",
+              "tipo": "apagada",
+              "resposta": null,
+              "encaminhada": false,
+              "editada": false,
+              "imagem": null,
+              "link": null
+            },
+            {
+              "de": "eu",
+              "texto": "Mãe? O que houve?",
+              "hora": "06:48",
+              "data": "Hoje",
+              "estado": "entregue",
+              "tipo": "texto",
+              "resposta": null,
+              "encaminhada": false,
+              "editada": false,
+              "imagem": null,
+              "link": null
+            },
+            {
+              "de": "Pai",
+              "texto": "Ela não está em casa.",
+              "hora": "06:52",
+              "data": "Hoje",
+              "tipo": "texto",
+              "resposta": null,
+              "encaminhada": false,
+              "editada": false,
+              "imagem": null,
+              "link": null
+            }
+          ],
+          "separadores": "auto"
+        }
+      }
+    },
+    {
+      "id": "l-3-grupo-familia",
+      "name": "Aparelho",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 170,
+      "y": 140,
+      "width": 660,
+      "height": 1280,
+      "rotation": -6,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-aparelho-celular-coral-capinha"
+        },
+        "fit": "stretch",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-4-grupo-familia",
+      "name": "Tela rachada",
+      "kind": "effect",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 244,
+      "y": 216,
+      "width": 512,
+      "height": 1128,
+      "rotation": -6,
+      "clip": false,
+      "light": "both",
+      "effect": {
+        "type": "tela-rachada",
+        "seed": 31,
+        "amount": 0.75,
+        "params": {
+          "x": 0.72,
+          "y": 0.2,
+          "raios": 15,
+          "raio": 70
+        }
+      }
+    },
+    {
+      "id": "l-5-grupo-familia",
+      "name": "Moldura polaroide",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 690,
+      "y": 1170,
+      "width": 250,
+      "height": 300,
+      "rotation": 9,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-moldura-polaroide"
+        },
+        "fit": "stretch",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-6-grupo-familia",
+      "name": "Foto da polaroide",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 710,
+      "y": 1190,
+      "width": 210,
+      "height": 210,
+      "rotation": 9,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-foto-retrato-senhora-capa"
+        },
+        "fit": "cover",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": -0.3,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-7-grupo-familia",
+      "name": "Fita da polaroide",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 750,
+      "y": 1140,
+      "width": 130,
+      "height": 50,
+      "rotation": 17,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-fita-crepe-diagonal"
+        },
+        "fit": "stretch",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-8-grupo-familia",
+      "name": "Post-it",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 40,
+      "y": 1250,
+      "width": 220,
+      "height": 220,
+      "rotation": -8,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-investigacao-postit-rosa"
+        },
+        "fit": "stretch",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-9-grupo-familia",
+      "name": "Nota do post-it",
+      "kind": "text",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 66,
+      "y": 1300,
+      "width": 170,
+      "height": 140,
+      "rotation": -8,
+      "clip": false,
+      "light": "both",
+      "text": {
+        "content": "ela saiu\nàs 2h?\nsem o carro",
+        "font": {
+          "family": "Caveat",
+          "library": "casa-font-caveat-regular",
+          "weight": 400,
+          "italic": false
+        },
+        "size": 30,
+        "color": "#1c2a5a",
+        "align": "left",
+        "valign": "top",
+        "lineHeight": 1.1,
+        "letterSpacing": 0,
+        "box": "area",
+        "fit": "overflow",
+        "ink": {
+          "style": "handwriting",
+          "wear": 0.2,
+          "seed": 13
+        }
+      }
+    },
+    {
+      "id": "l-10-grupo-familia",
+      "name": "Marca de café",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 0.5,
+      "blend": "multiply",
+      "x": 40,
+      "y": 60,
+      "width": 200,
+      "height": 200,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-manchas-cafe-2"
+        },
+        "fit": "stretch",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-11-grupo-familia",
+      "name": "Luz da mesa",
+      "kind": "effect",
+      "visible": true,
+      "locked": false,
+      "opacity": 0.3,
+      "blend": "multiply",
+      "x": 0,
+      "y": 0,
+      "width": 1000,
+      "height": 1580,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "effect": {
+        "type": "damp",
+        "seed": 1102,
+        "amount": 0.45,
+        "params": {
+          "color": "#1a0f06"
+        }
+      }
+    }
+  ],
+  "fields": [
+    {
+      "layerId": "l-2-grupo-familia",
+      "label": "Grupo",
+      "caminho": "grupo.nome"
+    },
+    {
+      "layerId": "l-2-grupo-familia",
+      "label": "Mensagens",
+      "caminho": "mensagens"
+    }
+  ],
+  "source": {
+    "kind": "blank"
+  },
+  "back": null
+}

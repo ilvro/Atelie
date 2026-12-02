@@ -2166,3 +2166,11 @@ O Ateliê agora fala o barramento da plataforma da mesa (`Atlas/docs/PLATAFORMA.
 - Ponte: `atelie_tela_criar` (tipo, pele, tema, dados, aparelho, fundo, efeitos `tela-rachada`/`foto-de-tela`, texto UV, `ver`); `atelie_documento_editar` com `telas`; `atelie_documento_ler` devolve as telas. Domínio puro em `src/domain/telas/editar.js`.
 - Validação: `npm test` 483 passando (`tests/telas-editar.test.js`, 12 casos; 4 casos novos em `tests/ponte.test.js`); `tests/e2e/tela-panel.test.js` passando.
 - Pendência: o guia do assistente no Atlas (G2); painel estruturado só para a conversa.
+
+### T10, modelos da casa com telas
+- Campos de modelo por trecho da tela (`caminho`, `src/domain/telas/campos.js`): os rótulos antigos (Contato, Mensagens, De, Para, Assunto, Corpo…) continuam valendo para a ponte e o Preencher.
+- 10 modelos digitais refeitos com `tela` (mesmos ids) e 14 novos em `scripts/colecao/modelos/lote-t.js`; cenas com aparelho da casa na mesa, tela rachada, post-it, polaroide e café.
+- Motor: área segura (`seguro`) dos celulares com ilha; a barra de status desce abaixo dela.
+- Validação: `npm test` 490 passando (`tests/telas-campos.test.js`, teste `colecao-t10`, caso novo na ponte); e2e `tela-panel`, `templates`, `library-templates`, `handout-templates`, `colecao-gaveta`, `colecao-perf` e `start` passando. Folha `docs/referencias/colecao-modelos-tecnologia.png`.
+- Pendência: revisão pelo usuário.
+

@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "id": "casa-tpl-noticia-online",
+  "revision": 0,
+  "name": "Notícia online",
+  "category": "Tecnologia",
+  "tags": [
+    "tecnologia"
+  ],
+  "folder": null,
+  "favorite": false,
+  "guides": {
+    "x": [],
+    "y": []
+  },
+  "page": {
+    "width": 720,
+    "height": 2200,
+    "background": "#00000000"
+  },
+  "layers": [
+    {
+      "id": "l-1-noticia-online",
+      "name": "Tela",
+      "kind": "tela",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 0,
+      "y": 0,
+      "width": 720,
+      "height": 2200,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "tela": {
+        "tipo": "noticia-web",
+        "pele": "navegador",
+        "tema": "claro",
+        "escala": 1,
+        "dados": {
+          "veiculo": "Gazeta do Vale",
+          "url": "gazetadovale.com.br/policia/estudante-desaparecida",
+          "secao": "Polícia",
+          "manchete": "Estudante de 19 anos desaparece após visita ao Solar dos Pinhais",
+          "linhaFina": "Amigos dizem que Duda Alencar entrou sozinha no casarão na noite de sexta; o celular dela ainda envia a localização.",
+          "autor": "Por Marina Teles",
+          "data": "15/03/2023 · 08h12 · atualizado há 20 min",
+          "imagem": {
+            "library": "casa-foto-lugar-casarao-1895"
+          },
+          "legenda": "O Solar dos Pinhais, isolado pela Defesa Civil desde a reabertura do porão",
+          "corpo": "A Polícia Civil de Vila Aurora investiga o desaparecimento de Maria Eduarda Alencar, de 19 anos, vista pela última vez na madrugada de sábado. Segundo a família, a jovem publicou uma foto do casarão por volta das 21h e mandou a última mensagem às 23h44.\n\nO delegado Antônio Salgueiro disse que \"nenhuma hipótese está descartada\". A prefeitura não comentou a obra no porão.",
+          "leiaTambem": [
+            "Porão do Solar é reaberto após 90 anos",
+            "Moradores relatam luzes na Rua dos Pinhais"
+          ],
+          "comentarios": [],
+          "cookies": true,
+          "anuncio": true,
+          "formato": "celular"
+        }
+      }
+    }
+  ],
+  "fields": [
+    {
+      "layerId": "l-1-noticia-online",
+      "label": "Manchete",
+      "caminho": "manchete"
+    },
+    {
+      "layerId": "l-1-noticia-online",
+      "label": "Linha fina",
+      "caminho": "linhaFina"
+    },
+    {
+      "layerId": "l-1-noticia-online",
+      "label": "Corpo",
+      "caminho": "corpo"
+    },
+    {
+      "layerId": "l-1-noticia-online",
+      "label": "Foto",
+      "caminho": "imagem"
+    }
+  ],
+  "source": {
+    "kind": "blank"
+  },
+  "back": null
+}

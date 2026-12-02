@@ -21,7 +21,7 @@
   "layers": [
     {
       "id": "l-1-email-impresso",
-      "name": "Papel ofício branco novo",
+      "name": "Papel",
       "kind": "image",
       "visible": true,
       "locked": false,
@@ -61,7 +61,7 @@
       "kind": "effect",
       "visible": true,
       "locked": false,
-      "opacity": 0.55,
+      "opacity": 0.385,
       "blend": "soft-light",
       "x": 0,
       "y": 0,
@@ -85,7 +85,7 @@
       "kind": "effect",
       "visible": true,
       "locked": false,
-      "opacity": 0.3,
+      "opacity": 0.21,
       "blend": "multiply",
       "x": 0,
       "y": 0,
@@ -110,7 +110,7 @@
       "kind": "image",
       "visible": true,
       "locked": false,
-      "opacity": 0.1,
+      "opacity": 0.07,
       "blend": "multiply",
       "x": 0,
       "y": 0,
@@ -146,7 +146,7 @@
       "kind": "effect",
       "visible": true,
       "locked": false,
-      "opacity": 0.3,
+      "opacity": 0.21,
       "blend": "multiply",
       "x": 0,
       "y": 0,
@@ -165,236 +165,217 @@
       }
     },
     {
-      "id": "l-de",
-      "name": "Remetente De",
-      "kind": "text",
-      "visible": true,
-      "locked": false,
-      "opacity": 1,
-      "blend": "normal",
-      "x": 100,
-      "y": 120,
-      "width": 1040,
-      "height": 40,
-      "rotation": 0,
-      "clip": false,
-      "light": "both",
-      "text": {
-        "content": "De: carlos.mendonca@nucleo-pesquisa.org",
-        "font": {
-          "family": "Share Tech Mono",
-          "library": "casa-font-sharetechmono-regular",
-          "weight": 400,
-          "italic": false
-        },
-        "size": 24,
-        "color": "#111111",
-        "align": "left",
-        "valign": "top",
-        "lineHeight": 1.25,
-        "letterSpacing": 0,
-        "box": "area",
-        "fit": "overflow",
-        "ink": {
-          "style": "clean",
-          "wear": 0,
-          "seed": 1
-        }
-      }
-    },
-    {
-      "id": "l-para",
-      "name": "Destinatário Para",
-      "kind": "text",
-      "visible": true,
-      "locked": false,
-      "opacity": 1,
-      "blend": "normal",
-      "x": 100,
-      "y": 170,
-      "width": 1040,
-      "height": 40,
-      "rotation": 0,
-      "clip": false,
-      "light": "both",
-      "text": {
-        "content": "Para: beatriz.lima@laboratorios-bio.com.br",
-        "font": {
-          "family": "Share Tech Mono",
-          "library": "casa-font-sharetechmono-regular",
-          "weight": 400,
-          "italic": false
-        },
-        "size": 24,
-        "color": "#111111",
-        "align": "left",
-        "valign": "top",
-        "lineHeight": 1.25,
-        "letterSpacing": 0,
-        "box": "area",
-        "fit": "overflow",
-        "ink": {
-          "style": "clean",
-          "wear": 0,
-          "seed": 1
-        }
-      }
-    },
-    {
-      "id": "l-assunto",
-      "name": "Assunto",
-      "kind": "text",
-      "visible": true,
-      "locked": false,
-      "opacity": 1,
-      "blend": "normal",
-      "x": 100,
-      "y": 220,
-      "width": 1040,
-      "height": 40,
-      "rotation": 0,
-      "clip": false,
-      "light": "both",
-      "text": {
-        "content": "Assunto: URGENTE: Anomalia nos testes de sequenciamento — Amostra B-12",
-        "font": {
-          "family": "Share Tech Mono",
-          "library": "casa-font-sharetechmono-regular",
-          "weight": 700,
-          "italic": false
-        },
-        "size": 24,
-        "color": "#111111",
-        "align": "left",
-        "valign": "top",
-        "lineHeight": 1.25,
-        "letterSpacing": 0,
-        "box": "area",
-        "fit": "overflow",
-        "ink": {
-          "style": "clean",
-          "wear": 0,
-          "seed": 1
-        }
-      }
-    },
-    {
       "id": "l-6-email-impresso",
-      "name": "Data do e-mail",
-      "kind": "text",
+      "name": "E-mail impresso",
+      "kind": "tela",
       "visible": true,
       "locked": false,
       "opacity": 1,
-      "blend": "normal",
-      "x": 100,
-      "y": 270,
-      "width": 1040,
-      "height": 35,
+      "blend": "multiply",
+      "x": 0,
+      "y": 0,
+      "width": 1240,
+      "height": 1754,
       "rotation": 0,
       "clip": false,
       "light": "both",
-      "text": {
-        "content": "Data: 14 de Outubro de 2004 03:42:18 -0300",
-        "font": {
-          "family": "Share Tech Mono",
-          "library": "casa-font-sharetechmono-regular",
-          "weight": 400,
-          "italic": false
-        },
-        "size": 22,
-        "color": "#444444",
-        "align": "left",
-        "valign": "top",
-        "lineHeight": 1.25,
-        "letterSpacing": 0,
-        "box": "area",
-        "fit": "overflow",
-        "ink": {
-          "style": "clean",
-          "wear": 0,
-          "seed": 1
+      "tela": {
+        "tipo": "email-leitura",
+        "pele": "impresso",
+        "tema": "claro",
+        "escala": 1,
+        "dados": {
+          "assunto": "URGENTE: Anomalia nos testes de sequenciamento — Amostra B-12",
+          "de": {
+            "nome": "Carlos Mendonça",
+            "endereco": "carlos.mendonca@nucleo-pesquisa.org",
+            "avatar": null
+          },
+          "para": [
+            "beatriz.lima@laboratorios-bio.com.br"
+          ],
+          "cc": [],
+          "data": "14 de out. de 2004 03:42",
+          "corpo": "Beatriz,\n\nConcluímos a terceira rodada de análise espectral na amostra recolhida no poço da fazenda.\n\nOs resultados são impossíveis sob o modelo biológico padrão. A cadeia de nucleotídeos se replica em temperatura ambiente, sem polimerase externa, e observamos luminescência coerente em 520 nm.\n\nO diretor pediu que todos os relatórios brutos fossem arquivados sob quarentena nível 4. Guardei uma cópia dos arquivos FASTQ no meu diretório pessoal.\n\nPrecisamos conversar pessoalmente amanhã, antes da reunião de diretoria.\n\nCarlos",
+          "anexos": [],
+          "externo": false,
+          "rotulo": null,
+          "estrela": false,
+          "corrente": [],
+          "formato": "auto",
+          "impressao": {
+            "data": "14/10/2004 07:12"
+          }
         }
       }
     },
     {
       "id": "l-7-email-impresso",
-      "name": "Linha divisória",
-      "kind": "shape",
+      "name": "Dobras em quatro",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 0.45,
+      "blend": "multiply",
+      "x": 0,
+      "y": 0,
+      "width": 1240,
+      "height": 1754,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-dobras-2"
+        },
+        "fit": "stretch",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-8-email-impresso",
+      "name": "Clipe",
+      "kind": "image",
       "visible": true,
       "locked": false,
       "opacity": 1,
       "blend": "normal",
-      "x": 100,
-      "y": 320,
-      "width": 1040,
-      "height": 1,
-      "rotation": 0,
+      "x": 70,
+      "y": 8,
+      "width": 60,
+      "height": 180,
+      "rotation": -4,
       "clip": false,
       "light": "both",
-      "shape": {
-        "type": "line",
-        "fill": null,
-        "stroke": "#888888",
-        "strokeWidth": 1.5,
-        "radius": 0,
-        "dash": []
+      "image": {
+        "src": {
+          "library": "casa-prendedor-clipe-prata-1"
+        },
+        "fit": "stretch",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
       }
     },
     {
-      "id": "l-corpo",
-      "name": "Corpo do e-mail",
+      "id": "l-9-email-impresso",
+      "name": "Marca de café",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 0.4,
+      "blend": "multiply",
+      "x": 60,
+      "y": 1420,
+      "width": 260,
+      "height": 260,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-manchas-cafe-2"
+        },
+        "fit": "stretch",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-10-email-impresso",
+      "name": "Sublinhado à mão",
       "kind": "text",
       "visible": true,
       "locked": false,
       "opacity": 1,
       "blend": "normal",
-      "x": 100,
-      "y": 360,
-      "width": 1040,
-      "height": 800,
-      "rotation": 0,
+      "x": 700,
+      "y": 1500,
+      "width": 480,
+      "height": 70,
+      "rotation": -3,
       "clip": false,
       "light": "both",
       "text": {
-        "content": "Beatriz,\n\nConcluímos a terceira rodada de análise espectral na amostra recolhida no poço da fazenda.\n\nOs resultados são impossíveis sob o modelo biológico padrão. A cadeia de nucleotídeos replica-se em temperatura ambiente sem necessidade de polimerase externa, e observamos emissão de luminescência coerente no comprimento de onda de 520 nm.\n\nO diretor solicitou que todos os relatórios brutos fossem arquivados sob protocolo de quarentena nível 4. Guardei uma cópia dos arquivos FASTQ no meu diretório pessoal oculto.\n\nPrecisamos conversar pessoalmente amanhã antes da reunião de diretoria.",
+        "content": "520 nm?? — conferir com o laudo da Bia",
         "font": {
-          "family": "Share Tech Mono",
-          "library": "casa-font-sharetechmono-regular",
+          "family": "Nothing You Could Do",
+          "library": "casa-font-nothingyoucoulddo",
           "weight": 400,
           "italic": false
         },
-        "size": 24,
-        "color": "#222222",
+        "size": 28,
+        "color": "#8a1c1c",
         "align": "left",
         "valign": "top",
-        "lineHeight": 1.55,
+        "lineHeight": 1.25,
         "letterSpacing": 0,
         "box": "area",
         "fit": "overflow",
         "ink": {
           "style": "clean",
           "wear": 0,
-          "seed": 1
+          "seed": 14
         }
       }
     }
   ],
   "fields": [
     {
-      "layerId": "l-de",
-      "label": "De"
+      "layerId": "l-6-email-impresso",
+      "label": "De",
+      "caminho": "de.nome"
     },
     {
-      "layerId": "l-para",
-      "label": "Para"
+      "layerId": "l-6-email-impresso",
+      "label": "Para",
+      "caminho": "para"
     },
     {
-      "layerId": "l-assunto",
-      "label": "Assunto"
+      "layerId": "l-6-email-impresso",
+      "label": "Assunto",
+      "caminho": "assunto"
     },
     {
-      "layerId": "l-corpo",
-      "label": "Corpo"
+      "layerId": "l-6-email-impresso",
+      "label": "Corpo",
+      "caminho": "corpo"
     }
   ],
   "source": {

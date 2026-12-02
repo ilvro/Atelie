@@ -1,0 +1,144 @@
+{
+  "schema": 1,
+  "id": "casa-tpl-caixa-entrada-vazada",
+  "revision": 0,
+  "name": "Caixa de entrada vazada",
+  "category": "Tecnologia",
+  "tags": [
+    "tecnologia"
+  ],
+  "folder": null,
+  "favorite": false,
+  "guides": {
+    "x": [],
+    "y": []
+  },
+  "page": {
+    "width": 1600,
+    "height": 1000,
+    "background": "#00000000"
+  },
+  "layers": [
+    {
+      "id": "l-1-caixa-entrada-vazada",
+      "name": "Tela",
+      "kind": "tela",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 0,
+      "y": 0,
+      "width": 1600,
+      "height": 1000,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "tela": {
+        "tipo": "email-caixa",
+        "pele": "vila-mail",
+        "tema": "claro",
+        "escala": 1,
+        "dados": {
+          "conta": "r.avelar@laboratorios-bio.com.br",
+          "pasta": "Caixa de entrada",
+          "pastas": [
+            {
+              "nome": "Caixa de entrada",
+              "contagem": 3
+            },
+            {
+              "nome": "Com estrela"
+            },
+            {
+              "nome": "Enviados"
+            },
+            {
+              "nome": "Rascunhos",
+              "contagem": 1
+            },
+            {
+              "nome": "Quarentena",
+              "contagem": 12
+            },
+            {
+              "nome": "Lixeira"
+            }
+          ],
+          "busca": "B-12",
+          "emails": [
+            {
+              "de": "Beatriz Lima",
+              "assunto": "RES: ENC: Amostra B-12 — resultados",
+              "previa": "Não encaminhe mais nada para a diretoria. Os HDs…",
+              "data": "07:58",
+              "lido": false,
+              "estrela": true,
+              "anexo": true,
+              "importante": false
+            },
+            {
+              "de": "Segurança Patrimonial",
+              "assunto": "Ocorrência — laboratório 3, 03:07",
+              "previa": "O sensor de presença registrou um ocupante na sala B-12 com a porta trancada…",
+              "data": "06:12",
+              "lido": false,
+              "estrela": false,
+              "anexo": false,
+              "importante": true
+            },
+            {
+              "de": "Carlos Mendonça",
+              "assunto": "URGENTE: Anomalia — Amostra B-12",
+              "previa": "Concluímos a terceira rodada de análise espectral…",
+              "data": "ontem",
+              "lido": true,
+              "estrela": false,
+              "anexo": true,
+              "importante": false
+            },
+            {
+              "de": "Fazenda Santa Rita",
+              "assunto": "Sobre o poço (B-12)",
+              "previa": "Doutor, o poço voltou a brilhar. O senhor disse que avisasse…",
+              "data": "12 out",
+              "lido": true,
+              "estrela": false,
+              "anexo": false,
+              "rotulo": "Pessoal",
+              "importante": false
+            },
+            {
+              "de": "Diretoria",
+              "assunto": "Quarentena nível 4 — B-12",
+              "previa": "Nenhuma cópia fora do servidor. Recolham os HDs…",
+              "data": "11 out",
+              "lido": true,
+              "estrela": false,
+              "anexo": false,
+              "importante": false
+            }
+          ],
+          "total": 5,
+          "formato": "desktop"
+        }
+      }
+    }
+  ],
+  "fields": [
+    {
+      "layerId": "l-1-caixa-entrada-vazada",
+      "label": "Conta",
+      "caminho": "conta"
+    },
+    {
+      "layerId": "l-1-caixa-entrada-vazada",
+      "label": "Busca",
+      "caminho": "busca"
+    }
+  ],
+  "source": {
+    "kind": "blank"
+  },
+  "back": null
+}

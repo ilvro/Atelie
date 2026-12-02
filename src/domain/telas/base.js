@@ -32,7 +32,9 @@ export function criarContexto(tela, caixa, medir) {
   return {
     p, u, c: p.cores, caixa, tela,
     /** Altura da barra de status do aparelho (hora, sinal, bateria) no alto da tela. */
-    status: (p.alturaStatus ?? 0) * u,
+    status: p.alturaStatus > 0 ? Math.max(p.alturaStatus, tela.seguro?.topo ?? 0) * u : 0,
+    /** Recuo extra da barra de status nos cantos arredondados do aparelho. */
+    lados: (tela.seguro?.lados ?? 0) * u,
     /** Largura de um texto; `fonte` (lógica, de `peles.js`) só vale para quem mede de verdade (o canvas). */
     larg: sabePeso ? (s, px, peso = 400, fonte) => medir(s, px, peso, fonte) : (s, px, peso = 400) => medir(s, px) * fator(peso),
   };
@@ -107,9 +109,9 @@ export function barraStatus(ctx, caixa, hora, fundo, cor) {
   const tam = 22 * u;
   const out = [rect(caixa.x, caixa.y, caixa.w, h, fundo)];
   const b = bloco(ctx, hora, { w: 120 * u, tamanho: tam, peso: 600, cor, maxLinhas: 1, lh: 1.2 });
-  out.push(b.fazer(caixa.x + 32 * u, caixa.y + (h - b.h) / 2));
+  out.push(b.fazer(caixa.x + 32 * u + (ctx.lados ?? 0), caixa.y + (h - b.h) / 2));
   const ic = 26 * u;
-  let x = caixa.x + caixa.w - 28 * u;
+  let x = caixa.x + caixa.w - 28 * u - (ctx.lados ?? 0);
   for (const nome of ['bateria', 'wifi', 'sinal']) {
     x -= ic;
     out.push(icone(nome, x, caixa.y + (h - ic) / 2, ic, cor));

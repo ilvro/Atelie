@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "id": "casa-tpl-linha-tempo-localizacao",
+  "revision": 0,
+  "name": "Linha do tempo de localização",
+  "category": "Tecnologia",
+  "tags": [
+    "tecnologia"
+  ],
+  "folder": null,
+  "favorite": false,
+  "guides": {
+    "x": [],
+    "y": []
+  },
+  "page": {
+    "width": 720,
+    "height": 1440,
+    "background": "#00000000"
+  },
+  "layers": [
+    {
+      "id": "l-1-linha-tempo-localizacao",
+      "name": "Tela",
+      "kind": "tela",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 0,
+      "y": 0,
+      "width": 720,
+      "height": 1440,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "tela": {
+        "tipo": "localizacao",
+        "pele": "sistema",
+        "tema": "claro",
+        "escala": 1,
+        "dados": {
+          "data": "Sexta-feira, 13 de março",
+          "lugares": [
+            {
+              "nome": "Casa",
+              "endereco": "Rua das Acácias, 120",
+              "chegada": "00:00",
+              "saida": "21:40",
+              "modo": null
+            },
+            {
+              "nome": "Bar do Tonho",
+              "endereco": "Praça da Matriz, 4",
+              "chegada": "21:52",
+              "saida": "23:15",
+              "modo": "carro"
+            },
+            {
+              "nome": "Solar dos Pinhais",
+              "endereco": "Rua dos Pinhais, 83",
+              "chegada": "23:31",
+              "saida": "02:47",
+              "modo": "a-pe"
+            },
+            {
+              "nome": "Local desconhecido",
+              "endereco": "Estrada Velha, km 7",
+              "chegada": "03:10",
+              "saida": "05:02",
+              "modo": "carro"
+            },
+            {
+              "nome": "Casa",
+              "endereco": "Rua das Acácias, 120",
+              "chegada": "05:26",
+              "modo": "carro"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "fields": [
+    {
+      "layerId": "l-1-linha-tempo-localizacao",
+      "label": "Data",
+      "caminho": "data"
+    },
+    {
+      "layerId": "l-1-linha-tempo-localizacao",
+      "label": "Lugar suspeito",
+      "caminho": "lugares[3].nome"
+    }
+  ],
+  "source": {
+    "kind": "blank"
+  },
+  "back": null
+}

@@ -131,5 +131,19 @@ test('painel da tela: mensagens editadas, reordenadas e validadas; roteiro no Pr
   await page.waitForSelector('.fill-tela-erro:not([hidden])');
   assert.match(await page.textContent('.fill-tela-erro'), /Linha \d+/);
 
+  // Modelo da casa refeito com tela (T10): os rótulos antigos preenchem trechos dos dados.
+  await page.evaluate(() => window.__atelie.editor.instantiateTemplate('casa-tpl-conversa-celular-claro', { newTab: true }));
+  await page.click('.inspector-tab[data-tab="fill"]');
+  const telaDoModelo = () => page.evaluate(() => window.__atelie.editor.state.handout.layers.find(l => l.kind === 'tela').tela.dados);
+  const contato = page.locator('.fill-tela-campo').first();
+  await contato.fill('Rita');
+  assert.equal((await telaDoModelo()).contato.nome, 'Rita');
+  const conversa = page.locator('textarea.fill-tela-campo');
+  await conversa.fill('03:12 Rita: olha pela janela\n03:13 eu: ???');
+  assert.deepEqual((await telaDoModelo()).mensagens.map(m => m.texto), ['olha pela janela', '???']);
+  await conversa.fill('03:12 Rita: oi\n25:99 eu: x');
+  await page.waitForSelector('.fill-tela-erro:not([hidden])');
+  assert.equal((await telaDoModelo()).mensagens.length, 2, 'linha inválida não grava');
+
   assert.deepEqual(errors, []);
 });

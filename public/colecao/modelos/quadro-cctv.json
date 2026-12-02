@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "casa-tpl-quadro-cctv",
+  "revision": 0,
+  "name": "Quadro de câmera de segurança",
+  "category": "Tecnologia",
+  "tags": [
+    "tecnologia"
+  ],
+  "folder": null,
+  "favorite": false,
+  "guides": {
+    "x": [],
+    "y": []
+  },
+  "page": {
+    "width": 1280,
+    "height": 960,
+    "background": "#00000000"
+  },
+  "layers": [
+    {
+      "id": "l-1-quadro-cctv",
+      "name": "Tela",
+      "kind": "tela",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 960,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "tela": {
+        "tipo": "cctv",
+        "pele": "cctv",
+        "tema": "escuro",
+        "escala": 1,
+        "dados": {
+          "camera": "CAM 03",
+          "local": "SOLAR · CORREDOR B",
+          "data": "14-03-2023",
+          "hora": "03:07:09",
+          "imagem": {
+            "library": "casa-foto-lugar-igreja-interior"
+          },
+          "gravando": true
+        }
+      }
+    }
+  ],
+  "fields": [
+    {
+      "layerId": "l-1-quadro-cctv",
+      "label": "Câmera",
+      "caminho": "camera"
+    },
+    {
+      "layerId": "l-1-quadro-cctv",
+      "label": "Hora",
+      "caminho": "hora"
+    },
+    {
+      "layerId": "l-1-quadro-cctv",
+      "label": "Foto",
+      "caminho": "imagem"
+    }
+  ],
+  "source": {
+    "kind": "blank"
+  },
+  "back": null
+}

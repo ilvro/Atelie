@@ -23,6 +23,7 @@ export { TEMPLATES };
 
 
 import { camadasDe, normalizeHex } from '../../src/domain/acabamento/index.js';
+import { textoDoCampo } from '../../src/domain/telas/campos.js';
 
 export function buildHandoutFromSpec(spec) {
   const templateId = `casa-tpl-${spec.slug}`;
@@ -33,6 +34,7 @@ export function buildHandoutFromSpec(spec) {
     return {
       layerId: targetLayer ? targetLayer.id : f.layerId,
       label: f.label,
+      ...(f.caminho ? { caminho: f.caminho } : {}),
     };
   });
 
@@ -148,6 +150,10 @@ function textoDosCampos(handout) {
   for (const f of handout.fields || []) {
     const layer = handout.layers.find(l => l.id === f.layerId);
     if (layer?.text?.content) partes.push(layer.text.content.replace(/\s+/g, ' ').trim());
+    else if (layer?.tela && f.caminho) {
+      const t = textoDoCampo(layer.tela, f.caminho);
+      if (typeof t === 'string' && t) partes.push(t.replace(/\s+/g, ' ').trim());
+    }
   }
   return partes.join(' · ').slice(0, 500);
 }

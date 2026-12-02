@@ -93,20 +93,6 @@ export const REFORMA = {
   'ingresso-teatro': { aging: 'usado', seed: 74, fonts: { 'Canhoto do bilheteiro': 'Playfair Display', 'Espetáculo': 'Playfair Display' } },
   'polaroide-frente': { aging: 'usado', seed: 75 },
   'polaroide-verso': { aging: 'usado', seed: 76 },
-  // --- Tecnologia
-  'conversa-celular': { aging: 'novo', seed: 81 },
-  'email-impresso': { aging: 'usado', seed: 82 },
-  'tela-terminal': {
-    aging: 'novo', seed: 83,
-    fix: { 'Texto do terminal': { text: { color: '#7dff9a' } }, 'Efeito grão de tela': { blend: 'soft-light', opacity: 0.3 } },
-    add: [
-      { layer: text('Barra do sistema', 'ARQUIVO CENTRAL · TERMINAL 07 · SESSÃO 0412', { x: 80, y: 44, width: 1440, height: 34 }, { family: 'VT323', size: 26, color: '#4fd873', style: 'clean', wear: 0 }) },
-      { layer: text('Teclas de função', 'F1 AJUDA   F5 BUSCAR   F9 IMPRIMIR   F10 SAIR', { x: 80, y: 930, width: 1440, height: 34 }, { family: 'VT323', size: 26, color: '#4fd873', style: 'clean', wear: 0 }) },
-      { layer: { kind: 'shape', name: 'Brilho do vidro', x: 60, y: 50, width: 1480, height: 900, opacity: 0.07, blend: 'screen', shape: { type: 'rect', fill: '#9dffb5', stroke: null, strokeWidth: 0, radius: 40, dash: [] } } },
-      { layer: { kind: 'shape', name: 'Moldura interna da tela', x: 56, y: 56, width: 1488, height: 888, opacity: 0.5, shape: { type: 'rect', fill: null, stroke: '#2a7a44', strokeWidth: 3, radius: 36, dash: [] } } },
-      { layer: { kind: 'effect', name: 'Bordas desbotadas da tela', blend: 'multiply', opacity: 0.45, effect: { type: 'damp', seed: 85, amount: 0.6, params: { color: '#0a2a14' } } } },
-    ],
-  },
 };
 
 const isPaper = l => /^papel|^fundo/i.test(l.name || '');

@@ -526,6 +526,22 @@ export function dadosPadrao(tipo) {
 }
 
 /**
+ * Área segura do aparelho em que a tela está (T10): `topo` é a altura, em pt da tela, que a ilha ou o entalhe
+ * ocupam (a barra de status cresce até ali); `lados`, o recuo extra da hora e dos ícones por causa dos cantos.
+ */
+function normalizarSeguro(v) {
+  if (v === undefined || v === null) return null;
+  if (!ehObjeto(v)) falha('seguro', 'Deve ser null ou { topo, lados }.');
+  for (const k of Object.keys(v)) if (k !== 'topo' && k !== 'lados') falha(`seguro.${k}`, 'Campo desconhecido (use topo, lados).');
+  const n = (k, max) => {
+    const x = v[k] ?? 0;
+    if (typeof x !== 'number' || !Number.isFinite(x) || x < 0 || x > max) falha(`seguro.${k}`, `Número de 0 a ${max}.`);
+    return Math.round(x * 100) / 100;
+  };
+  return { topo: n('topo', 600), lados: n('lados', 300) };
+}
+
+/**
  * Valida a tela e devolve uma cópia com os padrões preenchidos.
  * Lança `Error` com `.caminho` (relativo à tela, ex.: `dados.mensagens[3].estado`).
  */
@@ -533,7 +549,7 @@ export function normalizarTela(tela) {
   try {
     if (!ehObjeto(tela)) falha('', 'A tela deve ser um objeto.');
     for (const k of Object.keys(tela)) {
-      if (!['tipo', 'pele', 'tema', 'escala', 'dados'].includes(k)) falha(k, 'Campo desconhecido (use tipo, pele, tema, escala, dados).');
+      if (!['tipo', 'pele', 'tema', 'escala', 'dados', 'seguro'].includes(k)) falha(k, 'Campo desconhecido (use tipo, pele, tema, escala, dados, seguro).');
     }
     if (!Object.hasOwn(TELA_ESQUEMAS, tela.tipo)) falha('tipo', `Tipo de tela inválido (use ${TELA_TIPOS.join(', ')}).`);
     const esquema = TELA_ESQUEMAS[tela.tipo];
@@ -545,7 +561,8 @@ export function normalizarTela(tela) {
     if (typeof escala !== 'number' || !Number.isFinite(escala) || escala < 0.25 || escala > 4) falha('escala', 'Escala de 0.25 a 4.');
     const dados = tela.dados ?? {};
     if (!ehObjeto(dados)) falha('dados', 'Os dados devem ser um objeto.');
-    return { tipo: tela.tipo, pele, tema, escala, dados: normalizarCampos({ campos: esquema.dados }, dados, 'dados') };
+    const seguro = normalizarSeguro(tela.seguro);
+    return { tipo: tela.tipo, pele, tema, escala, ...(seguro ? { seguro } : {}), dados: normalizarCampos({ campos: esquema.dados }, dados, 'dados') };
   } catch (e) {
     if (!(e instanceof ErroTela)) throw e;
     const erro = new Error(e.caminho ? `${e.caminho}: ${e.message}` : e.message);

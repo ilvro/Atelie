@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "id": "casa-tpl-historico-navegador",
+  "revision": 0,
+  "name": "Histórico do navegador",
+  "category": "Tecnologia",
+  "tags": [
+    "tecnologia"
+  ],
+  "folder": null,
+  "favorite": false,
+  "guides": {
+    "x": [],
+    "y": []
+  },
+  "page": {
+    "width": 720,
+    "height": 1440,
+    "background": "#00000000"
+  },
+  "layers": [
+    {
+      "id": "l-1-historico-navegador",
+      "name": "Tela",
+      "kind": "tela",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 0,
+      "y": 0,
+      "width": 720,
+      "height": 1440,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "tela": {
+        "tipo": "historico",
+        "pele": "navegador",
+        "tema": "escuro",
+        "escala": 1,
+        "dados": {
+          "data": "Hoje — sábado, 14 de março",
+          "entradas": [
+            {
+              "hora": "03:41",
+              "titulo": "como saber se alguém está dentro de casa sem ver",
+              "url": "farol.com/busca?q=como+saber+se+alguém+está+dentro+de+casa"
+            },
+            {
+              "hora": "03:38",
+              "titulo": "barulho de sino às 3 da manhã significado",
+              "url": "farol.com/busca?q=sino+3+da+manhã"
+            },
+            {
+              "hora": "03:30",
+              "titulo": "Alguém mais ouviu o sino do Solar? — Fórum Aurora",
+              "url": "forumaurora.net/t/sino-do-solar"
+            },
+            {
+              "hora": "03:12",
+              "titulo": "Solar dos Pinhais planta original 1895",
+              "url": "farol.com/busca?q=solar+dos+pinhais+planta"
+            },
+            {
+              "hora": "02:58",
+              "titulo": "Estudante desaparece após visita ao Solar — Gazeta do Vale",
+              "url": "gazetadovale.com.br/policia/estudante-desaparecida"
+            },
+            {
+              "hora": "23:50",
+              "titulo": "como recuperar mensagens apagadas",
+              "url": "farol.com/busca?q=recuperar+mensagens+apagadas",
+              "data": "Ontem"
+            },
+            {
+              "hora": "23:44",
+              "titulo": "duda.alencar • Retrato",
+              "url": "retrato.app/duda.alencar"
+            }
+          ],
+          "formato": "celular"
+        }
+      }
+    }
+  ],
+  "fields": [
+    {
+      "layerId": "l-1-historico-navegador",
+      "label": "Data",
+      "caminho": "data"
+    },
+    {
+      "layerId": "l-1-historico-navegador",
+      "label": "Última página",
+      "caminho": "entradas[0].titulo"
+    }
+  ],
+  "source": {
+    "kind": "blank"
+  },
+  "back": null
+}

@@ -79,7 +79,9 @@ export async function auditTemplate(item, { colecaoDir: dir = colecaoDir, librar
     const layer = doc.layers.find(l => l.id === f.layerId);
     if (layer?.kind === 'image' && !layer.image?.src && layer.allowEmpty !== true) add('erro', 'foto-sem-padrao', `campo de foto "${f.label}" sem foto padrão`);
   }
-  if (isLarge(doc)) {
+  // Um print de tela (a camada `tela` cobre a página, sem papel por baixo) não é papel: não envelhece nem junta peças.
+  const printDeTela = doc.layers.some(l => l.kind === 'tela' && l.blend !== 'multiply' && l.width >= doc.page.width * 0.95 && l.height >= doc.page.height * 0.95);
+  if (isLarge(doc) && !printDeTela) {
     if (doc.layers.length < 10) add('erro', 'poucas-camadas', `${doc.layers.length} camadas (mínimo 10 num A4/carta)`);
     if (!doc.layers.some(isAging)) add('erro', 'sem-envelhecimento', 'sem camada de textura multiply nem efeito');
   }

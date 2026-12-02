@@ -235,9 +235,11 @@ export function faixaEra(era) {
 export function modelo({ slug, name, category, page = A4, background = '#f3efe6', era, tom, org, tags = [], layers, fields = [], variants = [] }) {
   const campos = [...fields];
   const layersOut = layers.map(autofit).map(l => {
-    if (!l._field) return l;
-    const { _field, ...rest } = l;
-    campos.push({ layerId: rest.name, label: _field });
+    if (!l._field && !l._fields) return l;
+    const { _field, _fields, ...rest } = l;
+    if (_field) campos.push({ layerId: rest.name, label: _field });
+    // Camada `tela`: um campo por trecho dos dados (`{ label, caminho }`).
+    for (const f of _fields ?? []) campos.push({ layerId: rest.name, label: f.label, caminho: f.caminho });
     return rest;
   });
   return { slug, name, category, page: { ...page, background }, layers: layersOut, fields: campos, meta: { addedIn: '2026-10-27', era: faixaEra(era), tom, ...(org ? { org } : {}), tags }, variants };

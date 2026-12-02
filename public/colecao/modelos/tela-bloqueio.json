@@ -1,0 +1,202 @@
+{
+  "schema": 1,
+  "id": "casa-tpl-tela-bloqueio",
+  "revision": 0,
+  "name": "Tela de bloqueio",
+  "category": "Tecnologia",
+  "tags": [
+    "tecnologia"
+  ],
+  "folder": null,
+  "favorite": false,
+  "guides": {
+    "x": [],
+    "y": []
+  },
+  "page": {
+    "width": 980,
+    "height": 1560,
+    "background": "#00000000"
+  },
+  "layers": [
+    {
+      "id": "l-1-tela-bloqueio",
+      "name": "Mesa",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 0,
+      "y": 0,
+      "width": 980,
+      "height": 1560,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-superficie-fabric034"
+        },
+        "fit": "cover",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-2-tela-bloqueio",
+      "name": "Tela",
+      "kind": "tela",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 234,
+      "y": 216,
+      "width": 512,
+      "height": 1128,
+      "rotation": 3,
+      "clip": false,
+      "light": "both",
+      "tela": {
+        "tipo": "bloqueio",
+        "pele": "sistema",
+        "tema": "escuro",
+        "escala": 0.71,
+        "seguro": {
+          "topo": 107.04,
+          "lados": 42.25
+        },
+        "dados": {
+          "hora": "03:12",
+          "data": "sábado, 14 de março",
+          "papelDeParede": {
+            "library": "casa-foto-lugar-estrada-arvores"
+          },
+          "bateria": 3,
+          "operadora": "Aurora Tel",
+          "chamadasPerdidas": 14,
+          "notificacoes": [
+            {
+              "app": "Mensagens",
+              "titulo": "Mãe",
+              "texto": "Não abra a porta. Não sou eu que estou batendo.",
+              "hora": "03:11"
+            },
+            {
+              "app": "Tucano",
+              "titulo": "Lia",
+              "texto": "cadê vc?? a mãe tá estranha",
+              "hora": "02:58"
+            },
+            {
+              "app": "Calendário",
+              "titulo": "Visita ao Solar",
+              "texto": "Hoje, 09:00 · Rua dos Pinhais, 83",
+              "hora": "00:00"
+            },
+            {
+              "app": "Vila Mail",
+              "titulo": "Dra. Ingrid Vasconcelos",
+              "texto": "Re: Subsolo — NÃO ENCAMINHAR",
+              "hora": "ontem"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "l-3-tela-bloqueio",
+      "name": "Aparelho",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 160,
+      "y": 140,
+      "width": 660,
+      "height": 1280,
+      "rotation": 3,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-aparelho-celular-grafite-capinha"
+        },
+        "fit": "stretch",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-4-tela-bloqueio",
+      "name": "Luz da mesa",
+      "kind": "effect",
+      "visible": true,
+      "locked": false,
+      "opacity": 0.3,
+      "blend": "multiply",
+      "x": 0,
+      "y": 0,
+      "width": 980,
+      "height": 1560,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "effect": {
+        "type": "damp",
+        "seed": 1102,
+        "amount": 0.45,
+        "params": {
+          "color": "#1a0f06"
+        }
+      }
+    }
+  ],
+  "fields": [
+    {
+      "layerId": "l-2-tela-bloqueio",
+      "label": "Hora",
+      "caminho": "hora"
+    },
+    {
+      "layerId": "l-2-tela-bloqueio",
+      "label": "Data",
+      "caminho": "data"
+    },
+    {
+      "layerId": "l-2-tela-bloqueio",
+      "label": "Notificação",
+      "caminho": "notificacoes[0].texto"
+    }
+  ],
+  "source": {
+    "kind": "blank"
+  },
+  "back": null
+}

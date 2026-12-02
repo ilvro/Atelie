@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "id": "casa-tpl-comprovante-transferencia",
+  "revision": 0,
+  "name": "Comprovante de transferência",
+  "category": "Tecnologia",
+  "tags": [
+    "tecnologia"
+  ],
+  "folder": null,
+  "favorite": false,
+  "guides": {
+    "x": [],
+    "y": []
+  },
+  "page": {
+    "width": 720,
+    "height": 1440,
+    "background": "#00000000"
+  },
+  "layers": [
+    {
+      "id": "l-1-comprovante-transferencia",
+      "name": "Tela",
+      "kind": "tela",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 0,
+      "y": 0,
+      "width": 720,
+      "height": 1440,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "tela": {
+        "tipo": "comprovante",
+        "pele": "banco",
+        "tema": "claro",
+        "escala": 1,
+        "dados": {
+          "banco": "Banco Pinhal",
+          "tipo": "Transferência instantânea",
+          "valor": "R$ 48.000,00",
+          "data": "13/03/2023",
+          "hora": "23:58",
+          "de": {
+            "nome": "Ricardo Avelar",
+            "documento": "123.456.789-09",
+            "instituicao": "Banco Pinhal"
+          },
+          "para": {
+            "nome": "Antônio Salgueiro",
+            "chave": "antonio.salgueiro@vilamail.com",
+            "instituicao": "Cooperativa do Vale"
+          },
+          "descricao": "acerto do porão"
+        }
+      }
+    }
+  ],
+  "fields": [
+    {
+      "layerId": "l-1-comprovante-transferencia",
+      "label": "Valor",
+      "caminho": "valor"
+    },
+    {
+      "layerId": "l-1-comprovante-transferencia",
+      "label": "Para",
+      "caminho": "para.nome"
+    },
+    {
+      "layerId": "l-1-comprovante-transferencia",
+      "label": "Descrição",
+      "caminho": "descricao"
+    }
+  ],
+  "source": {
+    "kind": "blank"
+  },
+  "back": null
+}

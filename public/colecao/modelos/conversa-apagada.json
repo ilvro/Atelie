@@ -1,0 +1,167 @@
+{
+  "schema": 1,
+  "id": "casa-tpl-conversa-apagada",
+  "revision": 0,
+  "name": "Conversa apagada pela metade",
+  "category": "Tecnologia",
+  "tags": [
+    "tecnologia"
+  ],
+  "folder": null,
+  "favorite": false,
+  "guides": {
+    "x": [],
+    "y": []
+  },
+  "page": {
+    "width": 720,
+    "height": 1440,
+    "background": "#00000000"
+  },
+  "layers": [
+    {
+      "id": "l-1-conversa-apagada",
+      "name": "Tela",
+      "kind": "tela",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 0,
+      "y": 0,
+      "width": 720,
+      "height": 1440,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "tela": {
+        "tipo": "conversa",
+        "pele": "bolha",
+        "tema": "claro",
+        "escala": 1,
+        "dados": {
+          "contato": {
+            "nome": "Dr. Avelar",
+            "visto": "ontem às 23:58",
+            "online": false,
+            "avatar": null
+          },
+          "grupo": null,
+          "mensagens": [
+            {
+              "de": "Dr. Avelar",
+              "texto": "Você falou com alguém sobre a B-12?",
+              "hora": "21:30",
+              "data": "Ontem",
+              "tipo": "texto",
+              "resposta": null,
+              "encaminhada": false,
+              "editada": false,
+              "imagem": null,
+              "link": null
+            },
+            {
+              "de": "eu",
+              "texto": "Não. Só com a Bia.",
+              "hora": "21:34",
+              "data": "Ontem",
+              "estado": "lida",
+              "tipo": "texto",
+              "resposta": null,
+              "encaminhada": false,
+              "editada": false,
+              "imagem": null,
+              "link": null
+            },
+            {
+              "de": "Dr. Avelar",
+              "hora": "21:35",
+              "data": "Ontem",
+              "tipo": "apagada",
+              "resposta": null,
+              "encaminhada": false,
+              "editada": false,
+              "imagem": null,
+              "link": null
+            },
+            {
+              "de": "Dr. Avelar",
+              "hora": "21:35",
+              "data": "Ontem",
+              "tipo": "apagada",
+              "resposta": null,
+              "encaminhada": false,
+              "editada": false,
+              "imagem": null,
+              "link": null
+            },
+            {
+              "de": "eu",
+              "hora": "21:41",
+              "data": "Ontem",
+              "tipo": "apagada",
+              "resposta": null,
+              "encaminhada": false,
+              "editada": false,
+              "imagem": null,
+              "link": null
+            },
+            {
+              "de": "Dr. Avelar",
+              "texto": "Esqueça o que eu disse. Apague esta conversa.",
+              "hora": "21:42",
+              "data": "Ontem",
+              "tipo": "texto",
+              "resposta": null,
+              "encaminhada": false,
+              "editada": true,
+              "imagem": null,
+              "link": null
+            },
+            {
+              "de": "Sistema",
+              "texto": "Mensagens temporárias ativadas. As mensagens novas somem em 24 horas.",
+              "data": "Ontem",
+              "tipo": "sistema",
+              "resposta": null,
+              "encaminhada": false,
+              "editada": false,
+              "imagem": null,
+              "link": null
+            },
+            {
+              "de": "eu",
+              "texto": "O que tem no laboratório 3?",
+              "hora": "23:58",
+              "data": "Ontem",
+              "estado": "entregue",
+              "tipo": "texto",
+              "resposta": null,
+              "encaminhada": false,
+              "editada": false,
+              "imagem": null,
+              "link": null
+            }
+          ],
+          "separadores": "auto"
+        }
+      }
+    }
+  ],
+  "fields": [
+    {
+      "layerId": "l-1-conversa-apagada",
+      "label": "Contato",
+      "caminho": "contato.nome"
+    },
+    {
+      "layerId": "l-1-conversa-apagada",
+      "label": "Mensagens",
+      "caminho": "mensagens"
+    }
+  ],
+  "source": {
+    "kind": "blank"
+  },
+  "back": null
+}

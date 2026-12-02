@@ -1,0 +1,173 @@
+{
+  "schema": 1,
+  "id": "casa-tpl-sms-celular-antigo",
+  "revision": 0,
+  "name": "SMS de celular antigo",
+  "category": "Tecnologia",
+  "tags": [
+    "tecnologia"
+  ],
+  "folder": null,
+  "favorite": false,
+  "guides": {
+    "x": [],
+    "y": []
+  },
+  "page": {
+    "width": 760,
+    "height": 1260,
+    "background": "#00000000"
+  },
+  "layers": [
+    {
+      "id": "l-1-sms-celular-antigo",
+      "name": "Mesa",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 0,
+      "y": 0,
+      "width": 760,
+      "height": 1260,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-superficie-wood060"
+        },
+        "fit": "cover",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-2-sms-celular-antigo",
+      "name": "Tela",
+      "kind": "tela",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 248.09,
+      "y": 294.51,
+      "width": 192,
+      "height": 160,
+      "rotation": -8,
+      "clip": false,
+      "light": "both",
+      "tela": {
+        "tipo": "sms-retro",
+        "pele": "retro",
+        "tema": "claro",
+        "escala": 0.33,
+        "dados": {
+          "contato": "ODETE",
+          "operadora": "AURORA",
+          "mensagens": [
+            {
+              "de": "ODETE",
+              "texto": "MENINO NAO VOLTA NO SOLAR. TEU AVO SUMIU LA EM 54",
+              "hora": "03:02"
+            },
+            {
+              "de": "ODETE",
+              "texto": "SE OUVIR O SINO NAO RESPONDE",
+              "hora": "03:04"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "l-3-sms-celular-antigo",
+      "name": "Aparelho",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 180,
+      "y": 150,
+      "width": 400,
+      "height": 960,
+      "rotation": -8,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-aparelho-celular-de-teclas"
+        },
+        "fit": "stretch",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-4-sms-celular-antigo",
+      "name": "Luz da mesa",
+      "kind": "effect",
+      "visible": true,
+      "locked": false,
+      "opacity": 0.3,
+      "blend": "multiply",
+      "x": 0,
+      "y": 0,
+      "width": 760,
+      "height": 1260,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "effect": {
+        "type": "damp",
+        "seed": 1102,
+        "amount": 0.45,
+        "params": {
+          "color": "#1a0f06"
+        }
+      }
+    }
+  ],
+  "fields": [
+    {
+      "layerId": "l-2-sms-celular-antigo",
+      "label": "Contato",
+      "caminho": "contato"
+    },
+    {
+      "layerId": "l-2-sms-celular-antigo",
+      "label": "Mensagens",
+      "caminho": "mensagens"
+    }
+  ],
+  "source": {
+    "kind": "blank"
+  },
+  "back": null
+}

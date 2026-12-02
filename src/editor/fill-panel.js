@@ -1,7 +1,8 @@
 import { escapeHTML as esc, icon as renderIcon } from '../ui/icons.js';
 import { tape } from '../ui/primitives.js';
 import { fillFields } from '../domain/handouts.js';
-import { roteiroDaConversa, conversaDoRoteiro, validarTela } from '../domain/telas/editar.js';
+import { roteiroDaConversa, conversaDoRoteiro, validarTela, erroLegivel } from '../domain/telas/editar.js';
+import { textoDoCampo, telaComCampo, campoDeImagem, chaveDoCampo } from '../domain/telas/campos.js';
 import { getSampleText } from './sample-text.js';
 import { play, isSoundEnabled } from '../ui/sound.js';
 import { wireModal } from '../ui/modal.js';
@@ -29,7 +30,7 @@ export function createFillPanel(shell, { state, api, images } = {}) {
     const activeSelectionStart = isInputActive ? activeEl.selectionStart : null;
     const activeSelectionEnd = isInputActive ? activeEl.selectionEnd : null;
     // O roteiro e o JSON de uma tela ficam como a pessoa digitou (o texto gerado dos dados pode diferir na forma).
-    const activeTelaValue = isInputActive && activeEl.classList.contains('fill-tela-input') ? activeEl.value : null;
+    const activeTelaValue = isInputActive && (activeEl.classList.contains('fill-tela-input') || activeEl.classList.contains('fill-tela-campo')) ? activeEl.value : null;
 
     if (!state || !state.handout) {
       container.innerHTML = `
@@ -60,7 +61,10 @@ export function createFillPanel(shell, { state, api, images } = {}) {
 
       const isText = layer.kind === 'text';
       const isImage = layer.kind === 'image';
-      const isTela = layer.kind === 'tela' && layer.tela;
+      const isTela = layer.kind === 'tela' && layer.tela && !field.caminho;
+      const trecho = layer.kind === 'tela' && layer.tela && field.caminho ? field.caminho : null;
+      const trechoImagem = trecho && campoDeImagem(layer.tela, trecho);
+      const chave = chaveDoCampo(field);
 
       fieldsHTML += `
         <div class="fill-field-card" data-layer-id="${esc(layer.id)}">
@@ -68,7 +72,7 @@ export function createFillPanel(shell, { state, api, images } = {}) {
             <button type="button" class="fill-field-tape-btn" data-action="highlight-layer" data-layer-id="${esc(layer.id)}" title="Destacar na página">
               <span class="at-tape fill-tape-label">${esc(field.label || layer.name)}</span>
             </button>
-            <span class="fill-field-type-badge">${isText ? 'Texto' : isImage ? 'Imagem' : isTela ? 'Tela' : layer.kind}</span>
+            <span class="fill-field-type-badge">${isText || (trecho && !trechoImagem) ? 'Texto' : isImage || trechoImagem ? 'Imagem' : isTela ? 'Tela' : layer.kind}</span>
           </div>
 
           <div class="fill-field-body">
@@ -90,6 +94,27 @@ export function createFillPanel(shell, { state, api, images } = {}) {
               ${renderIcon('sparkle', 14)}
               <span>Preencher com exemplo</span>
             </button>
+          </div>
+        `;
+      } else if (trecho && !trechoImagem) {
+        const valor = textoDoCampo(layer.tela, trecho);
+        const multi = valor.includes('\n') || valor.length > 60 || (layer.tela.tipo === 'conversa' && trecho === 'mensagens');
+        fieldsHTML += `
+          <div class="fill-input-wrap">
+            ${multi
+              ? `<textarea class="at-textarea fill-field-input fill-tela-campo" rows="${Math.min(12, Math.max(3, valor.split('\n').length + 1))}" data-field-id="${esc(chave)}">${esc(valor)}</textarea>`
+              : `<input type="text" class="at-input fill-field-input fill-tela-campo" data-field-id="${esc(chave)}" value="${esc(valor)}" />`}
+          </div>
+          ${layer.tela.tipo === 'conversa' && trecho === 'mensagens' ? '<p class="fill-tela-dica">Uma mensagem por linha: <code>02:04 Rita: texto</code>; <code>eu</code> é quem segura o celular. <code>[áudio 0:47]</code>, <code>[foto]</code>, <code>[apagada]</code>, <code>-- aviso</code>, <code>== Ontem ==</code>.</p>' : ''}
+          <p class="fill-tela-erro" role="alert" data-erro-de="${esc(chave)}" hidden></p>
+        `;
+      } else if (trechoImagem) {
+        const src = textoDoCampo(layer.tela, trecho);
+        const thumbUrl = src?.upload && api?.uploads ? api.uploads.fileURL(src.upload) : src?.library && api?.library ? api.library.previewURL(src.library) : null;
+        fieldsHTML += `
+          <div class="fill-image-row">
+            <div class="fill-image-thumb-box">${thumbUrl ? `<img src="${esc(thumbUrl)}" class="fill-image-thumb" alt="Prévia" />` : '<div class="fill-image-thumb-empty">Sem imagem</div>'}</div>
+            <div class="fill-image-actions"><button type="button" class="at-btn is-sm fill-change-image-btn" data-field-id="${esc(chave)}">Trocar imagem…</button></div>
           </div>
         `;
       } else if (isTela) {
@@ -215,8 +240,27 @@ export function createFillPanel(shell, { state, api, images } = {}) {
       input.addEventListener('change', () => aplicar(true));
     });
 
+    // Trechos de tela: validados antes de gravar; o erro aparece embaixo e o texto digitado fica.
+    container.querySelectorAll('.fill-tela-campo').forEach(input => {
+      const chave = input.dataset.fieldId;
+      const [layerId, caminho] = chave.split('#');
+      const erro = container.querySelector(`[data-erro-de="${CSS.escape(chave)}"]`);
+      input.addEventListener('input', () => {
+        const layer = state.handout.layers.find(l => l.id === layerId);
+        if (!layer?.tela) return;
+        let tela;
+        try { tela = telaComCampo(layer.tela, caminho, input.value); } catch (e) {
+          if (erro) { erro.textContent = e.motivo ? erroLegivel(e.caminho, e.motivo) : e.message; erro.hidden = false; }
+          return;
+        }
+        if (erro) erro.hidden = true;
+        if (JSON.stringify(tela) === JSON.stringify(layer.tela)) return;
+        state.edit(fillFields(state.handout, { [chave]: input.value }), { label: 'Preencher a tela', coalesce: 'fill-' + chave });
+      });
+    });
+
     // Text inputs and textareas
-    container.querySelectorAll('.fill-field-input:not(.fill-tela-input)').forEach(input => {
+    container.querySelectorAll('.fill-field-input:not(.fill-tela-input):not(.fill-tela-campo)').forEach(input => {
       input.addEventListener('input', (e) => {
         const layerId = input.dataset.fieldId;
         const val = e.target.value;

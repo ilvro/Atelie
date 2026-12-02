@@ -11,105 +11,11 @@ const fx = (name, type, o = {}) => ({ kind: 'effect', name, blend: o.blend || 'm
 const age = (preset, seed, page, intensity = 1) => aging(preset, { seed, intensity, page });
 const INK = '#1d1b24';
 
-/** Conversa de celular: o moldura vai por cima da tela; os balões são caixas arredondadas com o texto dentro. */
-function conversa({ modo, contato, mensagens, aparelho = 'android' }) {
-  const claro = modo === 'claro';
-  const c = claro ? { tela: '#ffffff', nome: '#1c1c1e', mudo: '#8e8e93', entra: '#e9e9ee', entraTxt: '#1c1c1e', sai: '#2f7cf6', saiTxt: '#ffffff', barra: '#f1f1f4' } : { tela: '#111114', nome: '#f2f2f5', mudo: '#8a8a90', entra: '#2a2a30', entraTxt: '#f2f2f5', sai: '#2b6ad0', saiTxt: '#ffffff', barra: '#1c1c20' };
-  const k = 1.25;
-  const ox = 50, oy = 40;
-  const sx = ox + 38 * k, sy = oy + 40 * k, sw = 484 * k, sh = 1060 * k;
-  const L = [
-    BOX('Tela', { x: sx, y: sy, w: sw, h: sh }, { fill: c.tela, radius: 40 }),
-    IMG('Barra de status', `casa-interface-barra-status-${modo}`, { x: sx, y: sy + 10, w: sw, h: 52 * k }),
-    BOX('Cabeçalho da conversa', { x: sx, y: sy + 70, w: sw, h: 100 }, { fill: c.barra }),
-    BOX('Avatar do contato', { x: sx + 24, y: sy + 88, w: 64, h: 64 }, { type: 'ellipse', fill: '#9aa0a6' }),
-    T('Contato', contato, { x: sx + 106, y: sy + 100, w: sw - 140, h: 44 }, { family: 'Inter', size: 30, bold: true, color: c.nome, style: 'clean', wear: 0, field: 'Contato' }),
-  ];
-  let y = sy + 200;
-  mensagens.forEach((m, i) => {
-    const maxW = Math.round(sw * 0.72);
-    const w = Math.min(maxW, Math.max(180, m.texto.length * 17 + 56));
-    const h = Math.max(70, altura(m.texto, w - 40, 26, { family: 'Inter' }) + 34);
-    const x = m.de === 'sai' ? sx + sw - w - 28 : sx + 28;
-    L.push(BOX(`Balão ${i + 1}`, { x, y, w, h }, { fill: m.de === 'sai' ? c.sai : c.entra, radius: 30 }));
-    L.push(T(i === 0 ? 'Mensagens' : `Mensagem ${i + 1}`, m.texto, { x: x + 20, y: y + 14, w: w - 40, h: h - 20 }, { family: 'Inter', size: 26, color: m.de === 'sai' ? c.saiTxt : c.entraTxt, style: 'clean', wear: 0, field: i === 0 ? 'Mensagens' : undefined }));
-    L.push(T(`Hora ${i + 1}`, m.hora || '', { x: m.de === 'sai' ? x : x + 6, y: y + h + 2, w: w, h: 26 }, { family: 'Inter', size: 18, color: c.mudo, style: 'clean', wear: 0, align: m.de === 'sai' ? 'right' : 'left' }));
-    y += h + 44;
-  });
-  L.push(IMG('Digitando…', `casa-interface-digitando-${modo}`, { x: sx + 28, y: y + 4, w: 150, h: 71 }));
-  L.push(IMG('Moldura do celular', `casa-interface-celular-${aparelho}-${modo}`, { x: ox, y: oy, w: 700, h: 1425 }));
-  return L;
-}
-
 /** Linha falhada de fax: faixas do papel por cima do texto. */
 const falhas = (ys, w, cor) => ys.map((y, i) => BOX(`Linha falhada ${i + 1}`, { x: 100, y, w: w - 200, h: 6 + (i % 3) * 4 }, { fill: cor, opacity: 0.9 }));
 
 export default [
   // ---------------------------------------------------------------- Tecnologia
-  modelo({
-    slug: 'conversa-celular-claro', name: 'Conversa de celular · claro', category: 'Tecnologia', page: { width: 800, height: 1500 }, background: '#6a6a70', era: 'hoje', tom: 'cotidiano', tags: ['celular', 'mensagens', 'conversa', 'tela'],
-    layers: [BOX('Fundo', { x: 0, y: 0, w: 800, h: 1500 }, { fill: '#6a6a70' }), ...conversa({ modo: 'claro', contato: 'Duda', mensagens: [{ de: 'in', texto: 'vc ta acordada??', hora: '23:41' }, { de: 'sai', texto: 'to. o que foi?', hora: '23:41' }, { de: 'in', texto: 'tem alguem no porao da casa velha. eu vi a luz de novo', hora: '23:43' }, { de: 'sai', texto: 'duda, nao vai la sozinha', hora: '23:43' }, { de: 'in', texto: 'ja to na porta', hora: '23:44' }] })],
-  }),
-  modelo({
-    slug: 'conversa-celular-escuro', name: 'Conversa de celular · escuro', category: 'Tecnologia', page: { width: 800, height: 1500 }, background: '#2a2a30', era: 'hoje', tom: 'horror', tags: ['celular', 'mensagens', 'conversa', 'tela', 'modo escuro'],
-    layers: [BOX('Fundo', { x: 0, y: 0, w: 800, h: 1500 }, { fill: '#2a2a30' }), ...conversa({ modo: 'escuro', aparelho: 'iphone', contato: 'Número desconhecido', mensagens: [{ de: 'in', texto: 'sei o que voce viu na casa', hora: '03:12' }, { de: 'sai', texto: 'quem e voce?', hora: '03:12' }, { de: 'in', texto: 'olha pela janela', hora: '03:13' }, { de: 'sai', texto: '???', hora: '03:13' }, { de: 'in', texto: 'nao. a de tras.', hora: '03:14' }] })],
-  }),
-  modelo({
-    slug: 'email-celular', name: 'E-mail no celular', category: 'Tecnologia', page: { width: 800, height: 1500 }, background: '#6a6a70', era: 'hoje', tom: 'investigação', tags: ['celular', 'e-mail', 'tela', 'formulário'],
-    layers: [
-      BOX('Fundo', { x: 0, y: 0, w: 800, h: 1500 }, { fill: '#6a6a70' }),
-      BOX('Tela', { x: 97, y: 90, w: 605, h: 1325 }, { fill: '#ffffff', radius: 50 }), IMG('Barra de status', 'casa-interface-barra-status-claro', { x: 97, y: 100, w: 605, h: 65 }),
-      T('Cabeçalho do app', '‹ Caixa de entrada', { x: 120, y: 190, w: 560, h: 50 }, { family: 'Inter', size: 30, color: '#2f7cf6', style: 'clean', wear: 0 }),
-      T('Remetente', 'Dra. Ingrid Vasconcelos', { x: 120, y: 270, w: 560, h: 44 }, { family: 'Inter', size: 30, bold: true, color: '#1c1c1e', style: 'clean', wear: 0, field: 'De' }),
-      T('Para', 'para mim · 14 de março, 22:07', { x: 120, y: 316, w: 560, h: 34 }, { family: 'Inter', size: 22, color: '#8e8e93', style: 'clean', wear: 0 }),
-      RULE(120, 366, 560, { color: '#d8d8dc' }),
-      T('Assunto', 'Re: Subsolo — NÃO ENCAMINHAR', { x: 120, y: 388, w: 560, h: 90 }, { family: 'Inter', size: 32, bold: true, color: '#1c1c1e', style: 'clean', wear: 0, field: 'Assunto' }),
-      T('Corpo', 'Oi,\n\nconfirmei os dados do sensor. A leitura de ontem não é erro de calibração: houve variação de 0,8 °C a cada três minutos, sempre às 3h. Não comente com a diretoria.\n\nVou ao Solar amanhã cedo. Leve a lanterna.\n\nIngrid', { x: 120, y: 500, w: 560, h: 720 }, { family: 'Inter', size: 27, color: '#1c1c1e', style: 'clean', wear: 0, lh: 1.45, field: 'Corpo' }),
-      T('Anexo', '📎 leituras_subsolo.pdf (212 KB)', { x: 120, y: 1260, w: 560, h: 44 }, { family: 'Inter', size: 22, color: '#2f7cf6', style: 'clean', wear: 0, field: 'Anexo' }),
-      IMG('Moldura do celular', 'casa-interface-celular-iphone-claro', { x: 50, y: 40, w: 700, h: 1425 }),
-      BOX('Reflexo da tela', { x: 97, y: 90, w: 605, h: 1325 }, { fill: '#ffffff', opacity: 0.05, radius: 50, blend: 'screen' }), fx('Brilho do vidro', 'fade', { blend: 'screen', opacity: 0.08, amount: 0.5, params: { color: '#ffffff' }, seed: 1101 }),
-    ],
-  }),
-  modelo({
-    slug: 'tela-computador-anos-90', name: 'Tela de computador · anos 90', category: 'Tecnologia', page: { width: 1400, height: 1000 }, background: '#008080', era: '1990', tom: 'cotidiano', tags: ['computador', 'tela', 'retrô', 'anos 90'],
-    layers: [
-      BOX('Área de trabalho', { x: 0, y: 0, w: 1400, h: 1000 }, { fill: '#008080' }),
-      ...[['Meu Computador', 60, 60], ['Lixeira', 60, 200], ['Documentos', 60, 340]].flatMap(([n, x, y], i) => [BOX(`Ícone ${i + 1}`, { x, y, w: 64, h: 56 }, { fill: '#c0c0c0', stroke: '#000', weight: 2 }), T(`Nome do ícone ${i + 1}`, n, { x: x - 30, y: y + 64, w: 130, h: 56 }, { family: 'VT323', size: 28, color: '#ffffff', align: 'center', style: 'clean', wear: 0 })]),
-      IMG('Janela', 'casa-interface-janela-retro-90', { x: 190, y: 90, w: 1140, h: 780 }),
-      T('Barra de título', 'Sem título - Bloco de Notas', { x: 214, y: 118, w: 800, h: 40 }, { family: 'VT323', size: 34, bold: true, color: '#ffffff', style: 'clean', wear: 0, field: 'Título' }),
-      T('Menu', 'Arquivo   Editar   Localizar   Ajuda', { x: 214, y: 178, w: 800, h: 36 }, { family: 'VT323', size: 30, color: '#000000', style: 'clean', wear: 0 }),
-      T('Texto', 'Relatório 14/03/97\n\nO servidor da prefeitura travou de novo às 03:00.\nBackup restaurado do disquete 7.\nCorrupção em: C:\\\\ARQUIVO\\\\PORAO.DAT\n\nQuem esteve no prédio depois das 22h?\nA câmera do corredor gravou 14 minutos\nde uma sala que não existe na planta.\n\n— Marcos', { x: 224, y: 250, w: 1080, h: 560 }, { family: 'VT323', size: 38, color: '#000000', style: 'clean', wear: 0, lh: 1.25, field: 'Texto' }),
-      BOX('Barra de tarefas', { x: 0, y: 950, w: 1400, h: 50 }, { fill: '#c0c0c0', stroke: '#000', weight: 2 }), T('Iniciar', 'Iniciar', { x: 20, y: 958, w: 150, h: 34 }, { family: 'VT323', size: 30, bold: true, color: '#000', style: 'clean', wear: 0 }), T('Relógio', '03:07', { x: 1260, y: 958, w: 120, h: 34 }, { family: 'VT323', size: 30, color: '#000', align: 'right', style: 'clean', wear: 0 }),
-    ],
-  }),
-  modelo({
-    slug: 'monitor-moderno-mesa', name: 'Monitor moderno', category: 'Tecnologia', page: { width: 1500, height: 1100 }, background: '#4a3a2a', era: 'hoje', tom: 'investigação', tags: ['computador', 'monitor', 'mesa', 'navegador', 'composição'],
-    layers: [
-      IMG('Mesa de madeira', 'casa-superficie-wood026', { x: 0, y: 0, w: 1500, h: 1100 }),
-      IMG('Monitor', 'casa-interface-monitor-moderno', { x: 250, y: 120, w: 1000, h: 760 }),
-      BOX('Navegador', { x: 298, y: 168, w: 904, h: 524 }, { fill: '#ffffff' }), BOX('Barra do navegador', { x: 298, y: 168, w: 904, h: 64 }, { fill: '#e8eaed' }), BOX('Campo de endereço', { x: 400, y: 180, w: 700, h: 40 }, { fill: '#ffffff', radius: 20, stroke: '#c9ccd1', weight: 1 }),
-      T('Endereço', 'www.noticiasdevilaaurora.com.br/solar-dos-pinhais', { x: 420, y: 186, w: 660, h: 30 }, { family: 'Inter', size: 20, color: '#3c4043', style: 'clean', wear: 0 }),
-      T('Página', 'PORÃO DO SOLAR É REABERTO APÓS 90 ANOS', { x: 340, y: 270, w: 820, h: 120 }, { family: 'Inter', size: 44, bold: true, color: '#1a1a1a', style: 'clean', wear: 0, field: 'Página' }),
-      T('Texto', 'A prefeitura de Vila Aurora autorizou ontem a abertura do porão do Solar dos Pinhais para vistoria técnica. Moradores dizem ter ouvido sons durante a madrugada. Os engenheiros não quiseram dar entrevista. A área está isolada.', { x: 340, y: 410, w: 820, h: 260 }, { family: 'Inter', size: 24, color: '#3c4043', style: 'clean', wear: 0, lh: 1.5, field: 'Texto' }),
-      IMG('Xícara · pires', 'casa-manchas-cafe-2', { x: 1280, y: 760, w: 140, h: 140 }, { blend: 'multiply', opacity: 0.7 }), BOX('Xícara', { x: 1290, y: 770, w: 110, h: 110 }, { type: 'ellipse', fill: '#f4f1ea', stroke: '#9a958a', weight: 4 }), BOX('Café', { x: 1305, y: 785, w: 80, h: 80 }, { type: 'ellipse', fill: '#4a2c14' }),
-      IMG('Post-it no monitor', 'casa-investigacao-postit-amarelo', { x: 1080, y: 560, w: 220, h: 220 }, { rot: 6 }), T('Nota do post-it', 'senha: PINHAIS83', { x: 1110, y: 620, w: 170, h: 100 }, { family: 'Caveat', size: 32, color: '#1c2a5a', style: 'handwriting', wear: 0.2, rot: 6 }),
-      fx('Sombra da mesa', 'damp', { opacity: 0.25, amount: 0.4, params: { color: '#1a0f06' }, seed: 1102 }),
-    ],
-  }),
-  modelo({
-    slug: 'log-servidor', name: 'Log de servidor', category: 'Tecnologia', page: { width: 1400, height: 1000 }, background: '#0c100d', era: 'hoje', tom: 'sci-fi', tags: ['servidor', 'log', 'terminal', 'erro'],
-    layers: [
-      BOX('Fundo do terminal', { x: 0, y: 0, w: 1400, h: 1000 }, { fill: '#0c100d' }),
-      T('Prompt', 'root@vilaaurora-srv:~# tail -f /var/log/arquivo/porao.log', { x: 60, y: 50, w: 1280, h: 40 }, { family: 'Share Tech Mono', size: 28, color: '#7dd88a', style: 'clean', wear: 0 }),
-      T('Linhas', '[2023-03-14 02:58:11] INFO  sensor-b/temperatura  ok  18.2C\n[2023-03-14 02:59:40] INFO  sensor-b/umidade      ok  91%\n[2023-03-14 03:00:00] INFO  cron/backup          iniciado\n[2023-03-14 03:00:03] WARN  sensor-b/temperatura  18.2C -> 19.0C\n[2023-03-14 03:03:00] WARN  sensor-b/temperatura  19.0C -> 19.8C\n[2023-03-14 03:06:00] WARN  sensor-b/temperatura  19.8C -> 20.6C\n[2023-03-14 03:06:41] INFO  porta-b/trinco        fechado\n[2023-03-14 03:07:02] WARN  porta-b/trinco        ABERTO (sem comando)\n[2023-03-14 03:07:03] INFO  camera-2/movimento    detectado', { x: 60, y: 120, w: 1280, h: 420 }, { family: 'Share Tech Mono', size: 25, color: '#b9c9bb', style: 'clean', wear: 0, lh: 1.5, field: 'Linhas' }),
-      BOX('Destaque do erro', { x: 50, y: 560, w: 1300, h: 150 }, { fill: '#5a1010', opacity: 0.55 }),
-      T('Erro', '[2023-03-14 03:07:09] ERROR camera-2/stream      FALHA: quadro 4471 contém 1 pessoa;\n[2023-03-14 03:07:09] ERROR contador/ocupantes   esperado=0 lido=1 -> sala vazia', { x: 60, y: 570, w: 1280, h: 130 }, { family: 'Share Tech Mono', size: 25, bold: true, color: '#ff6b5e', style: 'clean', wear: 0, lh: 1.5, field: 'Erro' }),
-      T('Linhas finais', '[2023-03-14 03:07:15] INFO  porta-b/trinco        fechado\n[2023-03-14 03:07:16] INFO  camera-2/movimento    encerrado\n[2023-03-14 03:07:20] WARN  sensor-b/temperatura  20.6C -> 18.2C\n[2023-03-14 03:09:00] INFO  cron/backup          concluído com 1 aviso', { x: 60, y: 730, w: 1280, h: 200 }, { family: 'Share Tech Mono', size: 25, color: '#b9c9bb', style: 'clean', wear: 0, lh: 1.5 }),
-      fx('Granulação do terminal', 'grain', { blend: 'soft-light', opacity: 0.2, amount: 0.4, seed: 1103 }), fx('Brilho do vidro', 'fade', { blend: 'screen', opacity: 0.05, amount: 0.5, params: { color: '#9dffb5' }, seed: 1104 }),
-      T('Rodapé', '-- fim do arquivo por enquanto --', { x: 60, y: 940, w: 1280, h: 36 }, { family: 'Share Tech Mono', size: 22, color: '#5a8a62', style: 'clean', wear: 0 }),
-      BOX('Moldura da janela', { x: 20, y: 20, w: 1360, h: 960 }, { stroke: '#2a3a2d', weight: 4, radius: 10 }),
-    ],
-  }),
   modelo({
     slug: 'transcricao-ligacao', name: 'Transcrição de ligação', category: 'Tecnologia', era: '1990', tom: 'investigação', org: 'delegacia', tags: ['polícia', 'ligação', 'transcrição', 'formulário'],
     layers: (() => {
@@ -131,18 +37,6 @@ export default [
       ...falhas([260, 640, 980, 1330], 1240, '#ece9e2'), BOX('Faixa de ruído', { x: 0, y: 760, w: 1240, h: 22 }, { fill: '#1d1b24', opacity: 0.12 }),
       fx('Ruído térmico', 'grain', { blend: 'multiply', opacity: 0.35, amount: 0.7, params: { size: 1.2 }, seed: 1107 }),
       T('Rodapé do fax', '*** FIM DA TRANSMISSÃO *** OK 02:43 ***', { x: 70, y: 1640, w: 1100, h: 40 }, { family: 'Courier Prime', size: 22, color: '#555555', style: 'clean', wear: 0.3, align: 'center' }),
-    ],
-  }),
-  modelo({
-    slug: 'postagem-rede-social', name: 'Postagem de rede social fictícia', category: 'Tecnologia', page: { width: 900, height: 1500 }, background: '#e6e8eb', era: 'hoje', tom: 'cotidiano', tags: ['rede social', 'postagem', 'foto', 'celular', 'formulário'],
-    layers: [
-      BOX('Fundo', { x: 0, y: 0, w: 900, h: 1500 }, { fill: '#e6e8eb' }), BOX('Cartão da postagem', { x: 40, y: 60, w: 820, h: 1380 }, { fill: '#ffffff', radius: 28, stroke: '#d8dbe0', weight: 2 }),
-      FOTO('Foto de perfil', RET.mulher, { x: 80, y: 100, w: 100, h: 100 }, { field: 'Perfil' }),
-      T('Usuário', 'duda.alencar', { x: 200, y: 108, w: 560, h: 44 }, { family: 'Inter', size: 32, bold: true, color: '#1a1a1a', style: 'clean', wear: 0, field: 'Usuário' }), T('Local', 'Vila Aurora, SP · há 2 horas', { x: 200, y: 154, w: 560, h: 34 }, { family: 'Inter', size: 22, color: '#8e8e93', style: 'clean', wear: 0 }),
-      FOTO('Foto', 'casa-foto-lugar-casarao-1895', { x: 40, y: 230, w: 820, h: 700 }, { field: 'Foto', filter: { saturation: -0.2, contrast: 0.1 } }),
-      T('Curtidas', '♥  1.284 curtidas', { x: 80, y: 960, w: 740, h: 44 }, { family: 'Inter', size: 28, bold: true, color: '#1a1a1a', style: 'clean', wear: 0 }),
-      T('Texto', 'a casa mais assustadora da cidade 👻 alguém aí já entrou? juro que vi uma luz na janela do porão #solardospinhais #vilaaurora #urbex', { x: 80, y: 1020, w: 740, h: 160 }, { family: 'Inter', size: 26, color: '#1a1a1a', style: 'clean', wear: 0, lh: 1.45, field: 'Texto' }),
-      T('Comentários', 'beto.s  não vai lá, a Dona Odete disse que ninguém mora\nnath_p  eu fui em 2019 e nunca mais dormi direito\nsolar.pinhais  quem entrou, voltou. quem voltou, ficou.', { x: 80, y: 1190, w: 740, h: 220 }, { family: 'Inter', size: 22, color: '#3c4043', style: 'clean', wear: 0, lh: 1.5 }),
     ],
   }),
   // ---------------------------------------------------------------- Fotografias e objetos

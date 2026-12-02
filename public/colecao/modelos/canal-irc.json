@@ -1,0 +1,247 @@
+{
+  "schema": 1,
+  "id": "casa-tpl-canal-irc",
+  "revision": 0,
+  "name": "Canal de IRC",
+  "category": "Tecnologia",
+  "tags": [
+    "tecnologia"
+  ],
+  "folder": null,
+  "favorite": false,
+  "guides": {
+    "x": [],
+    "y": []
+  },
+  "page": {
+    "width": 1300,
+    "height": 1200,
+    "background": "#00000000"
+  },
+  "layers": [
+    {
+      "id": "l-1-canal-irc",
+      "name": "Mesa",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 0,
+      "y": 0,
+      "width": 1300,
+      "height": 1200,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-superficie-wood060"
+        },
+        "fit": "cover",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-2-canal-irc",
+      "name": "Tela",
+      "kind": "tela",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 300,
+      "y": 246,
+      "width": 700,
+      "height": 520,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "tela": {
+        "tipo": "irc",
+        "pele": "retro",
+        "tema": "escuro",
+        "escala": 0.78,
+        "dados": {
+          "servidor": "irc.aurora.net",
+          "canal": "#vilaaurora",
+          "topico": "bem-vindos ao canal da cidade | sem flood | encontro sábado na praça",
+          "nicks": [
+            "@op_marcos",
+            "lanterna_83",
+            "DonaOdete",
+            "b1a",
+            "sino"
+          ],
+          "linhas": [
+            {
+              "hora": "02:40",
+              "texto": "Agora falando em #vilaaurora",
+              "tipo": "sistema"
+            },
+            {
+              "hora": "02:41",
+              "nick": "op_marcos",
+              "texto": "lembrete: encontro sabado na praca, 15h",
+              "tipo": "msg"
+            },
+            {
+              "hora": "02:44",
+              "nick": "b1a",
+              "texto": "alguem viu a noticia do solar? abriram o porao",
+              "tipo": "msg"
+            },
+            {
+              "hora": "02:45",
+              "nick": "DonaOdete",
+              "texto": "nunca deviam ter aberto",
+              "tipo": "msg"
+            },
+            {
+              "hora": "02:47",
+              "nick": "lanterna_83",
+              "texto": "grava o sino de novo, janela aberta",
+              "tipo": "acao"
+            },
+            {
+              "hora": "02:51",
+              "nick": "lanterna_83",
+              "texto": "alguem acordado?",
+              "tipo": "msg"
+            },
+            {
+              "hora": "02:52",
+              "nick": "b1a",
+              "texto": "eu. nao consigo dormir com esse sino",
+              "tipo": "msg"
+            },
+            {
+              "hora": "02:53",
+              "nick": "DonaOdete",
+              "texto": "nao respondam ao sino, meninos",
+              "tipo": "msg"
+            },
+            {
+              "hora": "02:59",
+              "nick": "sino",
+              "texto": "entrou em #vilaaurora",
+              "tipo": "entrada"
+            },
+            {
+              "hora": "03:00",
+              "nick": "sino",
+              "texto": "lanterna_83, abre a porta",
+              "tipo": "msg"
+            },
+            {
+              "hora": "03:00",
+              "nick": "lanterna_83",
+              "texto": "quem e voce",
+              "tipo": "msg"
+            },
+            {
+              "hora": "03:00",
+              "nick": "sino",
+              "texto": "a porta do porao",
+              "tipo": "msg"
+            },
+            {
+              "hora": "03:01",
+              "texto": "lanterna_83 saiu (conexão encerrada)",
+              "tipo": "sistema"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "l-3-canal-irc",
+      "name": "Aparelho",
+      "kind": "image",
+      "visible": true,
+      "locked": false,
+      "opacity": 1,
+      "blend": "normal",
+      "x": 150,
+      "y": 120,
+      "width": 1000,
+      "height": 1000,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "image": {
+        "src": {
+          "library": "casa-aparelho-monitor-crt-bege"
+        },
+        "fit": "stretch",
+        "crop": null,
+        "flipX": false,
+        "flipY": false,
+        "filter": {
+          "grayscale": 0,
+          "sepia": 0,
+          "brightness": 0,
+          "contrast": 0,
+          "saturation": 0,
+          "hue": 0,
+          "blur": 0,
+          "invert": false
+        },
+        "tint": null
+      }
+    },
+    {
+      "id": "l-4-canal-irc",
+      "name": "Luz da mesa",
+      "kind": "effect",
+      "visible": true,
+      "locked": false,
+      "opacity": 0.3,
+      "blend": "multiply",
+      "x": 0,
+      "y": 0,
+      "width": 1300,
+      "height": 1200,
+      "rotation": 0,
+      "clip": false,
+      "light": "both",
+      "effect": {
+        "type": "damp",
+        "seed": 1102,
+        "amount": 0.45,
+        "params": {
+          "color": "#1a0f06"
+        }
+      }
+    }
+  ],
+  "fields": [
+    {
+      "layerId": "l-2-canal-irc",
+      "label": "Canal",
+      "caminho": "canal"
+    },
+    {
+      "layerId": "l-2-canal-irc",
+      "label": "Conversa",
+      "caminho": "linhas"
+    }
+  ],
+  "source": {
+    "kind": "blank"
+  },
+  "back": null
+}

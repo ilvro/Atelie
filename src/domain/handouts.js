@@ -3,6 +3,7 @@ import { pointsError, brushError } from './brush.js';
 import { adjustMarks, marksError } from './text-marks.js';
 import { cutError } from './cut.js';
 import { normalizarTela, erroTela, dadosPadrao, imagensDaTela } from './telas/esquema.js';
+import { descritorDoCaminho, telaComCampo } from './telas/campos.js';
 
 export const HANDOUT_LIMITS = {
   layers: 200,
@@ -446,12 +447,13 @@ export function duplicateLayer(handout, layerId) {
 
 export function setField(handout, layerId, label) {
   const cloned = structuredClone(handout);
+  // Os campos que apontam para um trecho de uma tela (`caminho`) são do modelo; aqui só o campo da camada inteira.
   if (label === null || label === undefined || label === '') {
-    cloned.fields = cloned.fields.filter(f => f.layerId !== layerId);
+    cloned.fields = cloned.fields.filter(f => f.layerId !== layerId || f.caminho);
     return cloned;
   }
 
-  const existingIdx = cloned.fields.findIndex(f => f.layerId === layerId);
+  const existingIdx = cloned.fields.findIndex(f => f.layerId === layerId && !f.caminho);
   if (existingIdx >= 0) {
     cloned.fields[existingIdx].label = String(label);
   } else if (cloned.fields.length < HANDOUT_LIMITS.fields) {
@@ -462,9 +464,17 @@ export function setField(handout, layerId, label) {
 
 export function fillFields(handout, values = {}) {
   const cloned = structuredClone(handout);
-  for (const [layerId, value] of Object.entries(values)) {
+  for (const [key, value] of Object.entries(values)) {
+    // `layerId#caminho`: um trecho dos dados de uma tela, escrito como texto (ou imagem); o que não valida fica como estava.
+    const [layerId, caminho] = key.split('#');
     const layer = cloned.layers.find(l => l.id === layerId);
     if (!layer) continue;
+    if (caminho) {
+      if (layer.kind === 'tela' && layer.tela) {
+        try { layer.tela = telaComCampo(layer.tela, caminho, value); } catch { /* valor inválido: mantém */ }
+      }
+      continue;
+    }
 
     if (layer.kind === 'text' && layer.text) {
       const content = String(value ?? '');
@@ -819,6 +829,11 @@ export function validateHandout(value) {
     const target = value.layers.find(l => l.id === field.layerId);
     if (!target || !['text', 'image', 'tela'].includes(target.kind)) {
       fail(`${fPath}.layerId`, 'Campo aponta para camada inexistente ou inválida.');
+    }
+    if (field.caminho !== undefined) {
+      if (target.kind !== 'tela' || !descritorDoCaminho(target.tela?.tipo, field.caminho)) {
+        fail(`${fPath}.caminho`, 'O caminho do campo deve existir nos dados da tela.');
+      }
     }
   });
 

@@ -567,3 +567,19 @@ test('documento_ler devolve as telas; documento_editar troca os dados por rótul
   const ignorado = await ferramentas.atelie_documento_editar.executar({ id, telas: { Outra: {} } }).catch(e => e);
   assert.match(ignorado.message, /Nenhum campo bateu: Outra/);
 });
+
+test('campos de trecho de tela (T10): listados como texto, preenchidos pela ponte, erro legível', async () => {
+  const { telaLayer } = await import('../src/domain/handouts.js');
+  const { camposDoDocumento } = await import('../src/ponte.js');
+  let h = createHandout({ name: 'Conversa' });
+  const t = telaLayer({ tela: { tipo: 'conversa', dados: { contato: { nome: 'Duda' }, mensagens: [{ de: 'Duda', texto: 'oi', hora: '23:41' }] } } });
+  h.layers.push(t);
+  h.fields = [{ layerId: t.id, label: 'Contato', caminho: 'contato.nome' }, { layerId: t.id, label: 'Mensagens', caminho: 'mensagens' }];
+  assert.deepEqual(camposDoDocumento(h).map(c => [c.rotulo, c.texto]), [['Contato', 'Duda'], ['Mensagens', '23:41 Duda: oi']]);
+  const { handout, ignorados } = aplicarPedido(h, { campos: { contato: 'Rita', Mensagens: '03:12 Rita: olha pela janela\n03:13 eu: ???' } });
+  assert.deepEqual(ignorados, []);
+  const dados = handout.layers.at(-1).tela.dados;
+  assert.equal(dados.contato.nome, 'Rita');
+  assert.deepEqual(dados.mensagens.map(m => [m.de, m.texto]), [['Rita', 'olha pela janela'], ['eu', '???']]);
+  assert.throws(() => aplicarPedido(h, { campos: { Mensagens: '25:00 Rita: oi' } }), /Campo "Mensagens": Mensagem 1, campo hora/);
+});

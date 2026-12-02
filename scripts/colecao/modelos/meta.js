@@ -39,7 +39,4 @@ export const META = {
   'ingresso-teatro': { era: '1920', tom: 'cotidiano', tags: ['ingresso', 'teatro'] },
   'polaroide-frente': { era: '1980', tom: 'cotidiano', tags: ['foto', 'polaroide'] },
   'polaroide-verso': { era: '1980', tom: 'cotidiano', tags: ['foto', 'polaroide'] },
-  'conversa-celular': { era: 'hoje', tom: 'cotidiano', tags: ['celular', 'mensagens'] },
-  'email-impresso': { era: 'hoje', tom: 'investigação', tags: ['e-mail', 'impresso'] },
-  'tela-terminal': { era: '1980', tom: 'sci-fi', tags: ['terminal', 'tela'] },
 };

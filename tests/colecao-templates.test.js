@@ -320,16 +320,16 @@ test('colecao-c5: o letreiro de traços acentua certo (agudo sobe para a direita
   assert.notEqual(handWord('NÃO CONFIE', { seed: 3 }).d, handWord('NÃO CONFIE', { seed: 4 }).d);
 });
 
-test('colecao-c7: os 39 modelos foram reformados, a auditoria não tem mais legado e formulários têm 4 campos ou mais', async () => {
+test('colecao-c7: os 36 modelos foram reformados, a auditoria não tem mais legado e formulários têm 4 campos ou mais', async () => {
   const { REFORMA } = await import('../scripts/colecao/modelos/reforma.js');
   const { TEMPLATES } = await import('../scripts/colecao/modelos/index.js');
   const { LEGADO, auditCollection } = await import('../scripts/colecao/audit.js');
   assert.equal(LEGADO.size, 0, 'LEGADO só podia diminuir: acabou');
-  assert.equal(Object.keys(REFORMA).length, 39);
+  assert.equal(Object.keys(REFORMA).length, 36, 'os 3 de Tecnologia foram refeitos com tela (T10)');
   const slugs = new Set(TEMPLATES.map(t => t.slug));
   for (const slug of Object.keys(REFORMA)) assert.ok(slugs.has(slug), `reforma de modelo que não existe: ${slug}`);
   const antigos = TEMPLATES.filter(t => REFORMA[t.slug]);
-  assert.equal(antigos.length, 39);
+  assert.equal(antigos.length, 36);
   for (const t of antigos) {
     if (REFORMA[t.slug].aging) assert.ok(t.layers.some(l => l.kind === 'effect' || (l.kind === 'image' && l.blend === 'multiply')), `${t.slug}: sem envelhecimento`);
     for (const l of t.layers) if (l.kind === 'text') assert.ok(l.text.size >= 14, `${t.slug}/${l.name}: ${l.text.size}px`);
@@ -379,7 +379,7 @@ test('colecao-c11: tecnologia, fotografias e objetos, cotidiano e destruídos co
   assert.equal(bases('Fotografias e objetos'), 6);
   assert.equal(bases('Destruídos e composições'), 5);
   assert.ok(bases('Tecnologia') >= 3 + 9 && bases('Cotidiano') >= 6 + 6);
-  assert.equal(templates.length, 189, 'manifesto com 189 modelos (164 documentos e 25 variações)');
+  assert.equal(templates.length, 203, 'manifesto com 203 modelos (178 documentos e 25 variações)');
   assert.equal(new Set(templates.map(i => i.category)).size, 16, '16 categorias');
   // A página rasgada em pedaços: cada pedaço tem papel + corte rasgado preso a ele (grupo de recorte)
   const doc = JSON.parse(await fs.readFile(path.join(colecaoDir, 'modelos/pagina-rasgada-pedacos.json'), 'utf8'));
@@ -390,11 +390,10 @@ test('colecao-c11: tecnologia, fotografias e objetos, cotidiano e destruídos co
     const abaixo = doc.layers[doc.layers.indexOf(c) - 1];
     assert.equal(abaixo.kind, 'image', `${c.name}: o papel do pedaço fica logo abaixo`);
   }
-  // O celular: moldura por cima da tela, balões e texto dentro dela
+  // O celular (refeito na T10): o aparelho por cima da camada tela, e os rótulos antigos apontam para trechos dela
   const chat = JSON.parse(await fs.readFile(path.join(colecaoDir, 'modelos/conversa-celular-claro.json'), 'utf8'));
-  const iMoldura = chat.layers.findIndex(l => l.name === 'Moldura do celular');
-  assert.ok(iMoldura > chat.layers.findIndex(l => l.name === 'Tela') && iMoldura > chat.layers.findIndex(l => l.name === 'Balão 1'), 'a moldura cobre a borda da tela');
-  assert.ok(chat.fields.some(f => f.label === 'Contato') && chat.fields.some(f => f.label === 'Mensagens'));
+  assert.ok(chat.layers.findIndex(l => l.name === 'Aparelho') > chat.layers.findIndex(l => l.kind === 'tela'), 'o aparelho cobre a borda da tela');
+  assert.deepEqual(chat.fields.map(f => [f.label, f.caminho]), [['Contato', 'contato.nome'], ['Mensagens', 'mensagens']]);
 });
 
 test('colecao-c12: conjuntos reúnem de 4 a 6 modelos da mesma instituição e o manifesto traz época, tom, instituição e texto de busca', async () => {
@@ -434,4 +433,33 @@ test('colecao-c12: destaques mudam por semana e as novidades trazem os modelos m
   assert.ok(news.length >= 6 && news.every(i => i.addedIn === '2026-10-27' && !i.family));
   assert.equal(new Set(news.map(i => i.category)).size, news.length, 'uma por categoria');
   assert.equal(weekNumber(new Date(Date.UTC(2026, 0, 8))), 1);
+});
+
+test('colecao-t10: modelos digitais refeitos com tela mantêm ids e rótulos; os 14 novos existem e são telas', async () => {
+  const lib = JSON.parse(await fs.readFile(libraryPath, 'utf8'));
+  const porId = new Map(lib.items.map(i => [i.id, i]));
+  const ROTULOS = {
+    'conversa-celular': ['Contato', 'Mensagens'], 'conversa-celular-claro': ['Contato', 'Mensagens'], 'conversa-celular-escuro': ['Contato', 'Mensagens'],
+    'email-celular': ['De', 'Assunto', 'Corpo', 'Anexo'], 'email-impresso': ['De', 'Para', 'Assunto', 'Corpo'], 'postagem-rede-social': ['Perfil', 'Usuário', 'Foto', 'Texto'],
+    'tela-computador-anos-90': ['Título', 'Texto'], 'tela-terminal': ['Texto'], 'log-servidor': ['Linhas', 'Erro'], 'monitor-moderno-mesa': ['Página', 'Texto'],
+  };
+  for (const [slug, rotulos] of Object.entries(ROTULOS)) {
+    const item = porId.get(`casa-tpl-${slug}`);
+    assert.ok(item, `${slug} continua com o mesmo id`);
+    assert.deepEqual([...item.fields].sort(), [...rotulos].sort(), `${slug}: rótulos mantidos`);
+    const doc = JSON.parse(await fs.readFile(path.join(colecaoDir, item.file), 'utf8'));
+    assert.ok(doc.layers.some(l => l.kind === 'tela'), `${slug}: feito com tela`);
+  }
+  const NOVOS = ['grupo-familia', 'conversa-apagada', 'tela-bloqueio', 'linha-tempo-localizacao', 'caixa-entrada-vazada', 'corrente-emails-encaminhada', 'noticia-online', 'topico-forum', 'historico-navegador', 'sms-celular-antigo', 'pagina-pager', 'canal-irc', 'quadro-cctv', 'comprovante-transferencia'];
+  for (const slug of NOVOS) {
+    const item = porId.get(`casa-tpl-${slug}`);
+    assert.ok(item, `${slug} existe`);
+    const doc = JSON.parse(await fs.readFile(path.join(colecaoDir, item.file), 'utf8'));
+    assert.ok(doc.layers.some(l => l.kind === 'tela'), `${slug}: feito com tela`);
+    assert.ok(doc.fields.length >= 1 && doc.fields.every(f => f.caminho || doc.layers.find(l => l.id === f.layerId)?.kind !== 'tela'), `${slug}: campos por trecho da tela`);
+  }
+  // O celular moderno declara a área segura (a ilha), e a tela encaixada nele a herda
+  const grupo = JSON.parse(await fs.readFile(path.join(colecaoDir, 'modelos/grupo-familia.json'), 'utf8'));
+  assert.ok(grupo.layers.find(l => l.kind === 'tela').tela.seguro.topo > 48);
+  assert.ok(porId.get('casa-aparelho-celular-grafite').meta.tela.seguro);
 });

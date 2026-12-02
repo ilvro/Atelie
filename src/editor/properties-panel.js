@@ -581,7 +581,7 @@ export function createPropertiesPanel(container, { state, api, fonts } = {}) {
     `;
 
     // Type specific fields
-    const currentField = (state.handout?.fields || []).find(f => f.layerId === layer.id);
+    const currentField = (state.handout?.fields || []).find(f => f.layerId === layer.id && !f.caminho);
     const isField = Boolean(currentField);
     const fieldLabel = currentField ? currentField.label : layer.name;
     const fieldMarkup = `
