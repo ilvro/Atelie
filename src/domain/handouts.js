@@ -93,6 +93,17 @@ function baseLayer(kind, name, patch = {}) {
 
 export function imageLayer(patch = {}) {
   const { image: imagePatch, ...layerPatch } = patch;
+  const defaultFilter = {
+    grayscale: 0,
+    sepia: 0,
+    brightness: 0,
+    contrast: 0,
+    saturation: 0,
+    hue: 0,
+    blur: 0,
+    invert: false,
+    removeLightBg: false,
+  };
   return {
     ...baseLayer('image', 'Papel', layerPatch),
     image: {
@@ -101,18 +112,12 @@ export function imageLayer(patch = {}) {
       crop: null,
       flipX: false,
       flipY: false,
-      filter: {
-        grayscale: 0,
-        sepia: 0,
-        brightness: 0,
-        contrast: 0,
-        saturation: 0,
-        hue: 0,
-        blur: 0,
-        invert: false,
-      },
       tint: null,
       ...imagePatch,
+      filter: {
+        ...defaultFilter,
+        ...(imagePatch?.filter || {}),
+      },
     },
   };
 }
@@ -694,6 +699,9 @@ export function validateHandout(value) {
       if (f.hue < -180 || f.hue > 180) fail(`${path}.image.filter.hue`, 'hue -180 a 180.');
       if (f.blur < 0 || f.blur > 40) fail(`${path}.image.filter.blur`, 'blur 0 a 40 px.');
       if (typeof f.invert !== 'boolean') fail(`${path}.image.filter.invert`, 'invert deve ser booleano.');
+      if (f.removeLightBg !== undefined && typeof f.removeLightBg !== 'boolean') {
+        fail(`${path}.image.filter.removeLightBg`, 'removeLightBg deve ser booleano.');
+      }
 
       if (img.tint !== null) {
         if (!isPlainObject(img.tint) || !HEX_COLOR_RE.test(img.tint.color) || typeof img.tint.amount !== 'number' || img.tint.amount < 0 || img.tint.amount > 1) {

@@ -1,5 +1,5 @@
 import { canvasOperation, DEFAULT_PAGE_UV } from '../domain/handouts.js';
-import { cssFilter, applyAdjustPixels } from '../domain/handout-pixels.js';
+import { cssFilter, applyAdjustPixels, applyRemoveLightBg } from '../domain/handout-pixels.js';
 import { drawTextLayer } from './handout-text.js';
 import { drawEffect, drawCutMask, getEffectCanvas, createRng, EFEITOS_DE_COMPOSICAO } from './handout-effects.js';
 import { fotografarTela } from './efeitos-tela.js';
@@ -154,6 +154,62 @@ function createPageCanvas(width, height) {
   c.width = width;
   c.height = height;
   return c;
+}
+
+const processedImageCache = new Map();
+const MAX_IMAGE_CACHE = 32;
+
+export function clearImageRenderCache() {
+  processedImageCache.clear();
+}
+
+function getProcessedImageCanvas(key, img, rect, filterStr, removeLightBg, tint) {
+  const dw = Math.max(1, Math.round(rect.dw));
+  const dh = Math.max(1, Math.round(rect.dh));
+  const tintKey = tint && tint.amount > 0 ? `${tint.color}:${tint.amount}` : '';
+  const cacheKey = `${key}|${Math.round(rect.sx)},${Math.round(rect.sy)},${Math.round(rect.sw)},${Math.round(rect.sh)}|${dw}x${dh}|${filterStr}|${removeLightBg ? 1 : 0}|${tintKey}`;
+  const cached = processedImageCache.get(cacheKey);
+  if (cached && cached.img === img) {
+    // Refresh LRU order
+    processedImageCache.delete(cacheKey);
+    processedImageCache.set(cacheKey, cached);
+    return cached.canvas;
+  }
+
+  const imgCanvas = createPageCanvas(dw, dh);
+  const imgCtx = imgCanvas.getContext('2d');
+
+  if (filterStr && 'filter' in imgCtx) {
+    imgCtx.filter = filterStr;
+  }
+  imgCtx.drawImage(img, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, dw, dh);
+
+  if (removeLightBg && typeof imgCtx.getImageData === 'function') {
+    try {
+      const imgData = imgCtx.getImageData(0, 0, dw, dh);
+      applyRemoveLightBg(imgData.data);
+      imgCtx.putImageData(imgData, 0, 0);
+    } catch {
+      // Cross-origin tainted canvas: keep original pixels gracefully
+    }
+  }
+
+  if (tint && tint.amount > 0) {
+    imgCtx.save();
+    imgCtx.filter = 'none';
+    imgCtx.globalCompositeOperation = 'source-atop';
+    imgCtx.globalAlpha = tint.amount;
+    imgCtx.fillStyle = tint.color;
+    imgCtx.fillRect(0, 0, dw, dh);
+    imgCtx.restore();
+  }
+
+  if (processedImageCache.size >= MAX_IMAGE_CACHE) {
+    const oldestKey = processedImageCache.keys().next().value;
+    processedImageCache.delete(oldestKey);
+  }
+  processedImageCache.set(cacheKey, { img, canvas: imgCanvas });
+  return imgCanvas;
 }
 
 /**
@@ -339,25 +395,11 @@ export function drawLayer(ctx, layer, scale, loadedImages = new Map(), missing =
     if (img) {
       const filterStr = cssFilter(layer.image.filter, scale);
       const rect = fitRect(img.width, img.height, { width: w, height: h }, layer.image.fit, layer.image.crop);
+      const removeLightBg = Boolean(layer.image.filter?.removeLightBg);
+      const hasTint = Boolean(layer.image.tint && layer.image.tint.amount > 0);
 
-      if (layer.image.tint && layer.image.tint.amount > 0) {
-        const dw = Math.max(1, Math.round(rect.dw));
-        const dh = Math.max(1, Math.round(rect.dh));
-        const imgCanvas = createPageCanvas(dw, dh);
-        const imgCtx = imgCanvas.getContext('2d');
-
-        if (filterStr && 'filter' in imgCtx) {
-          imgCtx.filter = filterStr;
-        }
-        imgCtx.drawImage(img, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, dw, dh);
-
-        imgCtx.save();
-        imgCtx.globalCompositeOperation = 'source-atop';
-        imgCtx.globalAlpha = layer.image.tint.amount;
-        imgCtx.fillStyle = layer.image.tint.color;
-        imgCtx.fillRect(0, 0, dw, dh);
-        imgCtx.restore();
-
+      if (removeLightBg || hasTint) {
+        const imgCanvas = getProcessedImageCanvas(key, img, rect, filterStr, removeLightBg, hasTint ? layer.image.tint : null);
         ctx.drawImage(imgCanvas, rect.dx, rect.dy, rect.dw, rect.dh);
       } else {
         ctx.save();

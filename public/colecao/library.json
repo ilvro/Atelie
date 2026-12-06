@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generatedAt": "2026-11-25T15:59:09.763Z",
+  "generatedAt": "2026-12-01T21:25:37.314Z",
   "items": [
     {
       "id": "casa-manchas-cafe-1",
@@ -9225,6 +9225,116 @@
       "addedIn": "2026-10-27"
     },
     {
+      "id": "casa-set-caso-sanatorio-serra-do-mar",
+      "kind": "set",
+      "name": "Caso do Sanatório da Serra do Mar",
+      "category": "Conjuntos",
+      "license": "CC0-1.0",
+      "description": "A internação de Helena Marques de Alencar: triagem, ficha de internação, prontuário, um desenho e a certidão de óbito.",
+      "templates": [
+        "casa-tpl-ficha-triagem-sanatorio",
+        "casa-tpl-internacao-sanatorio",
+        "casa-tpl-prontuario",
+        "casa-tpl-desenho-paciente",
+        "casa-tpl-certidao-obito"
+      ],
+      "preview": "previews/casa-tpl-ficha-triagem-sanatorio.webp",
+      "era": "1920",
+      "tom": "horror",
+      "org": "sanatorio",
+      "orgNome": "Sanatório da Serra do Mar",
+      "tags": [
+        "conjunto",
+        "sanatório",
+        "internação",
+        "Helena"
+      ],
+      "addedIn": "2026-10-27"
+    },
+    {
+      "id": "casa-set-arquivos-instituto-halden",
+      "kind": "set",
+      "name": "Arquivos do Instituto Halden",
+      "category": "Conjuntos",
+      "license": "CC0-1.0",
+      "description": "Os experimentos do subsolo do Instituto Halden: relatório, cobaia, planta, memorando, caderno com segredo UV e o sismógrafo.",
+      "templates": [
+        "casa-tpl-relatorio-experimento",
+        "casa-tpl-ficha-cobaia",
+        "casa-tpl-planta-laboratorio",
+        "casa-tpl-memorando-interno",
+        "casa-tpl-caderno-pesquisa-uv",
+        "casa-tpl-grafico-sismografo"
+      ],
+      "preview": "previews/casa-tpl-relatorio-experimento.webp",
+      "era": "1980",
+      "tom": "sci-fi",
+      "org": "halden",
+      "orgNome": "Instituto Halden de Biologia Experimental",
+      "tags": [
+        "conjunto",
+        "ciência",
+        "Halden",
+        "subsolo"
+      ],
+      "addedIn": "2026-10-27"
+    },
+    {
+      "id": "casa-set-dossie-lua-triplice",
+      "kind": "set",
+      "name": "Dossiê da Lua Tríplice",
+      "category": "Conjuntos",
+      "license": "CC0-1.0",
+      "description": "O culto da Lua Tríplice visto por dentro e por fora: panfleto, diário, ordem de missão, relatório redigido e uma invocação sob luz negra.",
+      "templates": [
+        "casa-tpl-panfleto-culto",
+        "casa-tpl-diario-culto-uv",
+        "casa-tpl-ordem-missao-ultrassecreta",
+        "casa-tpl-relatorio-redigido",
+        "casa-tpl-invocacao-uv"
+      ],
+      "preview": "previews/casa-tpl-panfleto-culto.webp",
+      "era": "1980",
+      "tom": "horror",
+      "org": "irmandade",
+      "orgNome": "Irmandade da Lua Tríplice",
+      "tags": [
+        "conjunto",
+        "culto",
+        "Lua Tríplice",
+        "ocultismo"
+      ],
+      "addedIn": "2026-10-27"
+    },
+    {
+      "id": "casa-set-caso-solar-dos-pinhais",
+      "kind": "set",
+      "name": "Caso do Solar dos Pinhais",
+      "category": "Conjuntos",
+      "license": "CC0-1.0",
+      "description": "A investigação do porão do Solar: depoimento, apreensão, laudo, cadeia de custódia, desaparecimento e o quadro do caso.",
+      "templates": [
+        "casa-tpl-termo-depoimento",
+        "casa-tpl-auto-apreensao",
+        "casa-tpl-laudo-pericial",
+        "casa-tpl-cadeia-custodia",
+        "casa-tpl-ficha-desaparecido",
+        "casa-tpl-quadro-investigacao"
+      ],
+      "preview": "previews/casa-tpl-termo-depoimento.webp",
+      "era": "1950",
+      "tom": "investigação",
+      "org": "delegacia",
+      "orgNome": "Delegacia de Investigações Especiais",
+      "tags": [
+        "conjunto",
+        "polícia",
+        "Solar dos Pinhais",
+        "investigação"
+      ],
+      "addedIn": "2026-10-27"
+    },
+    {
       "id": "casa-carimbo-confidencial",
       "kind": "element",
       "name": "Carimbo · Confidencial",
@@ -14962,116 +15072,6 @@
       "width": 900,
       "height": 150,
       "license": "própria"
-    },
-    {
-      "id": "casa-set-caso-sanatorio-serra-do-mar",
-      "kind": "set",
-      "name": "Caso do Sanatório da Serra do Mar",
-      "category": "Conjuntos",
-      "license": "CC0-1.0",
-      "description": "A internação de Helena Marques de Alencar: triagem, ficha de internação, prontuário, um desenho e a certidão de óbito.",
-      "templates": [
-        "casa-tpl-ficha-triagem-sanatorio",
-        "casa-tpl-internacao-sanatorio",
-        "casa-tpl-prontuario",
-        "casa-tpl-desenho-paciente",
-        "casa-tpl-certidao-obito"
-      ],
-      "preview": "previews/casa-tpl-ficha-triagem-sanatorio.webp",
-      "era": "1920",
-      "tom": "horror",
-      "org": "sanatorio",
-      "orgNome": "Sanatório da Serra do Mar",
-      "tags": [
-        "conjunto",
-        "sanatório",
-        "internação",
-        "Helena"
-      ],
-      "addedIn": "2026-10-27"
-    },
-    {
-      "id": "casa-set-arquivos-instituto-halden",
-      "kind": "set",
-      "name": "Arquivos do Instituto Halden",
-      "category": "Conjuntos",
-      "license": "CC0-1.0",
-      "description": "Os experimentos do subsolo do Instituto Halden: relatório, cobaia, planta, memorando, caderno com segredo UV e o sismógrafo.",
-      "templates": [
-        "casa-tpl-relatorio-experimento",
-        "casa-tpl-ficha-cobaia",
-        "casa-tpl-planta-laboratorio",
-        "casa-tpl-memorando-interno",
-        "casa-tpl-caderno-pesquisa-uv",
-        "casa-tpl-grafico-sismografo"
-      ],
-      "preview": "previews/casa-tpl-relatorio-experimento.webp",
-      "era": "1980",
-      "tom": "sci-fi",
-      "org": "halden",
-      "orgNome": "Instituto Halden de Biologia Experimental",
-      "tags": [
-        "conjunto",
-        "ciência",
-        "Halden",
-        "subsolo"
-      ],
-      "addedIn": "2026-10-27"
-    },
-    {
-      "id": "casa-set-dossie-lua-triplice",
-      "kind": "set",
-      "name": "Dossiê da Lua Tríplice",
-      "category": "Conjuntos",
-      "license": "CC0-1.0",
-      "description": "O culto da Lua Tríplice visto por dentro e por fora: panfleto, diário, ordem de missão, relatório redigido e uma invocação sob luz negra.",
-      "templates": [
-        "casa-tpl-panfleto-culto",
-        "casa-tpl-diario-culto-uv",
-        "casa-tpl-ordem-missao-ultrassecreta",
-        "casa-tpl-relatorio-redigido",
-        "casa-tpl-invocacao-uv"
-      ],
-      "preview": "previews/casa-tpl-panfleto-culto.webp",
-      "era": "1980",
-      "tom": "horror",
-      "org": "irmandade",
-      "orgNome": "Irmandade da Lua Tríplice",
-      "tags": [
-        "conjunto",
-        "culto",
-        "Lua Tríplice",
-        "ocultismo"
-      ],
-      "addedIn": "2026-10-27"
-    },
-    {
-      "id": "casa-set-caso-solar-dos-pinhais",
-      "kind": "set",
-      "name": "Caso do Solar dos Pinhais",
-      "category": "Conjuntos",
-      "license": "CC0-1.0",
-      "description": "A investigação do porão do Solar: depoimento, apreensão, laudo, cadeia de custódia, desaparecimento e o quadro do caso.",
-      "templates": [
-        "casa-tpl-termo-depoimento",
-        "casa-tpl-auto-apreensao",
-        "casa-tpl-laudo-pericial",
-        "casa-tpl-cadeia-custodia",
-        "casa-tpl-ficha-desaparecido",
-        "casa-tpl-quadro-investigacao"
-      ],
-      "preview": "previews/casa-tpl-termo-depoimento.webp",
-      "era": "1950",
-      "tom": "investigação",
-      "org": "delegacia",
-      "orgNome": "Delegacia de Investigações Especiais",
-      "tags": [
-        "conjunto",
-        "polícia",
-        "Solar dos Pinhais",
-        "investigação"
-      ],
-      "addedIn": "2026-10-27"
     }
   ]
 }

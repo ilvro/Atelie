@@ -1058,6 +1058,23 @@ body.reduce-motion .stage-page-wrap.is-flipping-in { animation: none; }
   flex: 1;
 }
 
+.ink-on-paper-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ink-on-paper-btn {
+  width: 100%;
+  justify-content: center;
+}
+
+.field-hint {
+  font-size: var(--eco-fs-xs);
+  color: var(--at-muted);
+  line-height: 1.35;
+}
+
 /* Modal seletor de imagens */
 .image-picker-grid {
   display: grid;

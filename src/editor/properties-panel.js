@@ -12,6 +12,8 @@ import { MARK_KINDS, MARK_NAMES, makeMark } from '../domain/text-marks.js';
 import { boxCorners } from './geometry.js';
 import { BRUSH_KINDS, DEFAULT_GRAIN, brushInfo, brushKindOf, growBoxForWidth, newBrushSeed } from '../domain/brush.js';
 import { EFFECTS } from '../render/handout-effects.js';
+import { AGING_PRESETS, AGING_LABELS } from '../domain/acabamento/receitas.js';
+import { acabar } from '../domain/acabamento/aplicar.js';
 import { mountFontSelector, getCachedFont } from './font-selector.js';
 import { play } from '../ui/sound.js';
 import { wireModal } from '../ui/modal.js';
@@ -287,6 +289,8 @@ export function createPropertiesPanel(container, { state, api, fonts } = {}) {
       }
     } else if (path === 'effect.params.smear') {
       parsed = Boolean(rawValue);
+    } else if (path === 'effect.params.edge') {
+      parsed = rawValue ? String(rawValue) : null;
     } else if (path === 'effect.params.dedo') {
       parsed = rawValue === 'nenhum' ? false : rawValue === 'auto' ? true : rawValue;
     } else if (['effect.params.x', 'effect.params.y', 'effect.params.moire', 'effect.params.reflexo', 'effect.params.perspectiva', 'effect.params.desfoque'].includes(path)) {
@@ -299,6 +303,8 @@ export function createPropertiesPanel(container, { state, api, fonts } = {}) {
       parsed = Number(rawValue) || 0;
     } else if (path === 'opacity') {
       parsed = Math.max(0, Math.min(100, Number(rawValue) || 0)) / 100;
+    } else if (path === 'image.filter.removeLightBg' || path === 'image.filter.invert') {
+      parsed = Boolean(rawValue);
     } else if (path.endsWith('.wear') || path.endsWith('.amount') || path.startsWith('image.filter.') || path.startsWith('adjust.')) {
       if (path === 'image.filter.blur' || path === 'image.filter.hue') {
         parsed = Number(rawValue) || 0;
@@ -457,12 +463,28 @@ export function createPropertiesPanel(container, { state, api, fonts } = {}) {
     if (!layer) {
       const page = state.handout.page || { width: 1240, height: 1754, background: '#ffffff' };
       const uv = page.uv ?? { tint: '#2b1d52', strength: 0.65 };
+      const hasAging = (state.handout.layers || []).some(l => l.meta?.acabamento);
+      const agingKeys = Object.keys(AGING_PRESETS);
       container.innerHTML = `
         <div class="properties-panel">
           <div class="prop-empty-hint">
             <span class="prop-empty-icon">${renderIcon('crop', 16)}</span>
             <span>Nenhuma camada selecionada. Edite as propriedades da folha abaixo ou selecione um item no palco.</span>
           </div>
+
+          <fieldset class="prop-group">
+            <legend class="prop-legend">Acabamento da folha</legend>
+            <label class="field">
+              <span class="field-label">Receita de envelhecimento</span>
+              <select class="at-input" data-aging-preset aria-label="Receita de envelhecimento">
+                ${agingKeys.map(k => `<option value="${esc(k)}">${esc(AGING_LABELS[k] || k)}</option>`).join('')}
+              </select>
+            </label>
+            <div class="field-row">
+              <button type="button" class="at-btn is-primary" data-action="apply-aging" title="Aplica camadas de envelhecimento à folha">Aplicar acabamento</button>
+              ${hasAging ? '<button type="button" class="at-btn" data-action="clear-aging" title="Remove o acabamento aplicado">Remover</button>' : ''}
+            </div>
+          </fieldset>
 
           <fieldset class="prop-group">
             <legend class="prop-legend">Página</legend>
@@ -489,6 +511,25 @@ export function createPropertiesPanel(container, { state, api, fonts } = {}) {
       bindControls(container, el => {
         applyFieldChange(el.dataset.field, el.value);
       });
+      const applyAgingBtn = container.querySelector('[data-action="apply-aging"]');
+      if (applyAgingBtn) {
+        applyAgingBtn.addEventListener('click', () => {
+          const preset = container.querySelector('[data-aging-preset]')?.value;
+          if (!preset || !AGING_PRESETS[preset]) return;
+          const seed = 1 + ((state.handout.revision || 0) * 7 + (state.handout.layers?.length || 1)) % 997;
+          const { handout: next } = acabar(state.handout, { envelhecimento: preset, semente: seed });
+          state.edit(next, { label: `Acabamento: ${AGING_LABELS[preset] || preset}` });
+          render();
+        });
+      }
+      const clearAgingBtn = container.querySelector('[data-action="clear-aging"]');
+      if (clearAgingBtn) {
+        clearAgingBtn.addEventListener('click', () => {
+          const { handout: next } = acabar(state.handout, { envelhecimento: 'nenhum', silhueta: 'nenhuma' });
+          state.edit(next, { label: 'Remover acabamento' });
+          render();
+        });
+      }
       return;
     }
 
@@ -679,6 +720,7 @@ export function createPropertiesPanel(container, { state, api, fonts } = {}) {
     } else if (layer.kind === 'image') {
       const img = layer.image;
       const srcId = img.src?.upload || img.src?.library || null;
+      const isInkOnPaper = Boolean(img.filter?.removeLightBg);
 
       html += `
         <fieldset class="prop-group" ${stateAttr}>
@@ -690,6 +732,13 @@ export function createPropertiesPanel(container, { state, api, fonts } = {}) {
 
           ${choiceField('h:image.fit', 'Enquadramento', img.fit, [['stretch', 'Esticar'], ['cover', 'Cobrir'], ['contain', 'Conter']], { disabled: isLocked })}
 
+          <div class="field ink-on-paper-field">
+            <button type="button" class="at-btn ink-on-paper-btn ${isInkOnPaper ? 'is-primary' : ''}" data-action="toggle-ink-on-paper" aria-pressed="${isInkOnPaper}" title="Remove fundo branco/claro e mescla em Multiplicação para fundir o desenho ao papel" ${stateAttr}>
+              ${isInkOnPaper ? '✓ Tinta no papel (ativo)' : 'Tinta no papel'}
+            </button>
+            <span class="field-hint">Funde desenhos e mapas escaneados ao papel removendo o fundo claro.</span>
+          </div>
+
           <div class="prop-advanced">
             <div class="field-row">
               ${checkField('h:image.flipX', 'Espelhar H', Boolean(img.flipX))}
@@ -697,6 +746,7 @@ export function createPropertiesPanel(container, { state, api, fonts } = {}) {
             </div>
 
             <legend class="prop-legend" style="margin-top: 12px;">Filtros</legend>
+            ${checkField('h:image.filter.removeLightBg', 'Remover fundo claro', Boolean(img.filter?.removeLightBg))}
             ${numberField('h:image.filter.grayscale', 'Escala de cinza · %', Math.round((img.filter?.grayscale || 0) * 100), { min: 0, max: 100, step: 1, disabled: isLocked })}
             ${numberField('h:image.filter.sepia', 'Sépia · %', Math.round((img.filter?.sepia || 0) * 100), { min: 0, max: 100, step: 1, disabled: isLocked })}
             ${numberField('h:image.filter.contrast', 'Contraste · %', Math.round((img.filter?.contrast || 0) * 100), { min: -100, max: 100, step: 1, disabled: isLocked })}
@@ -817,6 +867,13 @@ export function createPropertiesPanel(container, { state, api, fonts } = {}) {
           case 'blood':
             return `
               ${numberField('h:effect.params.drops', 'Gotas', p.drops ?? 12, { min: 1, max: 50, step: 1, disabled: locked })}
+              ${choiceField('h:effect.params.edge', 'Concentração na borda', p.edge || '', [
+                ['', 'Espalhado'],
+                ['bottom-right', 'Inferior dir.'],
+                ['bottom-left', 'Inferior esq.'],
+                ['bottom', 'Base'],
+                ['edges', 'Bordas'],
+              ], { disabled: locked })}
               ${checkField('h:effect.params.smear', 'Arrasto de sangue', p.smear !== false)}
               ${colorField('h:effect.params.color', 'Cor do sangue', p.color || '#6e0b0b')}
               ${renderColorSwatchesHTML('h:effect.params.color')}
@@ -936,6 +993,26 @@ export function createPropertiesPanel(container, { state, api, fonts } = {}) {
     if (pickerBtn) {
       pickerBtn.addEventListener('click', () => {
         renderImagePickerModal(layer);
+      });
+    }
+
+    const inkOnPaperBtn = container.querySelector('[data-action="toggle-ink-on-paper"]');
+    if (inkOnPaperBtn) {
+      inkOnPaperBtn.addEventListener('click', () => {
+        const curLayer = getSelectedLayer();
+        if (!curLayer || curLayer.locked || curLayer.kind !== 'image') return;
+        const enabling = !Boolean(curLayer.image?.filter?.removeLightBg);
+        const next = updateLayer(state.handout, curLayer.id, {
+          blend: enabling ? 'multiply' : 'normal',
+          image: {
+            filter: {
+              ...curLayer.image.filter,
+              removeLightBg: enabling,
+            },
+          },
+        });
+        state.edit(next, { label: enabling ? 'Ativar tinta no papel' : 'Desativar tinta no papel' });
+        render();
       });
     }
 

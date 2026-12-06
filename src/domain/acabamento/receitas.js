@@ -14,17 +14,43 @@ import { lib, tape } from './pecas.js';
 export const AGING_PRESETS = {
   novo: [['fx', 'Grão fino', 'grain', { blend: 'soft-light', opacity: 0.15, amount: 0.5 }]],
   usado: [
-    ['fx', 'Amassado leve', 'crumple', { blend: 'soft-light', opacity: 0.55, amount: 0.35, params: { creases: 10 } }],
-    ['fx', 'Dobra', 'fold', { blend: 'multiply', opacity: 0.3, amount: 0.4, params: { horizontal: 1, vertical: 0 } }],
-    ['img', 'Poeira', 'casa-sujeira-3', { blend: 'multiply', opacity: 0.1 }],
-    ['fx', 'Bordas escurecidas', 'damp', { blend: 'multiply', opacity: 0.3, amount: 0.4, params: { color: '#a58f63' } }],
+    ['fx', 'Amassado leve', 'crumple', { blend: 'soft-light', opacity: 0.6, amount: 0.42, params: { creases: 12 } }],
+    ['fx', 'Dobra', 'fold', { blend: 'multiply', opacity: 0.35, amount: 0.45, params: { horizontal: 1, vertical: 0, jitter: 0.02 } }],
+    ['img', 'Poeira', 'casa-sujeira-3', { blend: 'multiply', opacity: 0.14 }],
+    ['fx', 'Bordas escurecidas', 'damp', { blend: 'multiply', opacity: 0.34, amount: 0.45, params: { color: '#a58f63' } }],
   ],
   antigo: [
-    ['fx', 'Amassado', 'crumple', { blend: 'soft-light', opacity: 0.7, amount: 0.55, params: { creases: 16 } }],
-    ['fx', 'Dobras', 'fold', { blend: 'multiply', opacity: 0.35, amount: 0.5, params: { horizontal: 1, vertical: 1 } }],
-    ['fx', 'Manchas de idade', 'stain', { blend: 'linear-burn', opacity: 0.3, amount: 0.45, params: { count: 4, color: '#8a6a34' } }],
-    ['fx', 'Bordas amareladas', 'damp', { blend: 'multiply', opacity: 0.45, amount: 0.6, params: { color: '#b0904f' } }],
-    ['img', 'Sujeira', 'casa-sujeira-5', { blend: 'multiply', opacity: 0.4 }],
+    ['fx', 'Amassado', 'crumple', { blend: 'soft-light', opacity: 0.75, amount: 0.62, params: { creases: 18 } }],
+    ['fx', 'Dobras', 'fold', { blend: 'multiply', opacity: 0.4, amount: 0.55, params: { horizontal: 1, vertical: 1, jitter: 0.025 } }],
+    ['fx', 'Manchas de idade', 'stain', { blend: 'linear-burn', opacity: 0.34, amount: 0.5, params: { count: 4, color: '#8a6a34' } }],
+    ['fx', 'Bordas amareladas', 'damp', { blend: 'multiply', opacity: 0.5, amount: 0.65, params: { color: '#b0904f' } }],
+    ['img', 'Sujeira', 'casa-sujeira-5', { blend: 'multiply', opacity: 0.42 }],
+  ],
+  'pergaminho-secular': [
+    ['fx', 'Amassado secular', 'crumple', { blend: 'soft-light', opacity: 0.78, amount: 0.62, params: { creases: 20 } }],
+    ['fx', 'Dobras em cruz', 'fold', { blend: 'multiply', opacity: 0.42, amount: 0.58, params: { horizontal: 1, vertical: 1, jitter: 0.02 } }],
+    ['fx', 'Manchas orgânicas', 'stain', { blend: 'multiply', opacity: 0.38, amount: 0.55, params: { count: 5, color: '#7a5828' } }],
+    ['fx', 'Bordas escurecidas', 'damp', { blend: 'multiply', opacity: 0.62, amount: 0.78, params: { color: '#7c5c30' } }],
+    ['img', 'Sujeira secular', 'casa-sujeira-4', { blend: 'multiply', opacity: 0.48 }],
+    ['cut', 'deckle'],
+  ],
+  'caderno-campo': [
+    ['fx', 'Amassado forte', 'crumple', { blend: 'soft-light', opacity: 0.84, amount: 0.72, params: { creases: 24 } }],
+    ['fx', 'Dobra central', 'fold', { blend: 'multiply', opacity: 0.48, amount: 0.62, params: { horizontal: 0, vertical: 1, jitter: 0.015 } }],
+    ['fx', 'Umidade de manuseio', 'damp', { blend: 'multiply', opacity: 0.34, amount: 0.48, params: { color: '#9b8760' } }],
+    ['img', 'Sujeira de campo', 'casa-sujeira-2', { blend: 'multiply', opacity: 0.36 }],
+  ],
+  'manchado-tinta': [
+    ['fx', 'Amassado leve', 'crumple', { blend: 'soft-light', opacity: 0.58, amount: 0.42, params: { creases: 12 } }],
+    ['fx', 'Dobras', 'fold', { blend: 'multiply', opacity: 0.36, amount: 0.48, params: { horizontal: 1, vertical: 1, jitter: 0.02 } }],
+    ['fx', 'Manchas de tinta', 'stain', { blend: 'multiply', opacity: 0.55, amount: 0.65, params: { count: 5, color: '#2a1c12' } }],
+    ['fx', 'Borrões de nanquim', 'blood', { blend: 'multiply', opacity: 0.68, amount: 0.62, seedShift: 19, params: { drops: 8, smear: false, edge: 'edges', color: '#2a1c12' } }],
+  ],
+  'sangue-borda': [
+    ['fx', 'Amassado', 'crumple', { blend: 'soft-light', opacity: 0.68, amount: 0.52, params: { creases: 16 } }],
+    ['fx', 'Dobra', 'fold', { blend: 'multiply', opacity: 0.35, amount: 0.45, params: { horizontal: 1, vertical: 0, jitter: 0.02 } }],
+    ['fx', 'Mancha de sangue', 'blood', { blend: 'multiply', opacity: 0.9, amount: 0.82, params: { drops: 14, smear: true, edge: 'bottom-right', color: '#5e0808' } }],
+    ['fx', 'Respingos na margem', 'blood', { blend: 'multiply', opacity: 0.65, amount: 0.52, seedShift: 43, params: { drops: 10, smear: false, edge: 'bottom', color: '#781010' } }],
   ],
   'arquivo-morto': [
     ['preset', 'antigo'],
@@ -42,21 +68,43 @@ export const AGING_PRESETS = {
     ['fx', 'Ondulação', 'crumple', { blend: 'soft-light', opacity: 0.5, amount: 0.3, params: { creases: 8 } }],
   ],
   ensanguentado: [
-    ['fx', 'Respingos', 'blood', { blend: 'multiply', opacity: 0.85, amount: 0.7, params: { drops: 10, smear: false, color: '#6e0b0b' } }],
-    ['fx', 'Arrasto', 'blood', { blend: 'multiply', opacity: 0.7, amount: 0.5, seedShift: 31, params: { drops: 3, smear: true, color: '#5a0808' } }],
-    ['img', 'Digital', 'casa-digitais-2', { blend: 'multiply', opacity: 0.55 }],
+    ['fx', 'Respingos', 'blood', { blend: 'multiply', opacity: 0.88, amount: 0.72, params: { drops: 12, smear: false, edge: 'edges', color: '#6e0b0b' } }],
+    ['fx', 'Arrasto', 'blood', { blend: 'multiply', opacity: 0.72, amount: 0.55, seedShift: 31, params: { drops: 4, smear: true, color: '#520707' } }],
+    ['img', 'Digital', 'casa-digitais-2', { blend: 'multiply', opacity: 0.58 }],
   ],
   destruido: [
-    ['fx', 'Amassado forte', 'crumple', { blend: 'soft-light', opacity: 0.9, amount: 0.8, params: { creases: 26 } }],
-    ['fx', 'Dobras', 'fold', { blend: 'multiply', opacity: 0.4, amount: 0.6, params: { horizontal: 2, vertical: 2 } }],
+    ['fx', 'Amassado forte', 'crumple', { blend: 'soft-light', opacity: 0.92, amount: 0.85, params: { creases: 28 } }],
+    ['fx', 'Dobras', 'fold', { blend: 'multiply', opacity: 0.45, amount: 0.65, params: { horizontal: 2, vertical: 2, jitter: 0.03 } }],
+    ['img', 'Sujeira', 'casa-sujeira-4', { blend: 'multiply', opacity: 0.32 }],
     ['tape', 'topo-esquerda'],
     ['tape', 'topo-direita'],
     ['cut', 'rasgado-bordas'],
   ],
 };
 
+/** Rótulos legíveis em português das receitas de acabamento (usados no editor). */
+export const AGING_LABELS = {
+  novo: 'Novo (grão fino)',
+  usado: 'Usado',
+  antigo: 'Antigo',
+  'pergaminho-secular': 'Pergaminho secular',
+  'caderno-campo': 'Caderno de campo',
+  'manchado-tinta': 'Manchado de tinta',
+  'sangue-borda': 'Sangue na borda',
+  'arquivo-morto': 'Arquivo morto',
+  queimado: 'Queimado',
+  molhado: 'Molhado',
+  ensanguentado: 'Ensanguentado',
+  destruido: 'Destruído',
+};
+
 /** O que a receita pede ao texto do modelo (a pilha só cuida do papel). */
-export const AGING_HINTS = { molhado: { textWear: 0.7 }, queimado: { textWear: 0.35 }, destruido: { textWear: 0.4 } };
+export const AGING_HINTS = {
+  'pergaminho-secular': { textWear: 0.25 },
+  molhado: { textWear: 0.7 },
+  queimado: { textWear: 0.35 },
+  destruido: { textWear: 0.4 },
+};
 
 /** Troca o sufixo numérico do id por outra variação da mesma família (1–4), sorteada pela semente. */
 function variant(id, seed, i) {

@@ -309,6 +309,66 @@ export function drawCutMask(ctx, width, height, effect = {}, scale = 1) {
 
 // --- Individual Effect Renderers ---
 
+/**
+ * Generates an organic closed loop of points around (cx, cy) using harmonic waves + deterministic noise.
+ */
+function organicLoopPoints(cx, cy, baseR, rand, {
+  pts = 28,
+  wobble = 0.24,
+  aspect = 1,
+  angle = 0,
+  irregularity = 0.14,
+} = {}) {
+  const p2 = rand() * Math.PI * 2;
+  const p3 = rand() * Math.PI * 2;
+  const p5 = rand() * Math.PI * 2;
+  const p7 = rand() * Math.PI * 2;
+  const a2 = wobble * (0.4 + rand() * 0.5);
+  const a3 = wobble * (0.3 + rand() * 0.45);
+  const a5 = wobble * (0.15 + rand() * 0.3);
+  const a7 = wobble * (0.08 + rand() * 0.18);
+  const cosA = Math.cos(angle);
+  const sinA = Math.sin(angle);
+  const out = [];
+
+  for (let i = 0; i < pts; i++) {
+    const theta = (i / pts) * Math.PI * 2;
+    const wave =
+      1 +
+      Math.sin(theta * 2 + p2) * a2 +
+      Math.sin(theta * 3 + p3) * a3 +
+      Math.sin(theta * 5 + p5) * a5 +
+      Math.sin(theta * 7 + p7) * a7 +
+      (rand() - 0.5) * irregularity;
+    const r = Math.max(baseR * 0.25, baseR * wave);
+    const lx = Math.cos(theta) * r * aspect;
+    const ly = Math.sin(theta) * r;
+    out.push([
+      cx + lx * cosA - ly * sinA,
+      cy + lx * sinA + ly * cosA,
+    ]);
+  }
+  return out;
+}
+
+/**
+ * Traces a smooth closed quadratic curve through the given loop points.
+ */
+function traceSmoothLoop(ctx, pts) {
+  const n = pts.length;
+  if (n < 3) return;
+  const last = pts[n - 1];
+  const first = pts[0];
+  ctx.beginPath();
+  ctx.moveTo((last[0] + first[0]) / 2, (last[1] + first[1]) / 2);
+  for (let i = 0; i < n; i++) {
+    const cur = pts[i];
+    const next = pts[(i + 1) % n];
+    ctx.quadraticCurveTo(cur[0], cur[1], (cur[0] + next[0]) / 2, (cur[1] + next[1]) / 2);
+  }
+  ctx.closePath();
+}
+
 function drawCrumple(ctx, W, H, amt, params, rand, scale) {
   // Base 50% neutral gray for soft-light blend
   ctx.fillStyle = '#808080';
@@ -317,53 +377,167 @@ function drawCrumple(ctx, W, H, amt, params, rand, scale) {
   if (amt <= 0) return;
 
   const count = Math.max(1, Math.round(params.creases ?? 18));
+  // Directional raking light from upper-left
+  const lightX = -0.7071;
+  const lightY = -0.7071;
+
   ctx.save();
+
+  // 1. Organic crumpled paper facets (perturbed mesh with directional light/shadow planes)
+  const density = Math.max(3, Math.min(9, Math.round(Math.sqrt(count) * 1.35)));
+  const cols = Math.max(3, Math.round(density * (W >= H ? 1.15 : 0.9)));
+  const rows = Math.max(3, Math.round(density * (H >= W ? 1.15 : 0.9)));
+  const cellW = W / cols;
+  const cellH = H / rows;
+
+  const grid = [];
+  for (let r = 0; r <= rows; r++) {
+    const row = [];
+    for (let c = 0; c <= cols; c++) {
+      const jitterX = (c === 0 || c === cols) ? 0 : (rand() - 0.5) * cellW * 0.72;
+      const jitterY = (r === 0 || r === rows) ? 0 : (rand() - 0.5) * cellH * 0.72;
+      const elev = (rand() - 0.5) * 2; // pseudo height for facet tilt
+      row.push([c * cellW + jitterX, r * cellH + jitterY, elev]);
+    }
+    grid.push(row);
+  }
+
+  const drawFacet = (p1, p2, p3) => {
+    // Pseudo surface normal from vertex elevations
+    const ux = p2[0] - p1[0];
+    const uy = p2[1] - p1[1];
+    const uz = (p2[2] - p1[2]) * Math.min(cellW, cellH) * 0.22;
+    const vx = p3[0] - p1[0];
+    const vy = p3[1] - p1[1];
+    const vz = (p3[2] - p1[2]) * Math.min(cellW, cellH) * 0.22;
+
+    const nx = uy * vz - uz * vy;
+    const ny = uz * vx - ux * vz;
+    const nz = ux * vy - uy * vx;
+    const nLen = Math.hypot(nx, ny, nz) || 1;
+    // Ensure normal points toward viewer (positive z)
+    const sign = nz >= 0 ? 1 : -1;
+    const ndl = ((nx * sign) / nLen) * lightX + ((ny * sign) / nLen) * lightY;
+
+    const strength = Math.min(0.28, Math.abs(ndl) * 0.52) * amt;
+    if (strength < 0.015) return;
+
+    const grad = ctx.createLinearGradient(p1[0], p1[1], (p2[0] + p3[0]) * 0.5, (p2[1] + p3[1]) * 0.5);
+    if (ndl > 0) {
+      grad.addColorStop(0, `rgba(255, 255, 255, ${strength * 1.05})`);
+      grad.addColorStop(1, `rgba(255, 255, 255, ${strength * 0.22})`);
+    } else {
+      grad.addColorStop(0, `rgba(0, 0, 0, ${strength * 1.1})`);
+      grad.addColorStop(1, `rgba(0, 0, 0, ${strength * 0.24})`);
+    }
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(p1[0], p1[1]);
+    ctx.lineTo(p2[0], p2[1]);
+    ctx.lineTo(p3[0], p3[1]);
+    ctx.closePath();
+    ctx.fill();
+  };
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const tl = grid[r][c];
+      const tr = grid[r][c + 1];
+      const bl = grid[r + 1][c];
+      const br = grid[r + 1][c + 1];
+      if (rand() > 0.5) {
+        drawFacet(tl, tr, br);
+        drawFacet(tl, br, bl);
+      } else {
+        drawFacet(tl, tr, bl);
+        drawFacet(tr, br, bl);
+      }
+    }
+  }
+
+  // 2. Sharp creases with directional shadow + highlight pairs and branches
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
+  const drawCreasePath = (points, weight) => {
+    for (let i = 0; i < points.length - 1; i++) {
+      const [x0, y0] = points[i];
+      const [x1, y1] = points[i + 1];
+      const segLen = Math.hypot(x1 - x0, y1 - y0) || 1;
+      // Unit perpendicular normal
+      let nx = -(y1 - y0) / segLen;
+      let ny = (x1 - x0) / segLen;
+      const dot = nx * lightX + ny * lightY;
+      // Orient (nx, ny) toward the light side
+      if (dot < 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+      const litFactor = 0.45 + 0.55 * Math.abs(dot);
+
+      // Broad soft shadow falloff on the shaded side
+      const softOff = 3.2 * scale * weight;
+      ctx.strokeStyle = `rgba(0, 0, 0, ${0.15 * amt * litFactor * weight})`;
+      ctx.lineWidth = Math.max(1.5, 6.2 * scale * weight);
+      ctx.beginPath();
+      ctx.moveTo(x0 - nx * softOff, y0 - ny * softOff);
+      ctx.lineTo(x1 - nx * softOff, y1 - ny * softOff);
+      ctx.stroke();
+
+      // Crisp dark crease valley
+      ctx.strokeStyle = `rgba(0, 0, 0, ${0.46 * amt * litFactor * weight})`;
+      ctx.lineWidth = Math.max(1, 2.0 * scale * weight);
+      ctx.beginPath();
+      ctx.moveTo(x0 - nx * 0.6 * scale, y0 - ny * 0.6 * scale);
+      ctx.lineTo(x1 - nx * 0.6 * scale, y1 - ny * 0.6 * scale);
+      ctx.stroke();
+
+      // Highlighted ridge on the lit side
+      const hiOff = 1.7 * scale * weight;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.54 * amt * litFactor * weight})`;
+      ctx.lineWidth = Math.max(0.8, 1.5 * scale * weight);
+      ctx.beginPath();
+      ctx.moveTo(x0 + nx * hiOff, y0 + ny * hiOff);
+      ctx.lineTo(x1 + nx * hiOff, y1 + ny * hiOff);
+      ctx.stroke();
+    }
+  };
+
   for (let c = 0; c < count; c++) {
-    const numSegs = 4 + Math.floor(rand() * 4);
+    const numSegs = 4 + Math.floor(rand() * 5);
     let x = rand() * W;
     let y = rand() * H;
     let angle = rand() * Math.PI * 2;
+    const weight = 0.72 + rand() * 0.48;
 
     const points = [[x, y]];
     for (let s = 0; s < numSegs; s++) {
-      const segLen = (30 + rand() * 90) * scale;
-      angle += (rand() - 0.5) * 1.2;
+      const segLen = (28 + rand() * 96) * scale;
+      angle += (rand() - 0.5) * 1.15;
       x += Math.cos(angle) * segLen;
       y += Math.sin(angle) * segLen;
       points.push([x, y]);
     }
 
-    // Shadow crease (black)
-    ctx.strokeStyle = `rgba(0, 0, 0, ${0.42 * amt})`;
-    ctx.lineWidth = Math.max(1, 2.2 * scale);
-    ctx.beginPath();
-    points.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
-    ctx.stroke();
+    drawCreasePath(points, weight);
 
-    // Highlight crease (white, slightly offset)
-    const offX = Math.cos(angle + Math.PI / 2) * (1.6 * scale);
-    const offY = Math.sin(angle + Math.PI / 2) * (1.6 * scale);
-    ctx.strokeStyle = `rgba(255, 255, 255, ${0.48 * amt})`;
-    ctx.lineWidth = Math.max(1, 1.6 * scale);
-    ctx.beginPath();
-    points.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px + offX, py + offY) : ctx.lineTo(px + offX, py + offY)));
-    ctx.stroke();
-
-    // Soft triangular gradient shading between corners
-    if (points.length >= 3 && rand() > 0.4) {
-      const p1 = points[0];
-      const p2 = points[Math.floor(points.length / 2)];
-      const p3 = points[points.length - 1];
-      ctx.fillStyle = rand() > 0.5 ? `rgba(0, 0, 0, ${0.08 * amt})` : `rgba(255, 255, 255, ${0.08 * amt})`;
-      ctx.beginPath();
-      ctx.moveTo(p1[0], p1[1]);
-      ctx.lineTo(p2[0], p2[1]);
-      ctx.lineTo(p3[0], p3[1]);
-      ctx.closePath();
-      ctx.fill();
+    // Secondary branch emanating from an interior crease vertex
+    if (points.length >= 3 && rand() > 0.35) {
+      const pivot = points[1 + Math.floor(rand() * (points.length - 2))];
+      let bx = pivot[0];
+      let by = pivot[1];
+      let bAngle = angle + (rand() > 0.5 ? 1 : -1) * (0.7 + rand() * 0.9);
+      const bPts = [[bx, by]];
+      const bSegs = 2 + Math.floor(rand() * 2);
+      for (let b = 0; b < bSegs; b++) {
+        const bLen = (18 + rand() * 48) * scale;
+        bAngle += (rand() - 0.5) * 0.9;
+        bx += Math.cos(bAngle) * bLen;
+        by += Math.sin(bAngle) * bLen;
+        bPts.push([bx, by]);
+      }
+      drawCreasePath(bPts, weight * 0.65);
     }
   }
 
@@ -379,41 +553,138 @@ function drawFold(ctx, W, H, amt, params, rand, scale) {
 
   const horiz = Math.max(0, Math.round(params.horizontal ?? 2));
   const vert = Math.max(0, Math.round(params.vertical ?? 1));
-  const band = Math.max(6, 14 * scale);
+  const bandShadow = Math.max(10, 28 * scale);
+  const bandShort = Math.max(5, 11 * scale);
   // `jitter` (fração da página, opcional): cada vinco sai um pouco fora do terço exato, pela semente.
   const jitter = Math.min(0.05, Math.max(0, Number(params.jitter) || 0));
   const desvio = () => (jitter ? (rand() * 2 - 1) * jitter : 0);
 
+  const horizYs = [];
+  const vertXs = [];
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
   // Horizontal folds
   for (let k = 1; k <= horiz; k++) {
     const y = Math.round(H * (k / (horiz + 1) + desvio()));
-    const g = ctx.createLinearGradient(0, y - band, 0, y + band);
-    g.addColorStop(0, '#ffffff');
-    g.addColorStop(0.42, '#ffffff');
-    // Dark crease line at center
-    const darkAlpha = Math.min(1, 0.45 * amt);
-    g.addColorStop(0.5, `rgba(140, 130, 120, ${darkAlpha})`);
-    g.addColorStop(0.52, '#ffffff');
-    g.addColorStop(1, '#ffffff');
+    horizYs.push(y);
 
+    // Asymmetric directional fold shadow (wider soft shadow below, crisp drop-off above)
+    const g = ctx.createLinearGradient(0, y - bandShort, 0, y + bandShadow);
+    const foldRatio = bandShort / (bandShort + bandShadow);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(Math.max(0.05, foldRatio - 0.14), `rgba(120, 108, 92, ${0.08 * amt})`);
+    g.addColorStop(foldRatio, `rgba(68, 56, 44, ${0.42 * amt})`);
+    g.addColorStop(Math.min(0.95, foldRatio + 0.08), `rgba(92, 78, 62, ${0.28 * amt})`);
+    g.addColorStop(Math.min(0.98, foldRatio + 0.35), `rgba(130, 118, 100, ${0.1 * amt})`);
+    g.addColorStop(1, '#ffffff');
     ctx.fillStyle = g;
-    ctx.fillRect(0, y - band, W, band * 2);
+    ctx.fillRect(0, y - bandShort, W, bandShort + bandShadow);
+
+    // Subtle organic wobble along the crease line
+    const segs = Math.max(12, Math.round(W / Math.max(16, 42 * scale)));
+    const pts = [];
+    for (let s = 0; s <= segs; s++) {
+      const px = (s / segs) * W;
+      const py = y + (rand() - 0.5) * 1.4 * scale;
+      pts.push([px, py]);
+    }
+
+    // Dark valley line
+    ctx.strokeStyle = `rgba(62, 50, 38, ${0.52 * amt})`;
+    ctx.lineWidth = Math.max(0.9, 1.6 * scale);
+    ctx.beginPath();
+    pts.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+    ctx.stroke();
+
+    // Subtle worn light fiber ridge right beside the crease (cuts through shadow in multiply)
+    ctx.strokeStyle = `rgba(255, 253, 248, ${0.78 * amt})`;
+    ctx.lineWidth = Math.max(0.8, 1.35 * scale);
+    ctx.beginPath();
+    pts.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(px, py - 1.3 * scale) : ctx.lineTo(px, py - 1.3 * scale)));
+    ctx.stroke();
+
+    // Micro texture breaks along the folded fibers
+    const breaks = Math.max(8, Math.round(W / Math.max(24, 55 * scale)));
+    for (let b = 0; b < breaks; b++) {
+      const bx = rand() * W;
+      const by = y + (rand() - 0.5) * 3.5 * scale;
+      const bw = (3 + rand() * 14) * scale;
+      const bh = Math.max(0.8, (0.7 + rand() * 1.4) * scale);
+      ctx.fillStyle = rand() > 0.45
+        ? `rgba(255, 254, 250, ${0.65 * amt})`
+        : `rgba(70, 56, 42, ${0.3 * amt})`;
+      ctx.fillRect(bx, by, bw, bh);
+    }
   }
 
   // Vertical folds
   for (let k = 1; k <= vert; k++) {
     const x = Math.round(W * (k / (vert + 1) + desvio()));
-    const g = ctx.createLinearGradient(x - band, 0, x + band, 0);
-    g.addColorStop(0, '#ffffff');
-    g.addColorStop(0.42, '#ffffff');
-    const darkAlpha = Math.min(1, 0.45 * amt);
-    g.addColorStop(0.5, `rgba(140, 130, 120, ${darkAlpha})`);
-    g.addColorStop(0.52, '#ffffff');
-    g.addColorStop(1, '#ffffff');
+    vertXs.push(x);
 
+    const g = ctx.createLinearGradient(x - bandShort, 0, x + bandShadow, 0);
+    const foldRatio = bandShort / (bandShort + bandShadow);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(Math.max(0.05, foldRatio - 0.14), `rgba(120, 108, 92, ${0.08 * amt})`);
+    g.addColorStop(foldRatio, `rgba(68, 56, 44, ${0.42 * amt})`);
+    g.addColorStop(Math.min(0.95, foldRatio + 0.08), `rgba(92, 78, 62, ${0.28 * amt})`);
+    g.addColorStop(Math.min(0.98, foldRatio + 0.35), `rgba(130, 118, 100, ${0.1 * amt})`);
+    g.addColorStop(1, '#ffffff');
     ctx.fillStyle = g;
-    ctx.fillRect(x - band, 0, band * 2, H);
+    ctx.fillRect(x - bandShort, 0, bandShort + bandShadow, H);
+
+    const segs = Math.max(12, Math.round(H / Math.max(16, 42 * scale)));
+    const pts = [];
+    for (let s = 0; s <= segs; s++) {
+      const py = (s / segs) * H;
+      const px = x + (rand() - 0.5) * 1.4 * scale;
+      pts.push([px, py]);
+    }
+
+    ctx.strokeStyle = `rgba(62, 50, 38, ${0.52 * amt})`;
+    ctx.lineWidth = Math.max(0.9, 1.6 * scale);
+    ctx.beginPath();
+    pts.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+    ctx.stroke();
+
+    ctx.strokeStyle = `rgba(255, 253, 248, ${0.78 * amt})`;
+    ctx.lineWidth = Math.max(0.8, 1.35 * scale);
+    ctx.beginPath();
+    pts.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(px - 1.3 * scale, py) : ctx.lineTo(px - 1.3 * scale, py)));
+    ctx.stroke();
+
+    const breaks = Math.max(8, Math.round(H / Math.max(24, 55 * scale)));
+    for (let b = 0; b < breaks; b++) {
+      const by = rand() * H;
+      const bx = x + (rand() - 0.5) * 3.5 * scale;
+      const bh = (3 + rand() * 14) * scale;
+      const bw = Math.max(0.8, (0.7 + rand() * 1.4) * scale);
+      ctx.fillStyle = rand() > 0.45
+        ? `rgba(255, 254, 250, ${0.65 * amt})`
+        : `rgba(70, 56, 42, ${0.3 * amt})`;
+      ctx.fillRect(bx, by, bw, bh);
+    }
   }
+
+  // Subtle extra wear where horizontal and vertical folds cross
+  for (const hy of horizYs) {
+    for (const vx of vertXs) {
+      const r = Math.max(6, 16 * scale);
+      const cg = ctx.createRadialGradient(vx, hy, 1, vx, hy, r);
+      cg.addColorStop(0, `rgba(60, 48, 36, ${0.28 * amt})`);
+      cg.addColorStop(0.6, `rgba(88, 74, 58, ${0.1 * amt})`);
+      cg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.arc(vx, hy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
 }
 
 function drawStain(ctx, W, H, amt, params, rand, scale) {
@@ -425,55 +696,94 @@ function drawStain(ctx, W, H, amt, params, rand, scale) {
 
   const count = Math.max(1, Math.round(params.count ?? 5));
   const [r, g, b] = hexToRgb(params.color || '#7a4a1e');
+  const dr = Math.max(0, Math.round(r * 0.65));
+  const dg = Math.max(0, Math.round(g * 0.62));
+  const db = Math.max(0, Math.round(b * 0.58));
 
+  ctx.save();
   for (let i = 0; i < count; i++) {
     const cx = rand() * W;
     const cy = rand() * H;
     const radius = (0.05 + rand() * 0.16) * Math.min(W, H);
+    const aspect = 0.82 + rand() * 0.36;
+    const rot = rand() * Math.PI;
 
-    // 1. Coffee ring: radial gradient with darker outer edge
-    const grad = ctx.createRadialGradient(cx, cy, radius * 0.2, cx, cy, radius);
-    grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${0.04 * amt})`);
-    grad.addColorStop(0.72, `rgba(${r}, ${g}, ${b}, ${0.12 * amt})`);
-    grad.addColorStop(0.88, `rgba(${r}, ${g}, ${b}, ${0.55 * amt})`);
-    grad.addColorStop(0.96, `rgba(${r}, ${g}, ${b}, ${0.65 * amt})`);
-    grad.addColorStop(1, '#ffffff');
+    // 1. Organic outer ring / coffee-ring body
+    const outerPts = organicLoopPoints(cx, cy, radius, rand, {
+      pts: 28,
+      wobble: 0.18,
+      aspect,
+      angle: rot,
+      irregularity: 0.08,
+    });
+
+    const grad = ctx.createRadialGradient(
+      cx + (rand() - 0.5) * radius * 0.2,
+      cy + (rand() - 0.5) * radius * 0.2,
+      radius * 0.12,
+      cx,
+      cy,
+      radius * 1.18
+    );
+    grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${0.06 * amt})`);
+    grad.addColorStop(0.65, `rgba(${r}, ${g}, ${b}, ${0.14 * amt})`);
+    grad.addColorStop(0.86, `rgba(${r}, ${g}, ${b}, ${0.38 * amt})`);
+    grad.addColorStop(0.96, `rgba(${dr}, ${dg}, ${db}, ${0.52 * amt})`);
+    grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
 
     ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    traceSmoothLoop(ctx, outerPts);
     ctx.fill();
 
-    // 2. Irregular coffee blotch (deformed polygon)
-    const blotchRad = radius * 0.5;
-    const numPts = 16;
-    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${0.18 * amt})`;
-    ctx.beginPath();
-    for (let p = 0; p < numPts; p++) {
-      const theta = (p / numPts) * Math.PI * 2;
-      const radDist = blotchRad * (0.6 + 0.4 * rand());
-      const px = cx + Math.cos(theta) * radDist;
-      const py = cy + Math.sin(theta) * radDist;
-      if (p === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    ctx.fill();
+    // 2. Coffee-ring accumulated dry pigment rim (inner soft halo + crisp darker outer edge)
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${0.26 * amt})`;
+    ctx.lineWidth = Math.max(1.5, 4.5 * scale);
+    traceSmoothLoop(ctx, outerPts);
+    ctx.stroke();
 
-    // 3. Tiny splatter drops
-    const numDrops = 3 + Math.floor(rand() * 5);
+    ctx.strokeStyle = `rgba(${dr}, ${dg}, ${db}, ${0.58 * amt})`;
+    ctx.lineWidth = Math.max(0.9, 1.8 * scale);
+    traceSmoothLoop(ctx, outerPts);
+    ctx.stroke();
+
+    // 3. Offset secondary tide-line lobe (simulates liquid settling unevenly)
+    const lobeAngle = rand() * Math.PI * 2;
+    const lobeDist = radius * (0.12 + rand() * 0.22);
+    const lx = cx + Math.cos(lobeAngle) * lobeDist;
+    const ly = cy + Math.sin(lobeAngle) * lobeDist;
+    const lobePts = organicLoopPoints(lx, ly, radius * (0.48 + rand() * 0.28), rand, {
+      pts: 22,
+      wobble: 0.26,
+      aspect: 0.78 + rand() * 0.44,
+      angle: rand() * Math.PI,
+      irregularity: 0.1,
+    });
+    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${0.15 * amt})`;
+    traceSmoothLoop(ctx, lobePts);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(${dr}, ${dg}, ${db}, ${0.28 * amt})`;
+    ctx.lineWidth = Math.max(0.7, 1.2 * scale);
+    ctx.stroke();
+
+    // 4. Tiny organic splatter drops nearby
+    const numDrops = 3 + Math.floor(rand() * 6);
     for (let d = 0; d < numDrops; d++) {
       const dropAngle = rand() * Math.PI * 2;
-      const dropDist = radius * (1.1 + rand() * 0.6);
+      const dropDist = radius * (1.08 + rand() * 0.65);
       const dx = cx + Math.cos(dropAngle) * dropDist;
       const dy = cy + Math.sin(dropAngle) * dropDist;
-      const dropR = (1 + rand() * 3) * scale;
-      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${0.45 * amt})`;
+      const dropR = (1.0 + rand() * 3.2) * scale;
+      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${0.32 * amt})`;
       ctx.beginPath();
       ctx.arc(dx, dy, dropR, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = `rgba(${dr}, ${dg}, ${db}, ${0.52 * amt})`;
+      ctx.lineWidth = Math.max(0.5, 0.7 * scale);
+      ctx.stroke();
     }
   }
+  ctx.restore();
 }
 
 function drawBurn(ctx, W, H, amt, params, rand, scale) {
@@ -587,32 +897,88 @@ function drawDamp(ctx, W, H, amt, params, rand, scale) {
   if (amt <= 0) return;
 
   const [r, g, b] = hexToRgb(params.color || '#8a7a5a');
-  const count = 3 + Math.floor(rand() * 3);
+  const dr = Math.max(0, Math.round(r * 0.68));
+  const dg = Math.max(0, Math.round(g * 0.64));
+  const db = Math.max(0, Math.round(b * 0.58));
+  const count = 4 + Math.floor(rand() * 3);
 
   ctx.save();
+
+  // Subtle organic edge darkening (aged moisture creeping in from the sheet edges)
+  const edgeDepth = Math.min(W, H) * (0.09 + 0.05 * amt);
+  const edgeAlpha = 0.24 * amt;
+  const topG = ctx.createLinearGradient(0, 0, 0, edgeDepth);
+  topG.addColorStop(0, `rgba(${dr}, ${dg}, ${db}, ${edgeAlpha})`);
+  topG.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, ${edgeAlpha * 0.35})`);
+  topG.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+  ctx.fillStyle = topG;
+  ctx.fillRect(0, 0, W, edgeDepth);
+
+  const btmG = ctx.createLinearGradient(0, H, 0, H - edgeDepth);
+  btmG.addColorStop(0, `rgba(${dr}, ${dg}, ${db}, ${edgeAlpha * 1.05})`);
+  btmG.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, ${edgeAlpha * 0.35})`);
+  btmG.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+  ctx.fillStyle = btmG;
+  ctx.fillRect(0, H - edgeDepth, W, edgeDepth);
+
+  const lftG = ctx.createLinearGradient(0, 0, edgeDepth, 0);
+  lftG.addColorStop(0, `rgba(${dr}, ${dg}, ${db}, ${edgeAlpha})`);
+  lftG.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, ${edgeAlpha * 0.35})`);
+  lftG.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+  ctx.fillStyle = lftG;
+  ctx.fillRect(0, 0, edgeDepth, H);
+
+  const rgtG = ctx.createLinearGradient(W, 0, W - edgeDepth, 0);
+  rgtG.addColorStop(0, `rgba(${dr}, ${dg}, ${db}, ${edgeAlpha * 1.05})`);
+  rgtG.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, ${edgeAlpha * 0.35})`);
+  rgtG.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+  ctx.fillStyle = rgtG;
+  ctx.fillRect(W - edgeDepth, 0, edgeDepth, H);
+
+  // Organic damp water-tide patches with darker dry-edge rings
   for (let i = 0; i < count; i++) {
-    const cx = rand() * W;
-    const cy = rand() * H;
-    const rad = (0.12 + rand() * 0.22) * Math.min(W, H);
-    const numPts = 24;
-    const pts = [];
-
-    for (let p = 0; p < numPts; p++) {
-      const angle = (p / numPts) * Math.PI * 2;
-      const d = rad * (0.65 + 0.35 * rand());
-      pts.push([cx + Math.cos(angle) * d, cy + Math.sin(angle) * d]);
+    // Anchor half of the patches near the margins/corners like real water damage
+    let cx;
+    let cy;
+    if (i < Math.ceil(count / 2)) {
+      const side = Math.floor(rand() * 4);
+      if (side === 0) { cx = rand() * W; cy = rand() * H * 0.16; }
+      else if (side === 1) { cx = rand() * W; cy = H * (0.84 + rand() * 0.16); }
+      else if (side === 2) { cx = rand() * W * 0.16; cy = rand() * H; }
+      else { cx = W * (0.84 + rand() * 0.16); cy = rand() * H; }
+    } else {
+      cx = rand() * W;
+      cy = rand() * H;
     }
+    const rad = (0.12 + rand() * 0.24) * Math.min(W, H);
+    const pts = organicLoopPoints(cx, cy, rad, rand, {
+      pts: 28,
+      wobble: 0.26,
+      aspect: 0.72 + rand() * 0.56,
+      angle: rand() * Math.PI,
+      irregularity: 0.12,
+    });
 
-    // Interior wash
-    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${0.1 * amt})`;
-    ctx.beginPath();
-    pts.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
-    ctx.closePath();
+    // Translucent radial wash (slightly denser toward the dry tide-line)
+    const wash = ctx.createRadialGradient(cx, cy, rad * 0.1, cx, cy, rad * 1.2);
+    wash.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${0.06 * amt})`);
+    wash.addColorStop(0.75, `rgba(${r}, ${g}, ${b}, ${0.12 * amt})`);
+    wash.addColorStop(0.95, `rgba(${dr}, ${dg}, ${db}, ${0.26 * amt})`);
+    wash.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+    ctx.fillStyle = wash;
+    traceSmoothLoop(ctx, pts);
     ctx.fill();
 
-    // Darker dry-edge perimeter ring
-    ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${0.4 * amt})`;
-    ctx.lineWidth = Math.max(1, 2.4 * scale);
+    // Soft inner tide halo + darker dry-edge tide line
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${0.18 * amt})`;
+    ctx.lineWidth = Math.max(1.8, 5.5 * scale);
+    traceSmoothLoop(ctx, pts);
+    ctx.stroke();
+
+    ctx.strokeStyle = `rgba(${dr}, ${dg}, ${db}, ${0.44 * amt})`;
+    ctx.lineWidth = Math.max(0.9, 1.9 * scale);
+    traceSmoothLoop(ctx, pts);
     ctx.stroke();
   }
   ctx.restore();
@@ -649,70 +1015,258 @@ function drawBlood(ctx, W, H, amt, params, rand, scale) {
 
   const drops = Math.max(1, Math.round(params.drops ?? 12));
   const [r, g, b] = hexToRgb(params.color || '#6e0b0b');
+  // Oxidized / dried dark rim color
+  const oxR = Math.max(0, Math.round(r * 0.48));
+  const oxG = Math.max(0, Math.round(g * 0.42));
+  const oxB = Math.max(0, Math.round(b * 0.42));
   const smear = params.smear !== false;
+  const edge = typeof params.edge === 'string' ? params.edge : null;
+  const minDim = Math.min(W, H);
 
   ctx.save();
 
-  // Smear / Drag trail
+  /** Draws one organic dried-blood pool with darker oxidized coagulated rim. */
+  const drawBloodPool = (cx, cy, rad, opacityScale = 1) => {
+    const aspect = 0.72 + rand() * 0.56;
+    const rot = rand() * Math.PI;
+    const outerPts = organicLoopPoints(cx, cy, rad, rand, {
+      pts: 30,
+      wobble: 0.32,
+      aspect,
+      angle: rot,
+      irregularity: 0.16,
+    });
+
+    const grad = ctx.createRadialGradient(
+      cx + (rand() - 0.5) * rad * 0.25,
+      cy + (rand() - 0.5) * rad * 0.25,
+      rad * 0.08,
+      cx,
+      cy,
+      rad * 1.25
+    );
+    grad.addColorStop(0, `rgba(${oxR}, ${oxG}, ${oxB}, ${0.78 * amt * opacityScale})`);
+    grad.addColorStop(0.58, `rgba(${r}, ${g}, ${b}, ${0.62 * amt * opacityScale})`);
+    grad.addColorStop(0.88, `rgba(${oxR}, ${oxG}, ${oxB}, ${0.72 * amt * opacityScale})`);
+    grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, ${0.15 * amt * opacityScale})`);
+
+    ctx.fillStyle = grad;
+    traceSmoothLoop(ctx, outerPts);
+    ctx.fill();
+
+    // Coagulated dark dried rim
+    ctx.strokeStyle = `rgba(${oxR}, ${oxG}, ${oxB}, ${0.68 * amt * opacityScale})`;
+    ctx.lineWidth = Math.max(1, 2.2 * scale);
+    traceSmoothLoop(ctx, outerPts);
+    ctx.stroke();
+
+    // Secondary irregular seep halo around the pool
+    const haloPts = organicLoopPoints(cx + (rand() - 0.5) * rad * 0.25, cy + (rand() - 0.5) * rad * 0.25, rad * 1.12, rand, {
+      pts: 24,
+      wobble: 0.34,
+      aspect: 0.75 + rand() * 0.5,
+      angle: rand() * Math.PI,
+      irregularity: 0.14,
+    });
+    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${0.22 * amt * opacityScale})`;
+    traceSmoothLoop(ctx, haloPts);
+    ctx.fill();
+  };
+
+  /** Draws an arcing mist of fine micro-splatter droplets radiating from (ox, oy). */
+  const drawSprayArc = (ox, oy, baseAngle, spreadAngle, minDist, maxDist, count) => {
+    for (let i = 0; i < count; i++) {
+      const t = rand();
+      const ang = baseAngle + (rand() - 0.5) * spreadAngle;
+      const dist = minDist + (maxDist - minDist) * Math.pow(t, 0.75);
+      const sx = ox + Math.cos(ang) * dist;
+      const sy = oy + Math.sin(ang) * dist;
+      const sr = Math.max(0.7, (0.8 + (1 - t) * 3.6 * rand()) * scale);
+
+      ctx.fillStyle = `rgba(${t < 0.4 ? oxR : r}, ${t < 0.4 ? oxG : g}, ${t < 0.4 ? oxB : b}, ${(0.45 + 0.45 * (1 - t)) * amt})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+
+  /** Draws a gravity drip streak ending in a pooled bead. */
+  const drawDrip = (sx, sy, length, width, angle) => {
+    const steps = 6;
+    ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${0.62 * amt})`;
+    ctx.lineWidth = Math.max(1, width);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    let x = sx;
+    let y = sy;
+    ctx.moveTo(x, y);
+    for (let s = 1; s <= steps; s++) {
+      const stepLen = length / steps;
+      const drift = (rand() - 0.5) * width * 1.4;
+      x += Math.cos(angle) * stepLen - Math.sin(angle) * drift;
+      y += Math.sin(angle) * stepLen + Math.cos(angle) * drift;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Bead at the tip of the drip
+    ctx.fillStyle = `rgba(${oxR}, ${oxG}, ${oxB}, ${0.84 * amt})`;
+    ctx.beginPath();
+    ctx.arc(x, y, Math.max(1.2, width * 0.85), 0, Math.PI * 2);
+    ctx.fill();
+  };
+
+  // Edge / corner dramatic bloodstains (preserving central text readability)
+  const edgeAnchors = [];
+  if (edge === 'bottom-right') {
+    edgeAnchors.push(
+      { x: W * (0.94 + rand() * 0.08), y: H * (0.94 + rand() * 0.08), r: minDim * (0.16 + rand() * 0.08), spray: Math.PI * 1.18 },
+      { x: W * (0.82 + rand() * 0.12), y: H * (0.96 + rand() * 0.05), r: minDim * (0.09 + rand() * 0.05), spray: Math.PI * 1.32 },
+      { x: W * (0.97 + rand() * 0.04), y: H * (0.78 + rand() * 0.12), r: minDim * (0.08 + rand() * 0.05), spray: Math.PI * 1.05 }
+    );
+  } else if (edge === 'bottom-left') {
+    edgeAnchors.push(
+      { x: W * (-0.02 + rand() * 0.08), y: H * (0.94 + rand() * 0.08), r: minDim * (0.16 + rand() * 0.08), spray: -Math.PI * 0.18 },
+      { x: W * (0.08 + rand() * 0.12), y: H * (0.96 + rand() * 0.05), r: minDim * (0.09 + rand() * 0.05), spray: -Math.PI * 0.32 },
+      { x: W * (-0.01 + rand() * 0.04), y: H * (0.78 + rand() * 0.12), r: minDim * (0.08 + rand() * 0.05), spray: -Math.PI * 0.05 }
+    );
+  } else if (edge === 'bottom') {
+    const patches = 3 + Math.floor(rand() * 2);
+    for (let p = 0; p < patches; p++) {
+      edgeAnchors.push({
+        x: W * (0.1 + (p / Math.max(1, patches - 1)) * 0.8 + (rand() - 0.5) * 0.12),
+        y: H * (0.95 + rand() * 0.07),
+        r: minDim * (0.08 + rand() * 0.07),
+        spray: -Math.PI * 0.5 + (rand() - 0.5) * 0.5,
+      });
+    }
+  } else if (edge === 'edges') {
+    const candidates = [
+      { x: W * (0.96 + rand() * 0.05), y: H * (0.12 + rand() * 0.35), r: minDim * (0.07 + rand() * 0.05), spray: Math.PI },
+      { x: W * (0.95 + rand() * 0.06), y: H * (0.85 + rand() * 0.12), r: minDim * (0.1 + rand() * 0.06), spray: Math.PI * 1.2 },
+      { x: W * (-0.01 + rand() * 0.05), y: H * (0.55 + rand() * 0.38), r: minDim * (0.07 + rand() * 0.05), spray: 0 },
+      { x: W * (0.15 + rand() * 0.7), y: H * (-0.01 + rand() * 0.04), r: minDim * (0.06 + rand() * 0.05), spray: Math.PI * 0.5 },
+    ];
+    for (let i = 0; i < candidates.length; i++) {
+      if (i < 2 || rand() > 0.35) edgeAnchors.push(candidates[i]);
+    }
+  }
+
+  for (const a of edgeAnchors) {
+    drawBloodPool(a.x, a.y, a.r, 0.92);
+    // Fine arcing micro-splatters climbing along the margin
+    drawSprayArc(a.x, a.y, a.spray, 1.15, a.r * 0.75, a.r * 2.4, Math.round(14 + 14 * amt));
+    // Short irregular drips running off the edge pool
+    const dripCount = 1 + Math.floor(rand() * 3);
+    for (let d = 0; d < dripCount; d++) {
+      const da = a.spray + (rand() - 0.5) * 0.9;
+      drawDrip(
+        a.x + Math.cos(da) * a.r * 0.65,
+        a.y + Math.sin(da) * a.r * 0.65,
+        a.r * (0.45 + rand() * 0.75),
+        (1.6 + rand() * 2.8) * scale,
+        da
+      );
+    }
+  }
+
+  // Smear / Drag trail (if edge is set, anchor smear near the edge pool)
   if (smear) {
-    const startX = rand() * W * 0.7;
-    const startY = rand() * H * 0.7;
-    const length = (80 + rand() * 160) * scale;
-    const angle = rand() * Math.PI * 2;
+    const anchor = edgeAnchors.length ? edgeAnchors[0] : null;
+    const startX = anchor ? anchor.x + Math.cos(anchor.spray) * anchor.r * 0.5 : rand() * W * 0.72 + W * 0.1;
+    const startY = anchor ? anchor.y + Math.sin(anchor.spray) * anchor.r * 0.5 : rand() * H * 0.72 + H * 0.1;
+    const length = (75 + rand() * 165) * scale;
+    const angle = anchor ? anchor.spray + (rand() - 0.5) * 0.55 : rand() * Math.PI * 2;
     const endX = startX + Math.cos(angle) * length;
     const endY = startY + Math.sin(angle) * length;
 
-    // Draw wide dragged stroke with streaks
-    const numStreaks = 4;
+    const numStreaks = 5;
     for (let s = 0; s < numStreaks; s++) {
-      const offset = (s - numStreaks / 2) * (5 * scale);
+      const offset = (s - (numStreaks - 1) / 2) * (5.5 * scale);
       const perpX = Math.cos(angle + Math.PI / 2) * offset;
       const perpY = Math.sin(angle + Math.PI / 2) * offset;
+      const midX = (startX + endX) / 2 + perpX + (rand() - 0.5) * 14 * scale;
+      const midY = (startY + endY) / 2 + perpY + (rand() - 0.5) * 14 * scale;
 
-      ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${(0.3 + rand() * 0.4) * amt})`;
-      ctx.lineWidth = (4 + rand() * 12) * scale;
+      const sg = ctx.createLinearGradient(startX + perpX, startY + perpY, endX + perpX, endY + perpY);
+      sg.addColorStop(0, `rgba(${oxR}, ${oxG}, ${oxB}, ${(0.42 + rand() * 0.32) * amt})`);
+      sg.addColorStop(0.65, `rgba(${r}, ${g}, ${b}, ${(0.24 + rand() * 0.25) * amt})`);
+      sg.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+
+      ctx.strokeStyle = sg;
+      ctx.lineWidth = (3 + rand() * 11) * scale;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(startX + perpX, startY + perpY);
-      ctx.lineTo(endX + perpX + (rand() - 0.5) * 10 * scale, endY + perpY + (rand() - 0.5) * 10 * scale);
+      ctx.quadraticCurveTo(midX, midY, endX + perpX + (rand() - 0.5) * 10 * scale, endY + perpY + (rand() - 0.5) * 10 * scale);
       ctx.stroke();
     }
   }
 
-  // Droplets and splatters
+  // Droplets, organic splatter tails and satellite arcs
   for (let i = 0; i < drops; i++) {
-    const dx = rand() * W;
-    const dy = rand() * H;
-    const dropRad = (2 + rand() * 9) * scale;
-    const splatterAngle = rand() * Math.PI * 2;
+    let dx;
+    let dy;
+    let splatterAngle;
 
-    // Core droplet (crimson)
-    ctx.fillStyle = `rgba(${Math.max(0, r - 30)}, ${Math.max(0, g - 5)}, ${Math.max(0, b - 5)}, ${0.9 * amt})`;
-    ctx.beginPath();
-    ctx.arc(dx, dy, dropRad, 0, Math.PI * 2);
+    if (edgeAnchors.length && rand() < 0.72) {
+      const a = edgeAnchors[Math.floor(rand() * edgeAnchors.length)];
+      const spreadAng = a.spray + (rand() - 0.5) * 1.35;
+      const dist = a.r * (0.7 + rand() * 1.9);
+      dx = a.x + Math.cos(spreadAng) * dist;
+      dy = a.y + Math.sin(spreadAng) * dist;
+      splatterAngle = spreadAng + (rand() - 0.5) * 0.35;
+    } else {
+      dx = rand() * W;
+      dy = rand() * H;
+      splatterAngle = rand() * Math.PI * 2;
+    }
+
+    const dropRad = (2.2 + rand() * 9.5) * scale;
+
+    // Organic droplet body
+    const dropPts = organicLoopPoints(dx, dy, dropRad, rand, {
+      pts: 12,
+      wobble: 0.16,
+      aspect: 1.05 + rand() * 0.25,
+      angle: splatterAngle,
+      irregularity: 0.1,
+    });
+    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${0.84 * amt})`;
+    traceSmoothLoop(ctx, dropPts);
     ctx.fill();
 
-    // Splatter tail
-    const tailLen = dropRad * (1.5 + rand() * 2.5);
+    // Oxidized dark rim on larger drops
+    if (dropRad > 3.5 * scale) {
+      ctx.strokeStyle = `rgba(${oxR}, ${oxG}, ${oxB}, ${0.72 * amt})`;
+      ctx.lineWidth = Math.max(0.7, 1.15 * scale);
+      ctx.stroke();
+    }
+
+    // Tapered organic splatter tail
+    const tailLen = dropRad * (1.6 + rand() * 2.8);
     const tipX = dx + Math.cos(splatterAngle) * tailLen;
     const tipY = dy + Math.sin(splatterAngle) * tailLen;
-    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${0.75 * amt})`;
+    const ctrlX = dx + Math.cos(splatterAngle) * (tailLen * 0.55) + (rand() - 0.5) * dropRad * 0.5;
+    const ctrlY = dy + Math.sin(splatterAngle) * (tailLen * 0.55) + (rand() - 0.5) * dropRad * 0.5;
+    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${0.72 * amt})`;
     ctx.beginPath();
-    ctx.moveTo(dx - Math.sin(splatterAngle) * dropRad * 0.8, dy + Math.cos(splatterAngle) * dropRad * 0.8);
-    ctx.lineTo(tipX, tipY);
-    ctx.lineTo(dx + Math.sin(splatterAngle) * dropRad * 0.8, dy - Math.cos(splatterAngle) * dropRad * 0.8);
+    ctx.moveTo(dx - Math.sin(splatterAngle) * dropRad * 0.72, dy + Math.cos(splatterAngle) * dropRad * 0.72);
+    ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+    ctx.quadraticCurveTo(ctrlX, ctrlY, dx + Math.sin(splatterAngle) * dropRad * 0.72, dy - Math.cos(splatterAngle) * dropRad * 0.72);
     ctx.closePath();
     ctx.fill();
 
-    // Satellite micro-droplets
-    const microCount = 3 + Math.floor(rand() * 5);
+    // Satellite micro-droplets fanning in an irregular arc
+    const microCount = 4 + Math.floor(rand() * 6);
     for (let m = 0; m < microCount; m++) {
-      const spread = (rand() - 0.5) * 0.8;
-      const dist = tailLen * (1.1 + rand() * 1.2);
+      const spread = (rand() - 0.5) * 0.95;
+      const dist = tailLen * (1.05 + rand() * 1.45);
       const mx = dx + Math.cos(splatterAngle + spread) * dist;
       const my = dy + Math.sin(splatterAngle + spread) * dist;
+      ctx.fillStyle = `rgba(${m % 2 === 0 ? oxR : r}, ${m % 2 === 0 ? oxG : g}, ${m % 2 === 0 ? oxB : b}, ${(0.55 + rand() * 0.35) * amt})`;
       ctx.beginPath();
-      ctx.arc(mx, my, Math.max(1, (0.8 + rand() * 2) * scale), 0, Math.PI * 2);
+      ctx.arc(mx, my, Math.max(0.8, (0.7 + rand() * 2.1) * scale), 0, Math.PI * 2);
       ctx.fill();
     }
   }

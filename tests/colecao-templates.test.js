@@ -241,7 +241,7 @@ test('colecao-c4: receitas de envelhecimento só usam itens da casa, são determ
   const { aging, AGING_PRESETS } = await import('../scripts/colecao/kit.js');
   const lib = JSON.parse(await fs.readFile(libraryPath, 'utf8'));
   const ids = new Set(lib.items.map(i => i.id));
-  assert.deepEqual(Object.keys(AGING_PRESETS).sort(), ['antigo', 'arquivo-morto', 'destruido', 'ensanguentado', 'molhado', 'novo', 'queimado', 'usado']);
+  assert.deepEqual(Object.keys(AGING_PRESETS).sort(), ['antigo', 'arquivo-morto', 'caderno-campo', 'destruido', 'ensanguentado', 'manchado-tinta', 'molhado', 'novo', 'pergaminho-secular', 'queimado', 'sangue-borda', 'usado']);
   for (const preset of Object.keys(AGING_PRESETS)) {
     const layers = aging(preset, { seed: 7 });
     assert.deepEqual(layers, aging(preset, { seed: 7 }), `${preset}: determinístico`);

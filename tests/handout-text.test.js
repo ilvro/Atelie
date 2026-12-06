@@ -211,3 +211,63 @@ test('text highlight: a band is painted behind each line, before the text', asyn
   drawTextLayer(plain, { ...layer, text: { ...layer.text, highlight: null } }, 1);
   assert.equal(plain.calls.some(c => c[0] === 'fillRect'), false, 'no band without highlight');
 });
+
+test('organic ink modulation: coherent pressure across words and subtle baseline shift in handwriting', async () => {
+  const { wordInkModulation, drawTextLayer, clearTextLayoutCache } = await import('../src/render/handout-text.js');
+
+  // Clean or wear 0 is completely neutral
+  assert.deepEqual(wordInkModulation('clean', { seed: 5, lineIndex: 0, wordIndex: 2, size: 40, wear: 0.8 }), {
+    alphaScale: 1,
+    baselineShift: 0,
+    flowDecay: 0,
+  });
+  assert.deepEqual(wordInkModulation('handwriting', { seed: 5, lineIndex: 0, wordIndex: 2, size: 40, wear: 0 }), {
+    alphaScale: 1,
+    baselineShift: 0,
+    flowDecay: 0,
+  });
+
+  // Deterministic and varies smoothly across words
+  const hw1 = wordInkModulation('handwriting', { seed: 7, lineIndex: 0, wordIndex: 1, size: 40, wear: 0.8 });
+  const hw1Again = wordInkModulation('handwriting', { seed: 7, lineIndex: 0, wordIndex: 1, size: 40, wear: 0.8 });
+  const hw2 = wordInkModulation('handwriting', { seed: 7, lineIndex: 0, wordIndex: 4, size: 40, wear: 0.8 });
+  assert.deepEqual(hw1, hw1Again);
+  assert.notEqual(hw1.alphaScale, hw2.alphaScale);
+  assert.ok(Math.abs(hw1.baselineShift) <= 40 * 0.03, 'handwriting baseline shift stays subtle');
+  assert.ok(hw1.flowDecay > 0, 'handwriting has gentle ink flow decay along word');
+
+  const tw = wordInkModulation('typewriter', { seed: 7, lineIndex: 1, wordIndex: 3, size: 30, wear: 0.7 });
+  assert.ok(tw.alphaScale > 0.35 && tw.alphaScale <= 1);
+  assert.equal(tw.baselineShift, 0, 'typewriter keeps baseline shift at 0');
+
+  // End-to-end drawTextLayer determinism with handwriting wear
+  clearTextLayoutCache();
+  const makeCtx = () => {
+    const ops = [];
+    const ctx = {
+      ops,
+      globalAlpha: 1,
+      save() {}, restore() {}, beginPath() {}, rect() {}, clip() {},
+      translate(x, y) { ops.push(['t', Math.round(x * 100), Math.round(y * 100)]); },
+      rotate() {}, scale() {},
+      measureText: (t) => ({ width: t.length * 10 }),
+      fillText(t) { ops.push(['c', t, Math.round(ctx.globalAlpha * 1000)]); },
+    };
+    return ctx;
+  };
+  const layer = {
+    width: 400, height: 120,
+    text: {
+      content: 'cartas antigas de campo', font: { family: 'Caveat', weight: 400, italic: false }, size: 36, color: '#1d1b24',
+      align: 'left', valign: 'top', lineHeight: 1.25, letterSpacing: 0, box: 'area', fit: 'overflow',
+      highlight: null, ink: { style: 'handwriting', wear: 0.7, seed: 19 },
+    },
+  };
+  const c1 = makeCtx();
+  const c2 = makeCtx();
+  drawTextLayer(c1, layer, 1);
+  drawTextLayer(c2, layer, 1);
+  assert.deepEqual(c1.ops, c2.ops, 'drawTextLayer with organic ink modulation is deterministic');
+  const alphas = new Set(c1.ops.filter(o => o[0] === 'c').map(o => o[2]));
+  assert.ok(alphas.size > 2, 'handwriting ink opacity varies across characters/words');
+});

@@ -60,6 +60,7 @@ export function camadasDe(spec, page = spec.page) {
           hue: 0,
           blur: 0,
           invert: false,
+          removeLightBg: false,
           ...(layerSpec.image?.filter || {}),
         },
         tint,

@@ -24,6 +24,45 @@ export function clearTextLayoutCache() {
 }
 
 /**
+ * Coherent spatial ink/pressure modulation per word & line for organic styles
+ * (`handwriting`, `typewriter`, `stamp`) when `wear > 0`.
+ * Deterministic by (seed, lineIndex, wordIndex); neutral for `clean` or `wear <= 0`.
+ */
+export function wordInkModulation(style, { seed = 1, lineIndex = 0, wordIndex = 0, size = 16, wear = 0 } = {}) {
+  const w = Math.max(0, Math.min(1, Number(wear) || 0));
+  if (style === 'clean' || w <= 0) {
+    return { alphaScale: 1, baselineShift: 0, flowDecay: 0 };
+  }
+
+  const seedPhase = prng(seed, 0, 71) * Math.PI * 2;
+  const wave =
+    0.5 +
+    0.35 * Math.sin(wordIndex * 0.65 + lineIndex * 1.15 + seedPhase) +
+    0.15 * Math.sin(wordIndex * 1.7 - lineIndex * 0.6 + seedPhase * 1.7);
+  const wordNoise = prng(seed, wordIndex + lineIndex * 37, 83);
+
+  if (style === 'handwriting') {
+    const alphaScale = Math.max(0.45, Math.min(1, 1 - (1 - wave) * 0.28 * w - wordNoise * 0.08 * w));
+    const jitterY = (prng(seed, wordIndex + lineIndex * 53, 61) * 2 - 1) * 0.019;
+    const waveY = Math.sin(wordIndex * 0.8 + lineIndex * 1.3 + seedPhase) * 0.006;
+    const baselineShift = (jitterY + waveY) * size * w;
+    return { alphaScale, baselineShift, flowDecay: 0.1 * w };
+  }
+
+  if (style === 'typewriter') {
+    const alphaScale = Math.max(0.4, Math.min(1, 1 - (1 - wave) * 0.32 * w - wordNoise * 0.1 * w));
+    return { alphaScale, baselineShift: 0, flowDecay: 0 };
+  }
+
+  if (style === 'stamp') {
+    const alphaScale = Math.max(0.45, Math.min(1, 1 - (1 - wave) * 0.26 * w));
+    return { alphaScale, baselineShift: 0, flowDecay: 0 };
+  }
+
+  return { alphaScale: 1, baselineShift: 0, flowDecay: 0 };
+}
+
+/**
  * Renders a text layer with typography layout, alignments, letter-spacing and ink styles.
  * Memorizes computed text line-wrapping layouts by (content, font, box, etc.) so moving
  * a layer avoids recomputing line wraps.
@@ -196,13 +235,24 @@ export function drawTextLayer(ctx, layer, scale = 1, { light = 'normal' } = {}) 
     }
   } else {
     let glyphIndex = 0;
+    let wordIndex = 0;
     const extraSpace = (canvasFontSize * (txt.letterSpacing || 0)) / 1000;
     const baseAlpha = drawCtx.globalAlpha;
 
-    for (const line of layout.lines) {
+    for (let lineIndex = 0; lineIndex < layout.lines.length; lineIndex++) {
+      const line = layout.lines[lineIndex];
       const lineY = startY + line.y * scale;
       for (const word of line.words) {
+        const mod = wordInkModulation(ink.style, {
+          seed: ink.seed,
+          lineIndex,
+          wordIndex,
+          size: canvasFontSize,
+          wear: ink.wear,
+        });
+        const wordLen = Math.max(4, word.text.length);
         let curX = startX + word.x * scale;
+        let charInWord = 0;
         for (const char of word.text) {
           const charW = drawCtx.measureText(char).width;
           if (ink.style === 'clean') {
@@ -214,19 +264,21 @@ export function drawTextLayer(ctx, layer, scale = 1, { light = 'normal' } = {}) 
               size: canvasFontSize,
               wear: ink.wear,
             });
+            const charFlow = mod.flowDecay > 0 ? 1 - (charInWord / wordLen) * mod.flowDecay : 1;
+            const effectiveAlpha = Math.max(0.15, Math.min(1, jitter.alpha * mod.alphaScale * charFlow));
 
             drawCtx.save();
             const gx = curX + jitter.dx;
-            const gy = lineY + jitter.dy;
+            const gy = lineY + mod.baselineShift + jitter.dy;
             drawCtx.translate(gx, gy);
             if (jitter.rotate) drawCtx.rotate(jitter.rotate);
             if (jitter.scale !== 1) drawCtx.scale(jitter.scale, jitter.scale);
-            drawCtx.globalAlpha = baseAlpha * jitter.alpha;
+            drawCtx.globalAlpha = baseAlpha * effectiveAlpha;
             drawCtx.fillText(char, 0, 0);
 
             if (jitter.ghost) {
               drawCtx.save();
-              drawCtx.globalAlpha = baseAlpha * jitter.ghost.alpha;
+              drawCtx.globalAlpha = baseAlpha * jitter.ghost.alpha * mod.alphaScale;
               drawCtx.fillText(char, jitter.ghost.dx, jitter.ghost.dy);
               drawCtx.restore();
             }
@@ -234,7 +286,9 @@ export function drawTextLayer(ctx, layer, scale = 1, { light = 'normal' } = {}) 
           }
           curX += charW + extraSpace;
           glyphIndex++;
+          charInWord++;
         }
+        wordIndex++;
       }
     }
   }

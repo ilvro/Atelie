@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cssFilter, applyAdjustPixels, blendChannel } from '../src/domain/handout-pixels.js';
+import { cssFilter, applyAdjustPixels, applyRemoveLightBg, blendChannel } from '../src/domain/handout-pixels.js';
 import { fitRect, clipGroups, visibleIn } from '../src/render/handout-render.js';
+import { createHandout, imageLayer, validateHandout } from '../src/domain/handouts.js';
 
 test('cssFilter produces empty string for defaults and proper CSS filter tokens with scale', () => {
   assert.equal(cssFilter({}), '');
@@ -163,4 +164,53 @@ test('empty photo boxes: nothing is drawn by default, the editor stage gets a di
   assert.ok(placeholder.calls.some(([name, text]) => name === 'fillText' && /Solte uma foto/.test(text)), 'hint text');
   const squares = placeholder.calls.filter(([name]) => name === 'fillRect');
   assert.equal(squares.length, 1, 'one soft fill, not a checkerboard of cells');
+});
+
+test('applyRemoveLightBg: white/light paper becomes transparent while dark and colored inks stay opaque', () => {
+  const pixels = new Uint8ClampedArray([
+    255, 255, 255, 255, // 0: pure white background -> alpha 0
+    244, 238, 224, 255, // 1: scanned cream paper -> alpha 0
+    205, 205, 205, 255, // 2: mid-light gray -> smooth partial alpha
+    15, 15, 15, 255,    // 3: black ink -> stays 255
+    210, 28, 28, 255,   // 4: red ink -> stays 255
+    35, 85, 200, 255,   // 5: blue ink -> stays 255
+    135, 88, 48, 255,   // 6: sepia ink -> stays 255
+    240, 120, 120, 255, // 7: light red/pink ink (high chroma) -> stays 255
+    10, 10, 10, 0,      // 8: already transparent -> stays 0
+  ]);
+
+  applyRemoveLightBg(pixels);
+
+  assert.equal(pixels[0 * 4 + 3], 0, 'pure white becomes fully transparent');
+  assert.equal(pixels[1 * 4 + 3], 0, 'light cream paper becomes fully transparent');
+  assert.ok(pixels[2 * 4 + 3] > 20 && pixels[2 * 4 + 3] < 235, `mid-light gray has smooth transition alpha (${pixels[2 * 4 + 3]})`);
+  assert.equal(pixels[3 * 4 + 3], 255, 'black ink stays opaque');
+  assert.equal(pixels[4 * 4 + 3], 255, 'red ink stays opaque');
+  assert.equal(pixels[5 * 4 + 3], 255, 'blue ink stays opaque');
+  assert.equal(pixels[6 * 4 + 3], 255, 'sepia ink stays opaque');
+  assert.equal(pixels[7 * 4 + 3], 255, 'light saturated red ink stays opaque');
+  assert.equal(pixels[8 * 4 + 3], 0, 'already transparent pixel stays transparent');
+
+  // Also works through applyAdjustPixels
+  const viaAdjust = new Uint8ClampedArray([250, 250, 250, 255, 20, 20, 20, 255]);
+  applyAdjustPixels(viaAdjust, { removeLightBg: true });
+  assert.equal(viaAdjust[3], 0);
+  assert.equal(viaAdjust[7], 255);
+});
+
+test('validateHandout accepts removeLightBg boolean, keeps backward compatibility when omitted, rejects non-boolean', () => {
+  const doc = createHandout();
+  const imgWithFlag = imageLayer({ image: { filter: { removeLightBg: true } } });
+  doc.layers.push(imgWithFlag);
+  assert.doesNotThrow(() => validateHandout(doc));
+
+  // Old handout without removeLightBg property in filter
+  const legacy = structuredClone(doc);
+  delete legacy.layers[1].image.filter.removeLightBg;
+  assert.doesNotThrow(() => validateHandout(legacy));
+
+  // Invalid type rejected
+  const invalid = structuredClone(doc);
+  invalid.layers[1].image.filter.removeLightBg = 'yes';
+  assert.throws(() => validateHandout(invalid), /removeLightBg/);
 });

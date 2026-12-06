@@ -50,6 +50,9 @@ test('trocar a receita substitui a anterior e silhueta sozinha troca só o corte
 test('receita com desgaste de texto o aplica e o aviso de opção inválida lista valores', () => {
   const h = acabar(base(), { envelhecimento: 'molhado' }).handout;
   assert.ok(h.layers.find(l => l.kind === 'text').text.ink.wear >= 0.7);
+  const p = acabar(base(), { envelhecimento: 'pergaminho-secular' }).handout;
+  assert.ok(p.layers.find(l => l.kind === 'text').text.ink.wear >= 0.25);
+  assert.equal(p.layers.at(-1).effect?.type, 'cut');
   assert.throws(() => acabar(base(), { silhueta: 'x' }), /rasgado-topo/);
   assert.throws(() => acabar(base(), { idade: 'velho' }), /novo, usado, antigo/);
 });

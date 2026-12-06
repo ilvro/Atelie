@@ -60,6 +60,42 @@ function buildCurveLookup(points) {
 }
 
 /**
+ * "Tinta no papel": turns light/neutral paper backgrounds into smooth transparency
+ * while preserving dark linework and colored inks (red, blue, sepia, etc.).
+ * Luminance above 235 (with low saturation) becomes alpha 0; smooth transition between 175 and 235.
+ * Mutates and returns RGBA byte data.
+ */
+export function applyRemoveLightBg(data) {
+  const len = data.length;
+  for (let i = 0; i < len; i += 4) {
+    const a = data[i + 3];
+    if (a === 0) continue;
+
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+    const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    const chroma = maxC - minC;
+
+    // Saturated inks (red, blue, sepia, highlighter) stay opaque; near-white/cream paper fades out
+    const satProtect = chroma > 26 ? (chroma - 26) * 0.75 : 0;
+    const effLum = lum - satProtect;
+
+    if (effLum >= 235) {
+      data[i + 3] = 0;
+    } else if (effLum > 175) {
+      const t = (235 - effLum) / 60;
+      const smooth = t * t * (3 - 2 * t);
+      data[i + 3] = Math.round(a * smooth);
+    }
+  }
+  return data;
+}
+
+/**
  * The same filter applied to RGBA bytes, for browsers without ctx.filter and for Node. Mutates and returns data.
  */
 export function applyAdjustPixels(data, adjust = {}) {
@@ -72,6 +108,7 @@ export function applyAdjustPixels(data, adjust = {}) {
     hue = 0,
     invert = false,
     curve = null,
+    removeLightBg = false,
   } = adjust;
 
   const hasCurve = Array.isArray(curve) && curve.length >= 2;
@@ -169,6 +206,10 @@ export function applyAdjustPixels(data, adjust = {}) {
     data[i] = Math.round(Math.max(0, Math.min(255, r)));
     data[i + 1] = Math.round(Math.max(0, Math.min(255, g)));
     data[i + 2] = Math.round(Math.max(0, Math.min(255, b)));
+  }
+
+  if (removeLightBg) {
+    applyRemoveLightBg(data);
   }
 
   return data;
