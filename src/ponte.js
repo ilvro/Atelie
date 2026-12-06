@@ -312,10 +312,14 @@ const esquemaCampos = { type: 'object', additionalProperties: { type: 'string' }
 
 export function ferramentasDoAtelie(ctx) {
   const exigir = (cond, msg) => { if (!cond) throw new Error(msg); };
+  /** O documento na lixeira com esse id (`{ name, deletedAt }`), ou null; sem `ctx.naLixeira`, sempre null. */
+  const naLixeira = async (id) => { try { return (await ctx.naLixeira?.(String(id ?? ''))) ?? null; } catch { return null; } };
   const achar = async (id) => {
     const h = await ctx.lerDocumento(String(id ?? ''));
-    if (!h) throw new Error(`Não há documento com id "${id}". Use atelie_documentos_listar.`);
-    return h;
+    if (h) return h;
+    const lixo = await naLixeira(id);
+    if (lixo) throw new Error(`O documento "${lixo.name}" (${id}) foi removido e está na lixeira do Ateliê. Use atelie_documentos_listar para os documentos atuais.`);
+    throw new Error(`Não há documento com id "${id}". Use atelie_documentos_listar.`);
   };
   const lerEArquivar = async (id, textoDeFalha) => {
     await ctx.arquivar();
@@ -1320,6 +1324,11 @@ export function ferramentasDoAtelie(ctx) {
       },
       async executar(args) {
         exigir(typeof ctx.removerDocumento === 'function', 'O Ateliê não consegue remover documentos nesta ponte.');
+        // Repetir a remoção (p.ex. depois de um prazo estourado) não é erro: o documento já está na lixeira.
+        if (!(await ctx.lerDocumento(String(args.id ?? '')))) {
+          const lixo = await naLixeira(args.id);
+          if (lixo) return [json({ removido: true, id: String(args.id), nome: lixo.name, jaEstavaNaLixeira: true })];
+        }
         const atual = await achar(args.id);
         await ctx.removerDocumento(atual.id);
         ctx.criados?.esquecer?.(atual.id);
@@ -1425,6 +1434,7 @@ export async function iniciarPonte(adaptador) {
     arquivar: () => editor.archive(),
     listarDocumentos: () => api.handouts.list(),
     lerDocumento: async id => { try { return await api.handouts.read(id); } catch { return null; } },
+    naLixeira: async id => { const l = await api.trash.list(); return (Array.isArray(l) ? l : l?.items ?? []).find(d => d.id === id) ?? null; },
     guardarImagem: async (bytes, tipo) => {
       const ext = tipo === 'image/jpeg' ? 'jpg' : tipo.split('/')[1];
       return api.uploads.send(new File([bytes], `imagem-do-assistente.${ext}`, { type: tipo }));

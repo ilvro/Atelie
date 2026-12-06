@@ -632,6 +632,20 @@ test('documento_remover: apaga o documento, limpa registro de criados e sincroni
   await assert.rejects(chamar('atelie_documento_remover', { id: criado.id }), /atelie_documentos_listar/);
 });
 
+test('documento_remover: repetir com o documento na lixeira não é erro; as outras ferramentas dizem que está na lixeira', async () => {
+  const { chamar, ctx, log } = criarContexto();
+  const lixeira = new Map();
+  ctx.naLixeira = async id => lixeira.get(id) ?? null;
+  const removerAntes = ctx.removerDocumento;
+  ctx.removerDocumento = async id => { lixeira.set(id, { id, name: 'Rascunho', deletedAt: '2026-12-02T00:00:00Z' }); await removerAntes(id); };
+  const criado = await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Rascunho' });
+  await chamar('atelie_documento_remover', { id: criado.id });
+  assert.deepEqual(await chamar('atelie_documento_remover', { id: criado.id }), { removido: true, id: criado.id, nome: 'Rascunho', jaEstavaNaLixeira: true });
+  assert.deepEqual(log.removidos, [criado.id]);
+  await assert.rejects(chamar('atelie_documento_ler', { id: criado.id }), /"Rascunho".*está na lixeira/);
+  await assert.rejects(chamar('atelie_documento_remover', { id: 'nunca-existiu' }), /Não há documento com id "nunca-existiu"/);
+});
+
 test('documento_remover: informa quando a pista pertence a outro app (ref desvinculada)', async () => {
   const { chamar } = criarContexto({ pistaRemovida: { removida: false, refDesvinculada: true, entidadeId: 'e-mesa', motivo: 'entidade criada por mesa' } });
   const criado = await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Anexo' });
