@@ -64,10 +64,24 @@ const giro = g => arred(((g % 360) + 360) % 360);
 const ehAnotacao = l => l.meta?.anotacao === true;
 const semAnotacoes = doc => ({ ...doc, layers: (doc.layers || []).filter(l => !ehAnotacao(l)) });
 
+/** Nomes que o assistente costuma tentar, levados à mão mais próxima (a pena e o nanquim escrevem como a caneta preta). */
+export const APELIDOS_DE_MAO = Object.freeze({
+  caneta: 'caneta-azul', esferografica: 'caneta-azul', 'caneta-esferografica': 'caneta-azul', azul: 'caneta-azul',
+  pena: 'caneta-preta', 'bico-de-pena': 'caneta-preta', 'caneta-de-pena': 'caneta-preta', tinteiro: 'caneta-preta', 'caneta-tinteiro': 'caneta-preta',
+  nanquim: 'caneta-preta', tinta: 'caneta-preta', preta: 'caneta-preta', vermelha: 'caneta-vermelha',
+  grafite: 'lapis', 'lapis-de-cor': 'lapis', canetinha: 'marcador', 'pincel-atomico': 'marcador', 'marca-texto': 'marcador', giz: 'giz-de-cera', crayon: 'giz-de-cera',
+});
+
+/** O nome canônico da mão (aceita acento, espaços e `APELIDOS_DE_MAO`), ou lança listando as mãos. */
+export function nomeDaMao(mao = 'caneta-azul') {
+  const chave = norm(mao).replace(/[\s_]+/g, '-');
+  const nome = Object.hasOwn(MAOS, chave) ? chave : APELIDOS_DE_MAO[chave];
+  if (!nome) throw new Error(`Mão "${mao}" não existe. Use ${lista(Object.keys(MAOS))}.`);
+  return nome;
+}
+
 function maoDe(mao = 'caneta-azul') {
-  const m = MAOS[norm(mao).replace(/\s+/g, '-')];
-  if (!m) throw new Error(`Mão "${mao}" não existe. Use ${lista(Object.keys(MAOS))}.`);
-  return m;
+  return MAOS[nomeDaMao(mao)];
 }
 
 function corDe(cor, padrao) {
@@ -290,8 +304,8 @@ export function anotar(handout, anotacoes, { semente = 1, medir = medidaAproxima
       const texto = String(pedido.texto ?? '').replace(/\r/g, '').trim();
       if (!texto) throw new Error('"texto" é obrigatório (ex.: "ELE MENTE").');
       if (texto.length > 400) throw new Error('"texto" passa de 400 caracteres; anotação é curta.');
-      const nomeDaMao = norm(pedido.mao ?? 'caneta-azul').replace(/\s+/g, '-');
-      const mao = maoDe(nomeDaMao);
+      const nomeDeMao = nomeDaMao(pedido.mao ?? 'caneta-azul');
+      const mao = maoDe(nomeDeMao);
       const pessoa = String(pedido.pessoa ?? nomeDaMao).trim() || nomeDaMao;
       const chave = fonteDaPessoa(doc, pessoas, pessoa, mao, rand);
       const fonte = FONTES[chave];
@@ -334,7 +348,7 @@ export function anotar(handout, anotacoes, { semente = 1, medir = medidaAproxima
       }
       caixa = dentroDaPagina(caixa, inclinacao, page);
 
-      const meta = { anotacao: true, mao: nomeDaMao, pessoa };
+      const meta = { anotacao: true, mao: nomeDeMao, pessoa };
       const camadas = [textLayer({
         name: `Anotação: ${texto.replace(/\s+/g, ' ').slice(0, 30)}`, ...caixa, rotation: giro(inclinacao), opacity: mao.opacidade, blend: 'multiply',
         text: {

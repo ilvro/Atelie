@@ -12,7 +12,7 @@ import { HANDOUT_LIMITS, createHandout, imageLayer, shapeLayer, textLayer } from
 import { normalizeStroke } from '../brush.js';
 import { mulberry32 } from '../noise.js';
 import { makeMark } from '../text-marks.js';
-import { MAOS, tracoDeSeta } from './anotacoes.js';
+import { MAOS, nomeDaMao, tracoDeSeta } from './anotacoes.js';
 import { CORES, FIXACOES, FORMAS_DE_CARIMBO, MOLDURAS, acharElemento, corDe } from './elementos.js';
 import { papeisDaCasa } from './aplicar.js';
 import { medidaAproximada } from './texto-na-pagina.js';
@@ -1172,9 +1172,8 @@ function aplicarItensESetas(p, spec, pagina) {
     if (!s || typeof s !== 'object' || Array.isArray(s)) throw new Error(`setas[${idx}] deve ser um objeto { de, para, cor?, mao? }.`);
     const caixaDe = resolverCaixa(s.de, 'de', idx);
     const caixaPara = resolverCaixa(s.para, 'para', idx);
-    const nomeMao = norm(s.mao ?? 'caneta-vermelha');
-    const mao = MAOS[nomeMao];
-    if (!mao) throw new Error(`setas[${idx}].mao "${s.mao}" não existe. Use: ${Object.keys(MAOS).join(', ')}.`);
+    let mao;
+    try { mao = MAOS[nomeDaMao(s.mao ?? 'caneta-vermelha')]; } catch { throw new Error(`setas[${idx}].mao "${s.mao}" não existe. Use: ${Object.keys(MAOS).join(', ')}.`); }
     const cor = s.cor ? corDe(s.cor) : mao.cor;
     const espessura = Math.max(2, Math.round(s.espessura ?? menor * mao.traco));
     const pts = tracoDeSeta(caixaDe, caixaPara, { espessura, rand });

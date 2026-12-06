@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { anotar, anotacoesDoDocumento, tracoDeSeta, MAOS, ONDES_DE_ANOTACAO } from '../src/domain/acabamento/anotacoes.js';
+import { anotar, anotacoesDoDocumento, nomeDaMao, tracoDeSeta, MAOS, ONDES_DE_ANOTACAO } from '../src/domain/acabamento/anotacoes.js';
 import { caixaDoTrecho } from '../src/domain/acabamento/texto-na-pagina.js';
 import { acabar } from '../src/domain/acabamento/aplicar.js';
 import { denormalizeStroke } from '../src/domain/brush.js';
@@ -144,4 +144,15 @@ test('tracoDeSeta: liga as duas caixas; caixas encostadas não têm seta', () =>
   assert.ok(corrida.at(-1)[0] >= ate.x + ate.width && corrida.at(-1)[0] <= ate.x + ate.width + 20, 'acaba logo à direita do trecho');
   assert.equal(pts.slice(pts.indexOf(null) + 1).length, 3, 'a ponta em V');
   assert.equal(tracoDeSeta(de, { x: 1010, y: 410, width: 20, height: 20 }, { espessura: 4 }), null);
+});
+
+test('mãos: aceita acento, espaços e apelidos ("pena" escreve como caneta preta); o resto lista as mãos', () => {
+  assert.equal(nomeDaMao('Lápis'), 'lapis');
+  assert.equal(nomeDaMao('giz de cera'), 'giz-de-cera');
+  assert.equal(nomeDaMao('pena'), 'caneta-preta');
+  assert.equal(nomeDaMao('bico de pena'), 'caneta-preta');
+  for (const apelido of ['caneta', 'nanquim', 'canetinha', 'giz']) assert.ok(Object.hasOwn(MAOS, nomeDaMao(apelido)), apelido);
+  assert.throws(() => nomeDaMao('pincel'), /Mão "pincel" não existe\. Use "caneta-azul"/);
+  const { handout } = anotar(relatorio(), [{ texto: 'falso!', mao: 'pena' }]);
+  assert.equal(anotacoesDoDocumento(handout)[0].mao, 'caneta-preta');
 });

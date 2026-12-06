@@ -267,7 +267,7 @@ const esquemaAcabamentoCurto = {
 };
 
 const esquemaAnotacoesCurto = {
-  type: 'array', maxItems: MAXIMO_DE_ANOTACOES, items: { type: 'object' },
+  type: 'array', maxItems: MAXIMO_DE_ANOTACOES, items: { type: 'object', properties: { mao: { type: 'string', enum: Object.keys(MAOS) } } },
   description: 'Anotações à mão [{ texto, onde?, mao?, pessoa?, seta? }] (guia).',
 };
 
