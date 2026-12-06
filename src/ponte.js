@@ -5,15 +5,16 @@
 import { json, imagem } from '../vendor/mesa-core/ponte.js';
 import { acabar, ENVELHECIMENTOS, SILHUETAS, IDADES } from './domain/acabamento/aplicar.js';
 import { acrescentarCamadas, listarElementos, MAXIMO_DE_ELEMENTOS, CORES, FIXACOES, FORMAS_DE_CARIMBO, MANCHAS, MOLDURAS, TIPOS_DE_PEDIDO } from './domain/acabamento/elementos.js';
-import { compor, ALINHAMENTOS, FORMATOS, FONTES, MAXIMO_DE_BLOCOS, SEPARADORES, TIPOS_DE_BLOCO } from './domain/acabamento/compor.js';
+import { compor, ALINHAMENTOS, FORMATOS, FONTES, MAXIMO_DE_BLOCOS, MOLDURAS_DE_PAGINA, SEPARADORES, TIPOS_DE_BLOCO, TIPOS_DE_ITEM } from './domain/acabamento/compor.js';
 import { TAMANHOS } from './domain/acabamento/posicionar.js';
 import { marcarTrechos, TIPOS_DE_MARCA } from './domain/acabamento/marcas.js';
 import { anotacoesDoDocumento, anotar, MAOS, MAXIMO_DE_ANOTACOES, TAMANHOS_DE_LETRA } from './domain/acabamento/anotacoes.js';
+import { sanitizarSvg, estilizarSvgComoTinta, tracosParaCamadas, inserirCamadaDeImagem, ESTILOS_SVG, TIPOS_DE_TRACO, PONTAS_DE_TRACO, LUZES_DE_TRACO, MAXIMO_DE_TRACOS } from './domain/acabamento/desenho.js';
 import { montarDocumentoDeTela, acharAparelho, telasDoDocumento, validarTela, resumoDoEsquema, EFEITOS_DE_TELA, FUNDO_MESA } from './domain/telas/editar.js';
 import { TELA_TIPOS, TELA_PELES, TELA_TEMAS } from './domain/telas/esquema.js';
 import { textoDoCampo, telaComCampo, campoDeImagem, chaveDoCampo } from './domain/telas/campos.js';
 import { erroLegivel } from './domain/telas/editar.js';
-import { addLayer, BLEND_MODES, fillFields, inheritedTextStyle, insertionIndex, isPaperLayer, moveLayer, removeLayer, textLayer, updateLayer, validateHandout } from './domain/handouts.js';
+import { addLayer, BLEND_MODES, createHandout, fillFields, HANDOUT_LIMITS, inheritedTextStyle, insertionIndex, isPaperLayer, moveLayer, newLayerId, removeLayer, textLayer, updateLayer, validateHandout } from './domain/handouts.js';
 
 export const MODOS_DE_BLEND = BLEND_MODES.map(([id]) => id);
 
@@ -260,32 +261,48 @@ const esquemaAnotacoes = {
   },
 };
 
+const esquemaAcabamentoCurto = {
+  type: 'object',
+  description: 'Papel, idade, envelhecimento, intensidade, silhueta (como em acabar).',
+};
+
+const esquemaAnotacoesCurto = {
+  type: 'array', maxItems: MAXIMO_DE_ANOTACOES, items: { type: 'object' },
+  description: 'Anotações à mão [{ texto, onde?, mao?, pessoa?, seta? }] (guia).',
+};
+
 const esquemaBloco = {
-  type: 'object', required: ['tipo'], additionalProperties: false,
-  description: 'Um bloco da folha; cada tipo usa só alguns campos (veja o guia).',
+  type: 'object', required: ['tipo'], additionalProperties: true,
+  description: 'Bloco da folha; campos por tipo no guia ferramentas-atelie.',
   properties: {
     tipo: { type: 'string', enum: TIPOS_DE_BLOCO },
-    texto: { type: 'string', description: 'timbre, titulo, paragrafos, separador, rodape-codigo.' },
-    textos: { type: 'array', items: { type: 'string' }, description: 'paragrafos: um item por parágrafo.' },
-    subtitulo: { type: 'string', description: 'timbre: endereço, lema…' },
-    emblema: { type: 'string', description: 'timbre: id de um elemento (atelie_elementos_listar).' },
-    pares: { type: 'array', items: { type: 'object', properties: { rotulo: { type: 'string' }, valor: { type: 'string' } } }, description: 'formulario: [{ rotulo, valor }].' },
-    colunas: { anyOf: [{ type: 'integer', enum: [1, 2] }, { type: 'array', items: { type: 'object', properties: { titulo: { type: 'string' }, largura: { type: 'number' }, alinhar: { type: 'string' } } } }], description: 'formulario: 1 ou 2; tabela: [{ titulo, largura?, alinhar? }].' },
-    linhas: { type: 'array', items: { type: 'array', items: { type: 'string' } }, description: 'tabela: uma lista de células por linha.' },
-    total: { type: 'string', description: 'tabela: linha de total abaixo.' },
-    nome: { type: 'string', description: 'assinatura: nome do signatário.' },
-    cargo: { type: 'string' }, data: { type: 'string' },
-    assinado: { type: 'string', description: 'assinatura: como assina (padrão: o nome).' },
-    imagem: { type: 'string', description: 'foto, ilustracao: id de atelie_elementos_listar.' },
-    legenda: { type: 'string', description: 'foto, ilustracao: legenda à mão (vira campo).' },
-    largura: { type: 'string', enum: ['pequeno', 'medio', 'grande', 'total'] },
-    estilo: { type: 'string', enum: SEPARADORES, description: 'separador.' },
-    codigo: { type: 'string', description: 'rodape-codigo: texto em código de barras.' },
-    campo: { type: 'string', description: 'paragrafos: rótulo do campo (padrão Texto).' },
-    fonte: { type: 'string', enum: Object.keys(FONTES), description: 'Letra do bloco (padrão: a do documento).' },
-    tamanho: { type: 'string', enum: ['pequeno', 'medio', 'grande'] },
-    alinhamento: { type: 'string', enum: ALINHAMENTOS },
-    cor: { type: 'string', description: '#rrggbb.' },
+    texto: { type: 'string' },
+    fonte: { type: 'string' },
+    cor: { type: 'string' },
+  },
+};
+
+const esquemaItemLivre = {
+  type: 'object', required: ['tipo', 'x', 'y', 'largura'], additionalProperties: true,
+  description: 'Item de colagem em fração 0..1 da página (guia ferramentas-atelie).',
+  properties: {
+    id: { type: 'string' },
+    tipo: { type: 'string', enum: TIPOS_DE_ITEM },
+    x: { type: 'number' },
+    y: { type: 'number' },
+    largura: { type: 'number' },
+    altura: { type: 'number' },
+    rotacao: { type: 'number' },
+  },
+};
+
+const esquemaSetaLivre = {
+  type: 'object', required: ['de', 'para'], additionalProperties: false,
+  properties: {
+    de: { anyOf: [{ type: 'integer' }, { type: 'string' }] },
+    para: { anyOf: [{ type: 'integer' }, { type: 'string' }] },
+    cor: { type: 'string' },
+    mao: { type: 'string' },
   },
 };
 
@@ -432,22 +449,30 @@ export function ferramentasDoAtelie(ctx) {
     },
     {
       nome: 'atelie_documento_compor',
-      descricao: 'Monta um documento do zero, sem modelo, com blocos empilhados (timbre, título, parágrafos, formulário, tabela, assinatura, foto, separador, rodapé com código, ilustração). A folha cresce ou a letra encolhe para caber. Aceita acabamento, anotações e texto UV. Use quando nenhum modelo serve. Detalhes: plataforma_guia ferramentas-atelie.',
+      descricao: 'Monta documento do zero com blocos, página dupla (esquerda/direita) ou colagem livre (itens + setas). Suporta moldura, marca-d\'água, texto rico inline, acabamento, anotações e texto UV. Detalhes: plataforma_guia ferramentas-atelie.',
+      anotacoes: { destrutiva: false },
       esquema: {
-        type: 'object', required: ['nome', 'blocos'], additionalProperties: false,
+        type: 'object', required: ['nome'], additionalProperties: false,
         properties: {
           nome: { type: 'string', description: 'Nome do documento.' },
-          formato: { type: 'string', enum: Object.keys(FORMATOS), description: 'Tamanho da folha (padrão A4).' },
-          papel: { type: 'string', description: 'Papel da casa: "oficio-creme", "kraft", "papel-maquina"… (padrão: o do formato).' },
+          formato: { type: 'string', enum: Object.keys(FORMATOS), description: 'Tamanho da folha (padrão A4 ou pagina-dupla).' },
+          papel: { type: 'string', description: 'Papel da casa: "oficio-creme", "kraft", "caderno"…' },
           idade: { type: 'string', enum: IDADES, description: 'Idade do papel (padrão usado).' },
           fonte: { type: 'string', enum: Object.keys(FONTES), description: 'Letra padrão dos blocos (padrão maquina).' },
           tinta: { type: 'string', description: 'Cor do texto, #rrggbb (padrão quase preto).' },
+          moldura: { type: 'string', description: 'Moldura de página (vitoriana, medieval, diploma, art-deco, fio-duplo…).' },
+          marcaDagua: { anyOf: [{ type: 'string' }, { type: 'object' }], description: 'Texto, id de elemento ou { texto?, elemento?, opacidade?, rotacao? }.' },
           blocos: { type: 'array', minItems: 1, maxItems: MAXIMO_DE_BLOCOS, items: esquemaBloco },
+          esquerda: { type: 'array', maxItems: MAXIMO_DE_BLOCOS, items: { type: 'object' }, description: 'pagina-dupla: blocos da página esquerda.' },
+          direita: { type: 'array', maxItems: MAXIMO_DE_BLOCOS, items: { type: 'object' }, description: 'pagina-dupla: blocos da página direita.' },
+          capa: { type: 'boolean', description: 'pagina-dupla: borda fina de capa externa.' },
+          itens: { type: 'array', maxItems: MAXIMO_DE_BLOCOS, items: esquemaItemLivre, description: 'Modo livre/colagem: itens em coordenadas 0..1.' },
+          setas: { type: 'array', maxItems: MAXIMO_DE_BLOCOS, items: esquemaSetaLivre, description: 'Setas à mão ligando itens do modo livre.' },
           categoria: { type: 'string' },
           tags: { type: 'array', items: { type: 'string' } },
           textoUV: { type: 'string', description: 'Visível só sob a luz UV.' },
-          acabamento: esquemaAcabamento,
-          anotacoes: esquemaAnotacoes,
+          acabamento: esquemaAcabamentoCurto,
+          anotacoes: esquemaAnotacoesCurto,
           ver: esquemaVer,
         },
       },
@@ -472,6 +497,139 @@ export function ferramentasDoAtelie(ctx) {
         const salvo = await lerEArquivar(doc.id, 'Não consegui arquivar o documento (veja o aviso no Ateliê). Ele ficou aberto numa aba, sem arquivar.');
         const pista = await pistaDe(salvo);
         return comVista(json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, ...resumo, ignorados, ...(acabamento ? { acabamento } : {}), ...(anotadas ? { anotadas } : {}), pista }), args.ver, salvo);
+      },
+    },
+    {
+      nome: 'atelie_documento_verso',
+      descricao: 'Cria ou substitui o verso de um documento existente e vincula frente e verso. Aceita modelo (com campos), blocos/itens (via compor) ou verso no papel da frente só com acabamento, anotações e texto UV. Detalhes: plataforma_guia ferramentas-atelie.',
+      anotacoes: { destrutiva: false },
+      esquema: {
+        type: 'object', required: ['id'], additionalProperties: false,
+        properties: {
+          id: { type: 'string', description: 'Id do documento da frente (de atelie_documentos_listar).' },
+          nome: { type: 'string', description: 'Nome do verso (padrão: "<nome> (verso)").' },
+          modelo: { type: 'string', description: 'Id/nome de modelo para o verso (de atelie_modelos_listar).' },
+          campos: esquemaCampos,
+          variar: { type: 'boolean', description: 'Com modelo: varia manchas e ângulos (padrão verdadeiro).' },
+          formato: { type: 'string', enum: Object.keys(FORMATOS), description: 'Com compor: tamanho da folha.' },
+          papel: { type: 'string', description: 'Papel da casa para o verso.' },
+          idade: { type: 'string', enum: IDADES },
+          fonte: { type: 'string', enum: Object.keys(FONTES) },
+          tinta: { type: 'string', description: '#rrggbb.' },
+          moldura: { type: 'string', description: 'Moldura de página (vitoriana, medieval, diploma…).' },
+          marcaDagua: { anyOf: [{ type: 'string' }, { type: 'object' }], description: 'Marca-d\'água no verso.' },
+          blocos: { type: 'array', maxItems: MAXIMO_DE_BLOCOS, items: { type: 'object' }, description: 'Blocos do verso (mesmo formato de atelie_documento_compor).' },
+          esquerda: { type: 'array', maxItems: MAXIMO_DE_BLOCOS, items: { type: 'object' }, description: 'pagina-dupla: blocos da página esquerda.' },
+          direita: { type: 'array', maxItems: MAXIMO_DE_BLOCOS, items: { type: 'object' }, description: 'pagina-dupla: blocos da página direita.' },
+          capa: { type: 'boolean' },
+          itens: { type: 'array', maxItems: MAXIMO_DE_BLOCOS, items: esquemaItemLivre, description: 'Itens livres em coordenadas 0..1.' },
+          setas: { type: 'array', maxItems: MAXIMO_DE_BLOCOS, items: esquemaSetaLivre, description: 'Setas ligando itens livres.' },
+          textoUV: { type: 'string', description: 'Visível só sob a luz UV no verso.' },
+          acabamento: esquemaAcabamentoCurto,
+          anotacoes: esquemaAnotacoesCurto,
+          ver: esquemaVer,
+        },
+      },
+      async executar(args) {
+        validarPedido(args);
+        const frente = await achar(args.id);
+        const versoAnteriorId = frente.back?.handoutId ?? null;
+        const temModelo = typeof args.modelo === 'string' && args.modelo.trim().length > 0;
+        const temComposicao = (Array.isArray(args.blocos) && args.blocos.length > 0)
+          || (Array.isArray(args.esquerda) && args.esquerda.length > 0)
+          || (Array.isArray(args.direita) && args.direita.length > 0)
+          || (Array.isArray(args.itens) && args.itens.length > 0);
+        exigir(!(temModelo && temComposicao), 'Passe "modelo" OU "blocos"/"esquerda"/"direita"/"itens" para o verso, não ambos.');
+
+        const nomeVerso = (typeof args.nome === 'string' && args.nome.trim() ? args.nome.trim() : `${frente.name} (verso)`).slice(0, HANDOUT_LIMITS.name);
+        let handout;
+        let ignorados = [];
+        let resumoCompor = null;
+        let abriuViaInstanciar = false;
+
+        if (temModelo) {
+          const modelos = await ctx.modelos();
+          const modelo = modelos.find(m => m.id === args.modelo) ?? modelos.find(m => mesmo(m.name, args.modelo));
+          if (!modelo) throw new Error(`Não há modelo "${args.modelo}". Use atelie_modelos_listar para ver os ids.`);
+          const doc = await ctx.instanciar(modelo.id, { variar: args.variar !== false, abrir: false });
+          abriuViaInstanciar = true;
+          ({ handout, ignorados } = aplicarPedido(doc, { nome: nomeVerso, campos: args.campos, textoUV: args.textoUV }));
+        } else if (temComposicao) {
+          const r = compor(
+            {
+              nome: nomeVerso, formato: args.formato, papel: args.papel, idade: args.idade,
+              fonte: args.fonte, tinta: args.tinta, moldura: args.moldura, marcaDagua: args.marcaDagua,
+              blocos: args.blocos, esquerda: args.esquerda, direita: args.direita, capa: args.capa,
+              itens: args.itens, setas: args.setas,
+            },
+            { catalogo: (await ctx.catalogo?.()) ?? null, ...(ctx.medir ? { medir: ctx.medir } : {}) },
+          );
+          resumoCompor = r.resumo;
+          ({ handout, ignorados } = aplicarPedido(r.handout, { textoUV: args.textoUV }));
+        } else {
+          // Verso em branco com o papel e tamanho da frente (ideal para verso só com anotações, UV ou acabamento).
+          const base = createHandout({ name: nomeVerso });
+          base.page = structuredClone(frente.page);
+          const papeisFrente = (frente.layers || []).filter(isPaperLayer).map(l => ({ ...structuredClone(l), id: newLayerId() }));
+          base.layers = papeisFrente.length
+            ? papeisFrente
+            : base.layers.map(l => ({ ...l, width: base.page.width, height: base.page.height }));
+          ({ handout, ignorados } = aplicarPedido(base, { textoUV: args.textoUV }));
+        }
+
+        let acabamento;
+        if (args.acabamento !== undefined) {
+          const r = await acabarDocumento(handout, args.acabamento);
+          handout = r.handout;
+          acabamento = { mudancas: r.mudancas, ignorados: r.ignorados };
+        }
+        let anotadas;
+        if (args.anotacoes !== undefined) ({ handout, anotadas } = anotarDocumento(handout, args.anotacoes));
+
+        handout.back = { handoutId: frente.id };
+        const invalido = (() => { try { validateHandout(handout); return null; } catch (e) { return e; } })();
+        if (invalido) throw new Error(`O verso ficou inválido (${invalido.message}). Revise os parâmetros e tente de novo.`);
+
+        let frenteSalva;
+        let versoSalvo;
+        if (typeof ctx.definirVerso === 'function') {
+          ({ frente: frenteSalva, verso: versoSalvo } = await ctx.definirVerso(frente.id, handout));
+        } else {
+          exigir(typeof ctx.novoDocumento === 'function', 'O Ateliê não consegue criar o verso nesta ponte.');
+          if (!abriuViaInstanciar) await ctx.novoDocumento(handout);
+          ctx.aplicar(handout);
+          versoSalvo = await lerEArquivar(handout.id, 'Não consegui arquivar o verso.');
+          if (versoAnteriorId && versoAnteriorId !== versoSalvo.id) {
+            const antigo = await ctx.lerDocumento(versoAnteriorId);
+            if (antigo && antigo.back?.handoutId === frente.id) {
+              await ctx.abrir(antigo.id);
+              const abertoAntigo = ctx.documentoAberto();
+              if (abertoAntigo?.id === antigo.id) {
+                ctx.aplicar({ ...abertoAntigo, back: null });
+                await ctx.arquivar();
+              }
+            }
+          }
+          await ctx.abrir(frente.id);
+          const frenteAberta = ctx.documentoAberto();
+          if (!frenteAberta || frenteAberta.id !== frente.id) throw new Error('Não consegui abrir a frente para vincular o verso.');
+          ctx.aplicar({ ...frenteAberta, back: { handoutId: versoSalvo.id } });
+          frenteSalva = await lerEArquivar(frente.id, 'Não consegui arquivar o vínculo do verso na frente.');
+        }
+
+        ctx.criados.marcar(versoSalvo.id);
+        return comVista(json({
+          id: frenteSalva.id,
+          versoId: versoSalvo.id,
+          nome: versoSalvo.name,
+          revisao: versoSalvo.revision,
+          revisaoFrente: frenteSalva.revision,
+          substituido: Boolean(versoAnteriorId),
+          ...(resumoCompor ? { formato: resumoCompor.formato, pagina: resumoCompor.pagina, campos: resumoCompor.campos } : {}),
+          ...(ignorados.length ? { ignorados } : {}),
+          ...(acabamento ? { acabamento } : {}),
+          ...(anotadas ? { anotadas } : {}),
+        }), args.ver, versoSalvo);
       },
     },
     {
@@ -876,38 +1034,227 @@ export function ferramentasDoAtelie(ctx) {
       },
     },
     {
-      nome: 'atelie_imagem_receber',
-      descricao: 'Interna: usada por atelie_imagem_definir.',
+      nome: 'atelie_desenho_acrescentar',
+      descricao: 'Desenha no documento via SVG sanitizado (estilo tinta/lápis/carvão/sépia/gravura) ou traços de pincel (setas, círculos, X, contagem, rotas, livre). Detalhes: plataforma_guia ferramentas-atelie.',
+      anotacoes: { destrutiva: false },
       esquema: {
-        type: 'object', required: ['id', 'campo', 'imagem', 'tipo'], additionalProperties: false,
+        type: 'object', required: ['id', 'tipo'], additionalProperties: false,
+        properties: {
+          id: { type: 'string', description: 'De atelie_documentos_listar.' },
+          tipo: { type: 'string', enum: ['svg', 'tracos'], description: 'svg (diagrama/ilustração) ou tracos (pincel).' },
+          svg: { type: 'string', description: 'tipo svg: código <svg ...>...</svg> autocontido.' },
+          estilo: { type: 'string', enum: Object.keys(ESTILOS_SVG), description: 'tipo svg: tinta (padrão), sepia, lapis, carvao, vermelho, limpo.' },
+          tremor: { type: 'boolean', description: 'tipo svg: tremor sutil de bico de pena à mão.' },
+          cor: { type: 'string', description: 'Cor da tinta (nome ou #rrggbb).' },
+          tracos: {
+            type: 'array', minItems: 1, maxItems: MAXIMO_DE_TRACOS,
+            description: `tipo tracos: lista de traços (${TIPOS_DE_TRACO.join(', ')}).`,
+            items: {
+              type: 'object', required: ['tipo'], additionalProperties: true,
+              properties: {
+                tipo: { type: 'string', enum: TIPOS_DE_TRACO },
+                ponta: { type: 'string', enum: PONTAS_DE_TRACO },
+                cor: { type: 'string' },
+                luz: { type: 'string', enum: LUZES_DE_TRACO },
+              },
+            },
+          },
+          campo: { type: 'string', description: 'tipo svg: substitui campo de imagem.' },
+          layerId: { type: 'string', description: 'tipo svg: substitui camada de imagem.' },
+          onde: { type: 'string', description: 'canto-*, centro, livre, perto:<trecho>.' },
+          tamanho: { anyOf: [{ type: 'string', enum: Object.keys(TAMANHOS) }, { type: 'number', minimum: 0.03, maximum: 1 }] },
+          xRel: { type: 'number', description: 'Posição X relativa (0..1).' },
+          yRel: { type: 'number', description: 'Posição Y relativa (0..1).' },
+          larguraRel: { type: 'number', exclusiveMinimum: 0, description: 'Largura relativa (0..1).' },
+          alturaRel: { type: 'number', exclusiveMinimum: 0, description: 'Altura relativa (0..1).' },
+          rotacao: { type: 'number', description: 'Graus.' },
+          opacidade: { type: 'number', minimum: 0.05, maximum: 1 },
+          moldura: { type: 'string', enum: MOLDURAS },
+          presa: { type: 'string', enum: FIXACOES },
+          nome: { type: 'string', description: 'Nome da camada.' },
+          luz: { type: 'string', enum: LUZES_DE_TRACO, description: 'both (padrão), normal ou uv.' },
+          semente: { type: 'integer', description: 'Semente determinística.' },
+          ver: esquemaVer,
+        },
+      },
+      async executar(args) {
+        exigir(args.tipo === 'svg' || args.tipo === 'tracos', '"tipo" deve ser "svg" ou "tracos".');
+        const atual = await achar(args.id);
+        await ctx.abrir(atual.id);
+        const aberto = ctx.documentoAberto();
+        if (!aberto || aberto.id !== atual.id) throw new Error('Não consegui abrir o documento no Ateliê. Peça ao mestre para abrir o Ateliê e tente de novo.');
+        const semente = args.semente ?? 1 + Math.floor(Math.random() * 1e6);
+
+        if (args.tipo === 'svg') {
+          exigir(typeof args.svg === 'string' && args.svg.trim(), '"svg" é obrigatório quando tipo é "svg".');
+          exigir(typeof ctx.rasterizarSvg === 'function', 'Rasterização de SVG não está disponível nesta ponte.');
+          const { svgLimpo, largura, altura, proporcao } = sanitizarSvg(args.svg);
+          const estilizado = estilizarSvgComoTinta(svgLimpo, { estilo: args.estilo ?? 'tinta', cor: args.cor, tremor: args.tremor === true });
+          const pngBytes = await ctx.rasterizarSvg(estilizado.svg, { largura, altura });
+          const enviada = await ctx.guardarImagem(pngBytes, 'image/png');
+          const r = inserirCamadaDeImagem(aberto, {
+            uploadId: enviada.id,
+            campo: args.campo,
+            layerId: args.layerId,
+            nome: args.nome ?? 'Desenho',
+            onde: args.onde,
+            xRel: args.xRel,
+            yRel: args.yRel,
+            tamanho: args.tamanho,
+            larguraRel: args.larguraRel,
+            alturaRel: args.alturaRel,
+            proporcao,
+            rotacao: args.rotacao,
+            opacidade: args.opacidade ?? estilizado.opacity,
+            tintaNoPapel: estilizado.removeLightBg,
+            tint: estilizado.tint,
+            blend: estilizado.blend,
+            moldura: args.moldura,
+            presa: args.presa,
+            luz: args.luz,
+            semente,
+            catalogo: (await ctx.catalogo?.()) ?? [],
+            ...(ctx.medir ? { medir: ctx.medir } : {}),
+          });
+          const invalido = (() => { try { validateHandout(r.handout); return null; } catch (e) { return e; } })();
+          if (invalido) throw new Error(`O desenho deixou o documento inválido (${invalido.message}).`);
+          ctx.aplicar(r.handout);
+          const salvo = await lerEArquivar(atual.id, 'Não consegui arquivar o desenho (veja o aviso no Ateliê). Ele ficou na aba, sem arquivar.');
+          const pista = ctx.criados.tem(salvo.id) ? await pistaDe(salvo) : undefined;
+          return comVista(json({
+            id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision,
+            tipo: 'svg', estilo: estilizado.estilo, layerId: r.layerId, resumo: r.resumo, ...(pista ? { pista } : {}),
+          }), args.ver, salvo);
+        }
+
+        exigir(Array.isArray(args.tracos) && args.tracos.length > 0, '"tracos" deve ser uma lista com ao menos um traço.');
+        const r = tracosParaCamadas(aberto, args.tracos, { semente, ...(ctx.medir ? { medir: ctx.medir } : {}) });
+        const invalido = (() => { try { validateHandout(r.handout); return null; } catch (e) { return e; } })();
+        if (invalido) throw new Error(`Os traços deixaram o documento inválido (${invalido.message}).`);
+        ctx.aplicar(r.handout);
+        const salvo = await lerEArquivar(atual.id, 'Não consegui arquivar os traços (veja o aviso no Ateliê). Eles ficaram na aba, sem arquivar.');
+        const pista = ctx.criados.tem(salvo.id) ? await pistaDe(salvo) : undefined;
+        return comVista(json({
+          id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision,
+          tipo: 'tracos', ids: r.ids, camadasCriadas: r.camadasCriadas, ...(pista ? { pista } : {}),
+        }), args.ver, salvo);
+      },
+    },
+    {
+      nome: 'atelie_imagem_receber',
+      descricao: 'Interna: usada por atelie_imagem_definir e atelie_ilustracao_gerar.',
+      esquema: {
+        type: 'object', required: ['id', 'imagem', 'tipo'], additionalProperties: false,
         properties: {
           id: { type: 'string', description: 'Id do documento.' },
           campo: { type: 'string', description: 'Rótulo ou layerId do campo de imagem.' },
+          layerId: { type: 'string', description: 'Id de camada de imagem para substituir.' },
+          novaCamada: { anyOf: [{ type: 'boolean' }, { type: 'object' }], description: 'Insere como nova camada.' },
           imagem: { type: 'string', description: 'Imagem codificada em base64.' },
           tipo: { type: 'string', enum: TIPOS_DE_IMAGEM, description: 'Tipo MIME.' },
+          tintaNoPapel: { type: 'boolean', description: 'Remove fundo claro e mescla em multiply.' },
+          onde: { type: 'string', description: 'Posição na página (nova camada).' },
+          tamanho: { anyOf: [{ type: 'string', enum: Object.keys(TAMANHOS) }, { type: 'number', minimum: 0.03, maximum: 1 }] },
+          xRel: { type: 'number' },
+          yRel: { type: 'number' },
+          larguraRel: { type: 'number', exclusiveMinimum: 0 },
+          alturaRel: { type: 'number', exclusiveMinimum: 0 },
+          rotacao: { type: 'number' },
+          opacidade: { type: 'number', minimum: 0.05, maximum: 1 },
+          cor: { type: 'string' },
+          moldura: { type: 'string', enum: MOLDURAS },
+          presa: { type: 'string', enum: FIXACOES },
+          nome: { type: 'string' },
         },
       },
       anotacoes: { destrutiva: false },
       async executar(args) {
         exigir(TIPOS_DE_IMAGEM.includes(args.tipo), `Tipo de imagem "${args.tipo}" não aceito: use ${TIPOS_DE_IMAGEM.join(', ')}.`);
-        exigir(typeof args.campo === 'string' && args.campo.trim(), '"campo" é obrigatório.');
         let bytes;
         try { bytes = bytesDeBase64(args.imagem); } catch { throw new Error('A imagem não é base64 válido.'); }
         exigir(bytes.length > 0, 'A imagem veio vazia.');
         exigir(bytes.length <= MAXIMO_DE_IMAGEM, 'A imagem passa de 15 MB.');
         const atual = await achar(args.id);
-        const campos = camposDeImagemDoDocumento(atual);
-        const lista = campos.length ? campos.map(c => `"${c.rotulo}"`).join(', ') : '(este documento não tem campos de imagem)';
-        const alvo = campos.find(c => c.layerId === args.campo) ?? campos.find(c => c.rotulo === args.campo) ?? campos.find(c => mesmo(c.rotulo, args.campo));
-        if (!alvo) throw new Error(`O documento "${atual.name}" não tem o campo de imagem "${args.campo}". Campos de imagem: ${lista}.`);
+
+        const temCampo = typeof args.campo === 'string' && args.campo.trim() !== '';
+        const temLayerId = typeof args.layerId === 'string' && args.layerId.trim() !== '';
+        const modoNova = !temCampo && !temLayerId;
+        if (temCampo && temLayerId) throw new Error('Passe "campo" ou "layerId", não ambos.');
+        if (modoNova && !args.novaCamada) throw new Error('"campo", "layerId" ou "novaCamada" é obrigatório.');
+
+        // Valida campo/layerId antes de guardar o upload (evita upload órfão em erro).
+        let alvoTela = null;
+        if (temCampo) {
+          const campos = camposDeImagemDoDocumento(atual);
+          const lista = campos.length ? campos.map(c => `"${c.rotulo}"`).join(', ') : '(este documento não tem campos de imagem)';
+          const achado = campos.find(c => c.layerId === args.campo) ?? campos.find(c => c.rotulo === args.campo) ?? campos.find(c => mesmo(c.rotulo, args.campo));
+          if (!achado) throw new Error(`O documento "${atual.name}" não tem o campo de imagem "${args.campo}". Campos de imagem: ${lista}.`);
+          if (achado.caminho) alvoTela = achado;
+        } else if (temLayerId) {
+          const camada = (atual.layers || []).find(l => l.id === args.layerId.trim());
+          if (!camada) throw new Error(`Camada "${args.layerId}" não existe em "${atual.name}". Use atelie_camadas_listar.`);
+          if (camada.kind !== 'image') throw new Error(`Camada "${args.layerId}" não é de imagem (é "${camada.kind}").`);
+        }
+
         await ctx.abrir(atual.id);
         const aberto = ctx.documentoAberto();
         if (!aberto || aberto.id !== atual.id) throw new Error('Não consegui abrir o documento no Ateliê. Peça ao mestre para abrir o Ateliê e tente de novo.');
         const enviada = await ctx.guardarImagem(bytes, args.tipo);
-        ctx.aplicar(fillFields(aberto, { [chaveDoCampo(alvo)]: { upload: enviada.id } }));
+
+        let layerIdFinal = null;
+        let rotuloFinal = null;
+        let resumoFinal = null;
+        if (alvoTela) {
+          ctx.aplicar(fillFields(aberto, { [chaveDoCampo(alvoTela)]: { upload: enviada.id } }));
+          layerIdFinal = alvoTela.layerId;
+          rotuloFinal = alvoTela.rotulo;
+        } else {
+          const extra = typeof args.novaCamada === 'object' && args.novaCamada !== null ? args.novaCamada : {};
+          const prop = proporcaoDaImagem(bytes, args.tipo);
+          const r = inserirCamadaDeImagem(aberto, {
+            uploadId: enviada.id,
+            ...(temCampo ? { campo: args.campo.trim() } : {}),
+            ...(temLayerId ? { layerId: args.layerId.trim() } : {}),
+            nome: args.nome ?? extra.nome,
+            onde: args.onde ?? extra.onde,
+            xRel: args.xRel ?? extra.xRel,
+            yRel: args.yRel ?? extra.yRel,
+            tamanho: args.tamanho ?? extra.tamanho,
+            larguraRel: args.larguraRel ?? extra.larguraRel,
+            alturaRel: args.alturaRel ?? extra.alturaRel,
+            proporcao: prop,
+            rotacao: args.rotacao ?? extra.rotacao,
+            opacidade: args.opacidade ?? extra.opacidade,
+            tintaNoPapel: args.tintaNoPapel ?? extra.tintaNoPapel,
+            cor: args.cor ?? extra.cor,
+            moldura: args.moldura ?? extra.moldura,
+            presa: args.presa ?? extra.presa,
+            semente: 1 + Math.floor(Math.random() * 1e6),
+            catalogo: (await ctx.catalogo?.()) ?? [],
+            ...(ctx.medir ? { medir: ctx.medir } : {}),
+          });
+          const invalido = (() => { try { validateHandout(r.handout); return null; } catch (e) { return e; } })();
+          if (invalido) throw new Error(`A imagem deixou o documento inválido (${invalido.message}).`);
+          ctx.aplicar(r.handout);
+          layerIdFinal = r.layerId;
+          resumoFinal = r.resumo;
+          if (temCampo) {
+            const campos = camposDeImagemDoDocumento(aberto);
+            const achado = campos.find(c => c.layerId === r.layerId);
+            rotuloFinal = achado?.rotulo ?? args.campo.trim();
+          }
+        }
         const salvo = await lerEArquivar(atual.id, 'Não consegui arquivar a imagem (veja o aviso no Ateliê). A mudança ficou na aba, sem arquivar.');
         const pista = ctx.criados.tem(salvo.id) ? await pistaDe(salvo) : undefined;
-        return [json({ definido: true, campo: alvo.rotulo, id: salvo.id, revisao: salvo.revision, ...(pista ? { pista } : {}) })];
+        return [json({
+          definido: true,
+          ...(rotuloFinal ? { campo: rotuloFinal } : {}),
+          layerId: layerIdFinal,
+          ...(resumoFinal ? { resumo: resumoFinal } : {}),
+          id: salvo.id,
+          revisao: salvo.revision,
+          ...(pista ? { pista } : {}),
+        })];
       },
     },
     {
@@ -1010,6 +1357,46 @@ async function criarMedidor() {
   return (font, px, texto) => { c2d.font = getFontString(font, px, 'clean'); return c2d.measureText(texto).width; };
 }
 
+/** Proporção largura/altura lida do cabeçalho PNG (ou 1 como padrão seguro). */
+function proporcaoDaImagem(bytes, tipo) {
+  if (tipo === 'image/png' && bytes.length >= 24 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const w = view.getUint32(16, false);
+    const h = view.getUint32(20, false);
+    if (w > 0 && h > 0) return w / h;
+  }
+  return 1;
+}
+
+/** Rasteriza um SVG sanitizado para PNG (Uint8Array) no navegador, em resolução nítida (lado maior até 1200 px). */
+async function rasterizarSvgParaPng(svgTexto, { largura = 512, altura = 512 } = {}) {
+  const maxLado = Math.max(largura || 512, altura || 512);
+  const escala = maxLado < 1024 ? 1024 / maxLado : Math.min(1, 1600 / maxLado);
+  const w = Math.max(16, Math.round((largura || 512) * escala));
+  const h = Math.max(16, Math.round((altura || 512) * escala));
+  const blobSvg = new Blob([svgTexto], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blobSvg);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Não consegui desenhar o SVG (verifique a sintaxe XML).'));
+      el.src = url;
+    });
+    const tela = typeof OffscreenCanvas !== 'undefined'
+      ? new OffscreenCanvas(w, h)
+      : Object.assign(globalThis.document.createElement('canvas'), { width: w, height: h });
+    const c2d = tela.getContext('2d');
+    c2d.drawImage(img, 0, 0, w, h);
+    const pngBlob = tela.convertToBlob
+      ? await tela.convertToBlob({ type: 'image/png' })
+      : await new Promise(resolve => tela.toBlob(resolve, 'image/png'));
+    return new Uint8Array(await pngBlob.arrayBuffer());
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 /** Desenha o documento numa tela com `tamanho` px no lado maior e devolve um data URL WebP (PNG se o navegador não souber WebP). */
 async function assarParaVista(handout, { luz, tamanho, images, fonts }) {
   const { renderHandout } = await import('./render/handout-render.js');
@@ -1031,7 +1418,7 @@ export async function iniciarPonte(adaptador) {
   const ctx = {
     modelos: async () => ((await api.library.list())?.items ?? []).filter(i => i.kind === 'template'),
     novoDocumento: async handout => { await editor.loadHandout(handout, { newTab: true }); return handout; },
-    instanciar: (modeloId, { variar = true } = {}) => editor.instantiateTemplate(modeloId, { newTab: true, variar }),
+    instanciar: (modeloId, { variar = true, abrir = true } = {}) => editor.instantiateTemplate(modeloId, { newTab: true, variar, open: abrir }),
     abrir: id => editor.openDocumentById(id, { newTab: true }),
     documentoAberto: () => editor.state?.handout ?? null,
     aplicar: handout => editor.state.edit(handout, { label: 'Assistente' }),
@@ -1042,12 +1429,14 @@ export async function iniciarPonte(adaptador) {
       const ext = tipo === 'image/jpeg' ? 'jpg' : tipo.split('/')[1];
       return api.uploads.send(new File([bytes], `imagem-do-assistente.${ext}`, { type: tipo }));
     },
+    rasterizarSvg: (svgTexto, dims) => rasterizarSvgParaPng(svgTexto, dims),
     catalogo: async () => ((await api.library.list())?.items ?? []),
     assar: (handout, { luz, tamanho }) => assarParaVista(handout, { luz, tamanho, images, fonts }),
     medir: await criarMedidor(),
     registrarPista: adaptador.registrarPista,
     removerPista: adaptador.removerPista,
     removerDocumento: adaptador.removerDocumento ?? (id => editor.deleteDocumentById(id, { notifyRemove: false })),
+    definirVerso: adaptador.definirVerso ?? ((frontId, backDoc) => editor.setBackDocument(frontId, backDoc)),
     refDoDocumento: adaptador.refDoDocumento,
     criados: criarRegistroDeCriados(),
   };

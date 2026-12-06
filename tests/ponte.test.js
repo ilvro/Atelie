@@ -45,6 +45,7 @@ function criarContexto({ campanha = true, existentes = [], pistaRemovida = null 
     listarDocumentos: async () => [...docs.values()].map(d => ({ id: d.id, name: d.name, category: d.category, tags: d.tags, revision: d.revision, hasUv: d.layers.some(l => l.light === 'uv') })),
     lerDocumento: async id => docs.get(id) ?? null,
     guardarImagem: async (bytes, tipo) => { log.imagens.push({ bytes, tipo }); return { id: `up-${log.imagens.length}` }; },
+    rasterizarSvg: async (svg, dims) => { log.svgs = [...(log.svgs ?? []), { svg, dims }]; return new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 1, 0, 0, 0, 1, 0]); },
     registrarPista: async h => { log.pistas.push(h.id); return campanha ? { registrada: true } : { registrada: false, motivo: 'sem campanha ativa na Mesa' }; },
     removerPista: async id => { log.pistasRemovidas.push(id); return pistaRemovida ?? (campanha ? { removida: true, entidadeId: `ent-${id}` } : { removida: false, motivo: 'sem campanha ativa na Mesa' }); },
     refDoDocumento: id => `mesa:atelie/documento/${id}`,
@@ -57,13 +58,14 @@ function criarContexto({ campanha = true, existentes = [], pistaRemovida = null 
   return { ctx, ferramentas, chamar, docs, log };
 }
 
-test('expõe as dezessete ferramentas, com prefixo atelie_, e anotações de leitura/destrutivas corretas', () => {
+test('expõe as dezenove ferramentas, com prefixo atelie_, e anotações de leitura/destrutivas corretas', () => {
   const { ferramentas } = criarContexto();
   assert.deepEqual(Object.keys(ferramentas).sort(), [
     'atelie_camadas_acrescentar',
     'atelie_camadas_editar',
     'atelie_camadas_listar',
     'atelie_camadas_remover',
+    'atelie_desenho_acrescentar',
     'atelie_documento_acabar',
     'atelie_documento_compor',
     'atelie_documento_criar',
@@ -71,6 +73,7 @@ test('expõe as dezessete ferramentas, com prefixo atelie_, e anotações de lei
     'atelie_documento_ler',
     'atelie_documento_remover',
     'atelie_documento_ver',
+    'atelie_documento_verso',
     'atelie_documentos_listar',
     'atelie_elementos_listar',
     'atelie_imagem_receber',
@@ -82,6 +85,8 @@ test('expõe as dezessete ferramentas, com prefixo atelie_, e anotações de lei
     assert.deepEqual(ferramentas[leitura].anotacoes, { leitura: true }, `${leitura} deve declarar leitura: true`);
   }
   assert.deepEqual(ferramentas.atelie_documento_remover.anotacoes, { destrutiva: true, idempotente: false });
+  assert.deepEqual(ferramentas.atelie_documento_verso.anotacoes, { destrutiva: false });
+  assert.deepEqual(ferramentas.atelie_desenho_acrescentar.anotacoes, { destrutiva: false });
   assert.deepEqual(ferramentas.atelie_camadas_editar.anotacoes, { destrutiva: true });
   assert.deepEqual(ferramentas.atelie_camadas_remover.anotacoes, { destrutiva: true });
 });
@@ -735,4 +740,208 @@ test('camadas_remover: remove camadas, limpa doc.fields, suporta ver: true e rej
   const salvo = docs.get(criado.id);
   assert.equal(salvo.layers.some(l => l.id === dest.layerId), false);
   assert.equal(salvo.fields.some(f => f.layerId === dest.layerId), false);
+});
+
+// ── Fase 3: compor editorial rico e atelie_documento_verso ───────────────────
+
+test('documento_compor: pagina-dupla e modo livre (itens + setas) com moldura e marcaDagua pela ponte', async () => {
+  const base = criarContexto();
+  base.ctx.catalogo = async () => [
+    ...CATALOGO,
+    { id: 'casa-papel-caderno-usado', kind: 'element', name: 'Caderno' },
+    { id: 'casa-papel-oficio-creme-usado', kind: 'element', name: 'Papel' },
+    { id: 'casa-moldura-vitoriana-1', kind: 'element', name: 'Moldura vitoriana', category: 'Molduras', width: 800, height: 600 },
+    { id: 'casa-fita-crepe-curta', kind: 'element', name: 'Fita', category: 'Fitas', width: 240, height: 70 },
+  ];
+
+  const dupla = await base.chamar('atelie_documento_compor', {
+    nome: 'Diário de Expedição',
+    formato: 'pagina-dupla',
+    capa: true,
+    marcaDagua: 'ARQUIVO',
+    esquerda: [{ tipo: 'titulo-circulado', texto: 'Dia 1' }, { tipo: 'paragrafos', texto: 'Anotação ==crítica==.' }],
+    direita: [{ tipo: 'paragrafos', texto: 'Croqui e observações da sala.' }],
+  });
+  assert.equal(dupla.formato, 'pagina-dupla');
+  assert.deepEqual(dupla.pagina, { largura: 2200, altura: 1560 });
+  const docDupla = base.docs.get(dupla.id);
+  assert.ok(docDupla.layers.some(l => l.name === 'Lombada (vinco)'));
+  assert.ok(docDupla.layers.some(l => l.name === "Marca-d'água"));
+
+  const livre = await base.chamar('atelie_documento_compor', {
+    nome: 'Colagem da Mesa',
+    moldura: 'vitoriana',
+    itens: [
+      { id: 'a', tipo: 'foto', imagem: 'casa-foto-retrato-x', x: 0.1, y: 0.12, largura: 0.3, moldura: 'polaroide', presa: 'fita' },
+      { id: 'b', tipo: 'nota', texto: 'Quem é ((esse))?', x: 0.55, y: 0.2, largura: 0.32, fundo: '#f4e8b8' },
+    ],
+    setas: [{ de: 'b', para: 'a', cor: 'vermelho' }],
+  });
+  const docLivre = base.docs.get(livre.id);
+  assert.ok(docLivre.layers.some(l => l.name === 'Moldura' && l.image.src.library === 'casa-moldura-vitoriana-1'));
+  assert.ok(docLivre.layers.some(l => l.name === 'Seta 1'));
+});
+
+test('documento_verso: cria verso via blocos, via modelo e no papel da frente, substitui verso e permite ver lado verso', async () => {
+  const base = criarContexto();
+  base.ctx.catalogo = async () => [
+    ...CATALOGO,
+    { id: 'casa-papel-oficio-creme-usado', kind: 'element', name: 'Papel' },
+  ];
+
+  // 1) Cria a frente
+  const frente = await base.chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Carta da Estrada' });
+
+  // 2) Verso composto via blocos + textoUV + ver: true (usando fallback sem definirVerso)
+  const res1 = await base.ferramentas.atelie_documento_verso.executar({
+    id: frente.id,
+    blocos: [{ tipo: 'paragrafos', texto: 'Nota secreta no verso com ==pista==.' }],
+    textoUV: 'Coordenadas 23S 46W',
+    anotacoes: [{ texto: 'não mostrar!', onde: 'margem-dir' }],
+    ver: true,
+  });
+  assert.deepEqual(res1.map(c => c.tipo), ['texto', 'imagem']);
+  const v1 = JSON.parse(res1[0].texto);
+  assert.equal(v1.id, frente.id);
+  assert.equal(v1.substituido, false);
+  assert.equal(v1.nome, 'Carta da Estrada (verso)');
+
+  const frenteDoc1 = base.docs.get(frente.id);
+  const versoDoc1 = base.docs.get(v1.versoId);
+  assert.deepEqual(frenteDoc1.back, { handoutId: v1.versoId });
+  assert.deepEqual(versoDoc1.back, { handoutId: frente.id });
+  assert.ok(versoDoc1.layers.some(l => l.light === 'uv' && l.text.content === 'Coordenadas 23S 46W'));
+
+  // atelie_documento_ver { lado: 'verso' } funciona com o vínculo criado
+  const vistaVerso = await base.ferramentas.atelie_documento_ver.executar({ id: frente.id, lado: 'verso' });
+  assert.equal(vistaVerso[0].tipo, 'imagem');
+  assert.equal(base.log.assados.at(-1).id, v1.versoId);
+
+  // 3) Substitui o verso usando modelo + campos (desvincula o verso antigo)
+  const v2 = await base.chamar('atelie_documento_verso', {
+    id: frente.id,
+    modelo: 'tpl-carta',
+    campos: { Corpo: 'Verso substituído via modelo' },
+    acabamento: { envelhecimento: 'usado' },
+  });
+  assert.equal(v2.substituido, true);
+  assert.notEqual(v2.versoId, v1.versoId);
+  assert.deepEqual(base.docs.get(frente.id).back, { handoutId: v2.versoId });
+  assert.deepEqual(base.docs.get(v2.versoId).back, { handoutId: frente.id });
+  assert.equal(base.docs.get(v1.versoId).back, null, 'verso anterior foi desvinculado');
+  assert.equal(base.docs.get(v2.versoId).layers.find(l => l.name === 'Corpo').text.content, 'Verso substituído via modelo');
+
+  // 4) Verso usando ctx.definirVerso no papel da frente (sem modelo nem blocos, só textoUV)
+  let chamouDefinirVerso = false;
+  base.ctx.definirVerso = async (fId, backDoc) => {
+    chamouDefinirVerso = true;
+    const savedBack = { ...structuredClone(backDoc), revision: 1 };
+    base.docs.set(savedBack.id, savedBack);
+    const f = { ...structuredClone(base.docs.get(fId)), back: { handoutId: savedBack.id }, revision: base.docs.get(fId).revision + 1 };
+    base.docs.set(fId, f);
+    return { frente: f, verso: savedBack };
+  };
+  const v3 = await base.chamar('atelie_documento_verso', { id: frente.id, textoUV: 'Só luz negra' });
+  assert.equal(chamouDefinirVerso, true);
+  assert.equal(v3.substituido, true);
+  assert.deepEqual(base.docs.get(frente.id).back, { handoutId: v3.versoId });
+  assert.ok(base.docs.get(v3.versoId).layers.some(l => l.light === 'uv' && l.text.content === 'Só luz negra'));
+
+  // 5) Erro legível ao misturar modelo e blocos
+  await assert.rejects(
+    base.chamar('atelie_documento_verso', { id: frente.id, modelo: 'tpl-carta', blocos: [{ tipo: 'titulo', texto: 'X' }] }),
+    /não ambos/,
+  );
+});
+
+test('desenho_acrescentar: desenha SVG sanitizado como tinta, traços de pincel e bloqueia XSS', async () => {
+  const { chamar, ferramentas, docs, log } = criarContexto();
+  const c = await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Tábua do Eclipse' });
+
+  // 1) SVG sanitizado com estilo sepia + tremor + ver: true
+  const resSvg = await ferramentas.atelie_desenho_acrescentar.executar({
+    id: c.id,
+    tipo: 'svg',
+    svg: '<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="70" fill="none" stroke="#000" stroke-width="4"/></svg>',
+    estilo: 'sepia',
+    tremor: true,
+    onde: 'centro',
+    tamanho: 'medio',
+    nome: 'Diagrama do eclipse',
+    ver: true,
+  });
+  assert.deepEqual(resSvg.map(x => x.tipo), ['texto', 'imagem']);
+  const rSvg = JSON.parse(resSvg[0].texto);
+  assert.equal(rSvg.tipo, 'svg');
+  assert.equal(rSvg.estilo, 'sepia');
+  assert.ok(rSvg.layerId);
+  assert.equal(log.svgs.length, 1);
+  assert.match(log.svgs[0].svg, /hand-ink/);
+  const camadaSvg = docs.get(c.id).layers.find(l => l.id === rSvg.layerId);
+  assert.equal(camadaSvg.blend, 'multiply');
+  assert.equal(camadaSvg.image.filter.removeLightBg, true);
+
+  // 2) SVG malicioso é rejeitado
+  await assert.rejects(
+    chamar('atelie_desenho_acrescentar', {
+      id: c.id,
+      tipo: 'svg',
+      svg: '<svg viewBox="0 0 10 10"><script>alert(1)</script></svg>',
+    }),
+    /proibida|script/i,
+  );
+
+  // 3) Traços de pincel (círculo + contagem + seta em UV)
+  const rTracos = await chamar('atelie_desenho_acrescentar', {
+    id: c.id,
+    tipo: 'tracos',
+    tracos: [
+      { tipo: 'circulo', centro: [0.5, 0.5], raioX: 0.12, ponta: 'pencil', cor: 'vermelho' },
+      { tipo: 'contagem', x: 0.2, y: 0.7, quantidade: 7, ponta: 'chalk', cor: 'carvao' },
+      { tipo: 'seta', de: [0.2, 0.2], para: [0.5, 0.5], luz: 'uv' },
+    ],
+    semente: 7,
+  });
+  assert.equal(rTracos.tipo, 'tracos');
+  assert.equal(rTracos.ids.length, 3);
+  const doc = docs.get(c.id);
+  assert.ok(doc.layers.some(l => l.id === rTracos.ids[2] && l.light === 'uv'));
+});
+
+test('imagem_receber evoluído: aceita novaCamada com tintaNoPapel e substituição por layerId', async () => {
+  const { chamar, docs } = criarContexto();
+  const c = await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Mapa de Yusuf' });
+  const pngBase64 = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 2, 0, 0, 0, 1, 0]).toString('base64');
+
+  const r1 = await chamar('atelie_imagem_receber', {
+    id: c.id,
+    novaCamada: true,
+    imagem: pngBase64,
+    tipo: 'image/png',
+    tintaNoPapel: true,
+    onde: 'centro',
+    tamanho: 'grande',
+    nome: 'Mapa do cânion',
+  });
+  assert.equal(r1.definido, true);
+  assert.ok(r1.layerId);
+  const camada1 = docs.get(c.id).layers.find(l => l.id === r1.layerId);
+  assert.equal(camada1.blend, 'multiply');
+  assert.equal(camada1.image.filter.removeLightBg, true);
+  const upload1 = camada1.image.src.upload;
+
+  // Recriação/substituição da mesma camada via layerId
+  const r2 = await chamar('atelie_imagem_receber', {
+    id: c.id,
+    layerId: r1.layerId,
+    imagem: pngBase64,
+    tipo: 'image/png',
+    tintaNoPapel: false,
+  });
+  assert.equal(r2.definido, true);
+  assert.equal(r2.layerId, r1.layerId);
+  const camada2 = docs.get(c.id).layers.find(l => l.id === r1.layerId);
+  assert.notEqual(camada2.image.src.upload, upload1);
+  assert.equal(camada2.blend, 'normal');
+  assert.equal(camada2.image.filter.removeLightBg, false);
 });
