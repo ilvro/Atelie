@@ -68,6 +68,7 @@ if (appRoot) {
         registrarPista,
         removerPista,
         removerDocumento: (id) => editor.deleteDocumentById(id, { notifyRemove: false }),
+        definirVerso: (frontId, backDoc) => editor.setBackDocument(frontId, backDoc),
         refDoDocumento,
       }))
         .catch(err => console.warn('Ateliê: ponte do assistente indisponível', err));

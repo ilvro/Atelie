@@ -904,6 +904,57 @@ export function createEditor(shell, { api, images, fonts, onOpenReader, onArchiv
     }
   }
 
+  /** Grava `backHandout` como verso de `frontId`, desvinculando verso anterior se houver, e atualiza frente e UI. */
+  async function setBackDocument(frontId, backHandout) {
+    const frontSess = sessions.get(frontId);
+    const frontDoc = frontSess ? frontSess.state.handout : await api.handouts.read(frontId);
+    if (!frontDoc) throw new Error(`Documento "${frontId}" não encontrado.`);
+
+    const oldBackId = frontDoc.back?.handoutId ?? null;
+    const backToSave = structuredClone(backHandout);
+    backToSave.back = { handoutId: frontId };
+    const savedBack = backToSave.revision === 0
+      ? await api.handouts.create(backToSave)
+      : await api.handouts.save(backToSave);
+
+    if (oldBackId && oldBackId !== savedBack.id) {
+      const oldSess = sessions.get(oldBackId);
+      if (oldSess) {
+        if (activeSession === oldSess && frontSess) {
+          await activateTab(frontSess.id, { exact: true });
+        }
+        oldSess.state.edit({ ...oldSess.state.handout, back: null }, { label: 'Desvincular verso' });
+        await savePlain(oldSess);
+        if (oldSess.owner === frontId) disposeSession(oldSess);
+      } else {
+        const oldDoc = await api.handouts.read(oldBackId).catch(() => null);
+        if (oldDoc && oldDoc.back?.handoutId === frontId) {
+          await api.handouts.save({ ...oldDoc, back: null }).catch(() => {});
+        }
+      }
+      lastFace.delete(frontId);
+    }
+
+    let savedFront;
+    if (frontSess) {
+      frontSess.state.edit({ ...frontSess.state.handout, back: { handoutId: savedBack.id } }, { label: 'Definir verso' });
+      if (frontSess === activeSession) {
+        await archiveDocument();
+      } else {
+        await savePlain(frontSess);
+      }
+      savedFront = frontSess.state.handout;
+      const existingBackSess = backSessionOf(frontId);
+      if (existingBackSess && existingBackSess.id !== savedBack.id) disposeSession(existingBackSess);
+      updateFlipUi();
+      refreshTabs();
+    } else {
+      savedFront = await api.handouts.save({ ...frontDoc, back: { handoutId: savedBack.id } });
+    }
+
+    return { frente: savedFront, verso: savedBack };
+  }
+
   // Tutorials run on practice tabs: they leave no draft, are not restored with the tabs and never touch the person's documents.
   let practiceMode = false;
 
@@ -2664,7 +2715,9 @@ export function createEditor(shell, { api, images, fonts, onOpenReader, onArchiv
       }
     }
 
-    await loadHandout(doc, options);
+    if (options.open !== false) {
+      await loadHandout(doc, options);
+    }
     return doc;
   }
 
@@ -2817,6 +2870,7 @@ export function createEditor(shell, { api, images, fonts, onOpenReader, onArchiv
     },
     openDocumentById,
     deleteDocumentById,
+    setBackDocument,
     activateTab,
     closeTab,
     get tabs() {
