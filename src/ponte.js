@@ -13,7 +13,9 @@ import { montarDocumentoDeTela, acharAparelho, telasDoDocumento, validarTela, re
 import { TELA_TIPOS, TELA_PELES, TELA_TEMAS } from './domain/telas/esquema.js';
 import { textoDoCampo, telaComCampo, campoDeImagem, chaveDoCampo } from './domain/telas/campos.js';
 import { erroLegivel } from './domain/telas/editar.js';
-import { addLayer, fillFields, inheritedTextStyle, insertionIndex, removeLayer, textLayer, updateLayer, validateHandout } from './domain/handouts.js';
+import { addLayer, BLEND_MODES, fillFields, inheritedTextStyle, insertionIndex, isPaperLayer, moveLayer, removeLayer, textLayer, updateLayer, validateHandout } from './domain/handouts.js';
+
+export const MODOS_DE_BLEND = BLEND_MODES.map(([id]) => id);
 
 export const MAXIMO_DE_MODELOS = 40;
 export const NOME_DA_CAMADA_UV = 'Texto UV';
@@ -312,6 +314,17 @@ export function ferramentasDoAtelie(ctx) {
       return `não registrada (${erro?.message ?? erro})`;
     }
   };
+  const removerPistaDe = async (id) => {
+    if (typeof ctx.removerPista !== 'function') return 'sem sincronização com a Mesa';
+    try {
+      const r = await ctx.removerPista(id);
+      if (r?.removida) return 'removida da campanha ativa';
+      if (r?.refDesvinculada) return `ref desvinculada (${r.motivo || 'entidade de outro app'})`;
+      return r?.motivo || 'sem pista na campanha ativa';
+    } catch (erro) {
+      return `não removida (${erro?.message ?? erro})`;
+    }
+  };
   const acabarDocumento = async (h, pedido) => {
     if (typeof pedido !== 'object' || pedido === null || Array.isArray(pedido)) throw new Error('"acabamento" deve ser um objeto.');
     const catalogo = pedido.papel !== undefined || pedido.idade !== undefined ? (await ctx.catalogo?.()) ?? null : null;
@@ -355,6 +368,7 @@ export function ferramentasDoAtelie(ctx) {
     {
       nome: 'atelie_modelos_listar',
       descricao: `Lista modelos de documento (id, nome, categoria, época, tom, origem, descrição e os CAMPOS), ${MAXIMO_DE_MODELOS} por página; casa e expansões vêm intercaladas. Filtra por busca, categoria, era, tom, origem. Detalhes: plataforma_guia ferramentas-atelie.`,
+      anotacoes: { leitura: true },
       esquema: {
         type: 'object', additionalProperties: false,
         properties: {
@@ -586,6 +600,7 @@ export function ferramentasDoAtelie(ctx) {
     {
       nome: 'atelie_elementos_listar',
       descricao: `Lista elementos da biblioteca (carimbos, fitas, clipes, lacres, etiquetas, post-its, fotos, manchas, molduras…) da casa e das expansões, ${MAXIMO_DE_ELEMENTOS} por página, com as categorias achadas. Use os ids em atelie_camadas_acrescentar.`,
+      anotacoes: { leitura: true },
       esquema: {
         type: 'object', additionalProperties: false,
         properties: {
@@ -623,6 +638,201 @@ export function ferramentasDoAtelie(ctx) {
         const salvo = await lerEArquivar(atual.id, 'Não consegui arquivar as peças (veja o aviso no Ateliê). A mudança ficou na aba, sem arquivar.');
         const pista = ctx.criados.tem(salvo.id) ? await pistaDe(salvo) : undefined;
         return [json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, acrescentadas, ...(pista ? { pista } : {}) })];
+      },
+    },
+    {
+      nome: 'atelie_camadas_listar',
+      descricao: 'Lista as camadas do documento (de baixo para cima) com id, tipo, caixa, rotação, opacidade, blend, visibilidade e origem. Detalhes: plataforma_guia ferramentas-atelie.',
+      anotacoes: { leitura: true },
+      esquema: {
+        type: 'object', required: ['id'], additionalProperties: false,
+        properties: {
+          id: { type: 'string', description: 'Id do documento (de atelie_documentos_listar).' },
+        },
+      },
+      async executar(args) {
+        const h = await achar(args.id);
+        const camposIds = new Set((h.fields || []).map(f => f.layerId));
+        const origemCamada = l => {
+          if (camposIds.has(l.id)) return 'campo';
+          if (l.meta?.anotacao) return 'anotacao';
+          if (l.meta?.acabamento) return 'acabamento';
+          if (isPaperLayer(l)) return 'papel';
+          return 'camada';
+        };
+        const camadas = (h.layers || []).map((l, indice) => ({
+          layerId: l.id,
+          indice,
+          nome: l.name ?? '',
+          tipo: l.kind,
+          x: l.x,
+          y: l.y,
+          largura: l.width,
+          altura: l.height,
+          rotacao: l.rotation ?? 0,
+          opacidade: l.opacity ?? 1,
+          blend: l.blend ?? 'normal',
+          visivel: l.visible !== false,
+          luz: l.light ?? 'both',
+          origem: origemCamada(l),
+        }));
+        return [json({
+          id: h.id,
+          nome: h.name,
+          pagina: { largura: h.page.width, altura: h.page.height },
+          total: camadas.length,
+          camadas,
+        })];
+      },
+    },
+    {
+      nome: 'atelie_camadas_editar',
+      descricao: 'Ajusta camadas existentes (posição, tamanho, rotação, opacidade, blend, visibilidade, nome ou ordem). Aceita px ou *Rel (0..1). Detalhes: plataforma_guia ferramentas-atelie.',
+      anotacoes: { destrutiva: true },
+      esquema: {
+        type: 'object', required: ['id', 'alteracoes'], additionalProperties: false,
+        properties: {
+          id: { type: 'string', description: 'De atelie_documentos_listar.' },
+          alteracoes: {
+            type: 'array', minItems: 1, maxItems: 40,
+            description: 'Lista de ajustes por layerId (de atelie_camadas_listar).',
+            items: {
+              type: 'object', required: ['layerId'], additionalProperties: false,
+              properties: {
+                layerId: { type: 'string', description: 'Id da camada (de atelie_camadas_listar).' },
+                nome: { type: 'string', description: 'Novo nome da camada.' },
+                x: { type: 'number', description: 'Posição X em px.' },
+                y: { type: 'number', description: 'Posição Y em px.' },
+                largura: { type: 'number', minimum: 1, description: 'Largura em px.' },
+                altura: { type: 'number', minimum: 1, description: 'Altura em px.' },
+                xRel: { type: 'number', description: 'Posição X em fração 0..1 da página.' },
+                yRel: { type: 'number', description: 'Posição Y em fração 0..1 da página.' },
+                larguraRel: { type: 'number', exclusiveMinimum: 0, description: 'Largura em fração 0..1 da página.' },
+                alturaRel: { type: 'number', exclusiveMinimum: 0, description: 'Altura em fração 0..1 da página.' },
+                rotacao: { type: 'number', minimum: -360, maximum: 360, description: 'Rotação em graus (-360 a 360).' },
+                opacidade: { type: 'number', minimum: 0, maximum: 1, description: 'Opacidade (0 a 1).' },
+                blend: { type: 'string', enum: MODOS_DE_BLEND, description: 'Modo de mesclagem (normal, multiply…).' },
+                visivel: { type: 'boolean', description: 'Se a camada aparece.' },
+                indice: { type: 'integer', minimum: 0, description: 'Nova posição na pilha (0 = fundo).' },
+              },
+            },
+          },
+          ver: esquemaVer,
+        },
+      },
+      async executar(args) {
+        exigir(Array.isArray(args.alteracoes) && args.alteracoes.length > 0, '"alteracoes" deve ser uma lista com ao menos um ajuste.');
+        exigir(args.alteracoes.length <= 40, 'No máximo 40 alterações por chamada.');
+        const atual = await achar(args.id);
+        await ctx.abrir(atual.id);
+        const aberto = ctx.documentoAberto();
+        if (!aberto || aberto.id !== atual.id) throw new Error('Não consegui abrir o documento no Ateliê. Peça ao mestre para abrir o Ateliê e tente de novo.');
+        let handout = structuredClone(aberto);
+        const { width: pw, height: ph } = handout.page;
+        const alteradas = [];
+        const num = (v, campo, i) => {
+          if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`Alteração ${i + 1}: "${campo}" deve ser um número.`);
+          return v;
+        };
+        args.alteracoes.forEach((alt, i) => {
+          if (!alt || typeof alt !== 'object' || Array.isArray(alt)) throw new Error(`Alteração ${i + 1}: deve ser um objeto.`);
+          if (typeof alt.layerId !== 'string' || !alt.layerId.trim()) throw new Error(`Alteração ${i + 1}: "layerId" é obrigatório.`);
+          const camada = handout.layers.find(l => l.id === alt.layerId);
+          if (!camada) throw new Error(`Alteração ${i + 1}: camada "${alt.layerId}" não existe. Use atelie_camadas_listar.`);
+          if (alt.x !== undefined && alt.xRel !== undefined) throw new Error(`Alteração ${i + 1}: passe x ou xRel, não ambos.`);
+          if (alt.y !== undefined && alt.yRel !== undefined) throw new Error(`Alteração ${i + 1}: passe y ou yRel, não ambos.`);
+          if (alt.largura !== undefined && alt.larguraRel !== undefined) throw new Error(`Alteração ${i + 1}: passe largura ou larguraRel, não ambos.`);
+          if (alt.altura !== undefined && alt.alturaRel !== undefined) throw new Error(`Alteração ${i + 1}: passe altura ou alturaRel, não ambos.`);
+          const patch = {};
+          if (alt.nome !== undefined) {
+            if (typeof alt.nome !== 'string' || !alt.nome.trim()) throw new Error(`Alteração ${i + 1}: "nome" deve ser texto não vazio.`);
+            patch.name = alt.nome.trim();
+          }
+          if (alt.x !== undefined) patch.x = num(alt.x, 'x', i);
+          if (alt.xRel !== undefined) patch.x = Math.round(num(alt.xRel, 'xRel', i) * pw);
+          if (alt.y !== undefined) patch.y = num(alt.y, 'y', i);
+          if (alt.yRel !== undefined) patch.y = Math.round(num(alt.yRel, 'yRel', i) * ph);
+          if (alt.largura !== undefined) patch.width = num(alt.largura, 'largura', i);
+          if (alt.larguraRel !== undefined) {
+            const rel = num(alt.larguraRel, 'larguraRel', i);
+            if (rel <= 0) throw new Error(`Alteração ${i + 1}: "larguraRel" deve ser maior que 0.`);
+            patch.width = Math.max(1, Math.round(rel * pw));
+          }
+          if (alt.altura !== undefined) patch.height = num(alt.altura, 'altura', i);
+          if (alt.alturaRel !== undefined) {
+            const rel = num(alt.alturaRel, 'alturaRel', i);
+            if (rel <= 0) throw new Error(`Alteração ${i + 1}: "alturaRel" deve ser maior que 0.`);
+            patch.height = Math.max(1, Math.round(rel * ph));
+          }
+          if (alt.rotacao !== undefined) patch.rotation = num(alt.rotacao, 'rotacao', i);
+          if (alt.opacidade !== undefined) patch.opacity = num(alt.opacidade, 'opacidade', i);
+          if (alt.blend !== undefined) {
+            if (!MODOS_DE_BLEND.includes(alt.blend)) throw new Error(`Alteração ${i + 1}: blend "${alt.blend}" inválido. Use: ${MODOS_DE_BLEND.join(', ')}.`);
+            patch.blend = alt.blend;
+          }
+          if (alt.visivel !== undefined) {
+            if (typeof alt.visivel !== 'boolean') throw new Error(`Alteração ${i + 1}: "visivel" deve ser booleano.`);
+            patch.visible = alt.visivel;
+          }
+          const temIndice = alt.indice !== undefined;
+          if (temIndice && (!Number.isInteger(alt.indice) || alt.indice < 0)) {
+            throw new Error(`Alteração ${i + 1}: "indice" deve ser um inteiro >= 0.`);
+          }
+          if (!Object.keys(patch).length && !temIndice) {
+            throw new Error(`Alteração ${i + 1}: passe ao menos uma propriedade para alterar.`);
+          }
+          if (Object.keys(patch).length) handout = updateLayer(handout, alt.layerId, patch);
+          if (temIndice) handout = moveLayer(handout, alt.layerId, alt.indice);
+          const idxFinal = handout.layers.findIndex(l => l.id === alt.layerId);
+          alteradas.push({ layerId: alt.layerId, nome: handout.layers[idxFinal]?.name ?? '', indice: idxFinal });
+        });
+        const invalido = (() => { try { validateHandout(handout); return null; } catch (e) { return e; } })();
+        if (invalido) throw new Error(`As alterações deixaram o documento inválido (${invalido.message}).`);
+        ctx.aplicar(handout);
+        const salvo = await lerEArquivar(atual.id, 'Não consegui arquivar as alterações nas camadas (veja o aviso no Ateliê). A mudança ficou na aba, sem arquivar.');
+        const pista = ctx.criados.tem(salvo.id) ? await pistaDe(salvo) : undefined;
+        return comVista(json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, alteradas, ...(pista ? { pista } : {}) }), args.ver, salvo);
+      },
+    },
+    {
+      nome: 'atelie_camadas_remover',
+      descricao: 'Remove camadas específicas pelos layerIds (de atelie_camadas_listar), limpando campos ligados a elas. Detalhes: plataforma_guia ferramentas-atelie.',
+      anotacoes: { destrutiva: true },
+      esquema: {
+        type: 'object', required: ['id', 'layerIds'], additionalProperties: false,
+        properties: {
+          id: { type: 'string', description: 'De atelie_documentos_listar.' },
+          layerIds: {
+            type: 'array', minItems: 1, maxItems: 40, items: { type: 'string' },
+            description: 'Ids das camadas a remover (de atelie_camadas_listar).',
+          },
+          ver: esquemaVer,
+        },
+      },
+      async executar(args) {
+        exigir(Array.isArray(args.layerIds) && args.layerIds.length > 0, '"layerIds" deve ser uma lista com ao menos um layerId.');
+        exigir(args.layerIds.length <= 40, 'No máximo 40 camadas por chamada.');
+        const ids = [...new Set(args.layerIds.map(x => String(x ?? '').trim()).filter(Boolean))];
+        exigir(ids.length > 0, '"layerIds" deve conter ao menos um layerId válido.');
+        const atual = await achar(args.id);
+        await ctx.abrir(atual.id);
+        const aberto = ctx.documentoAberto();
+        if (!aberto || aberto.id !== atual.id) throw new Error('Não consegui abrir o documento no Ateliê. Peça ao mestre para abrir o Ateliê e tente de novo.');
+        const faltando = ids.filter(lid => !(aberto.layers || []).some(l => l.id === lid));
+        if (faltando.length) throw new Error(`Camada(s) não encontrada(s): ${faltando.join(', ')}. Use atelie_camadas_listar.`);
+        let handout = structuredClone(aberto);
+        const removidas = [];
+        for (const lid of ids) {
+          const camada = handout.layers.find(l => l.id === lid);
+          removidas.push({ layerId: lid, nome: camada?.name ?? '' });
+          handout = removeLayer(handout, lid);
+        }
+        const invalido = (() => { try { validateHandout(handout); return null; } catch (e) { return e; } })();
+        if (invalido) throw new Error(`A remoção deixou o documento inválido (${invalido.message}).`);
+        ctx.aplicar(handout);
+        const salvo = await lerEArquivar(atual.id, 'Não consegui arquivar a remoção das camadas (veja o aviso no Ateliê). A mudança ficou na aba, sem arquivar.');
+        const pista = ctx.criados.tem(salvo.id) ? await pistaDe(salvo) : undefined;
+        return comVista(json({ id: salvo.id, ref: ctx.refDoDocumento(salvo.id), nome: salvo.name, revisao: salvo.revision, removidas, totalCamadas: (salvo.layers || []).length, ...(pista ? { pista } : {}) }), args.ver, salvo);
       },
     },
     {
@@ -703,6 +913,7 @@ export function ferramentasDoAtelie(ctx) {
     {
       nome: 'atelie_documentos_listar',
       descricao: 'Lista os documentos arquivados (recentes primeiro): id, nome, categoria, tags, UV, revisão.',
+      anotacoes: { leitura: true },
       esquema: { type: 'object', additionalProperties: false, properties: { busca: { type: 'string', description: 'Nome, categoria ou tag.' } } },
       async executar(args) {
         const busca = norm(args.busca);
@@ -715,6 +926,7 @@ export function ferramentasDoAtelie(ctx) {
     {
       nome: 'atelie_documento_ver',
       descricao: 'Mostra o documento como imagem (até 1024 px), na luz normal ou UV, frente ou verso. Use depois de criar ou acabar para conferir e corrigir. Detalhes: plataforma_guia ferramentas-atelie.',
+      anotacoes: { leitura: true },
       esquema: {
         type: 'object', required: ['id'], additionalProperties: false,
         properties: {
@@ -732,6 +944,7 @@ export function ferramentasDoAtelie(ctx) {
     {
       nome: 'atelie_documento_ler',
       descricao: 'Lê um documento: campos com o texto atual, telas com os dados, texto UV e revisão.',
+      anotacoes: { leitura: true },
       esquema: { type: 'object', required: ['id'], additionalProperties: false, properties: { id: { type: 'string' } } },
       async executar(args) {
         const h = await achar(args.id);
@@ -748,6 +961,25 @@ export function ferramentasDoAtelie(ctx) {
         })];
       },
     },
+    {
+      nome: 'atelie_documento_remover',
+      descricao: 'Remove um documento arquivado (vai para a lixeira), fecha a aba, desvincula verso e remove a pista da campanha. Detalhes: plataforma_guia ferramentas-atelie.',
+      anotacoes: { destrutiva: true, idempotente: false },
+      esquema: {
+        type: 'object', required: ['id'], additionalProperties: false,
+        properties: {
+          id: { type: 'string', description: 'Id do documento (de atelie_documentos_listar).' },
+        },
+      },
+      async executar(args) {
+        exigir(typeof ctx.removerDocumento === 'function', 'O Ateliê não consegue remover documentos nesta ponte.');
+        const atual = await achar(args.id);
+        await ctx.removerDocumento(atual.id);
+        ctx.criados?.esquecer?.(atual.id);
+        const pista = await removerPistaDe(atual.id);
+        return [json({ removido: true, id: atual.id, nome: atual.name, pista })];
+      },
+    },
   ];
 }
 
@@ -758,6 +990,9 @@ export function criarRegistroDeCriados(armazenamento = globalThis.localStorage) 
     tem: id => ler().includes(String(id)),
     marcar(id) {
       try { const l = ler().filter(x => x !== String(id)); l.push(String(id)); armazenamento?.setItem(CHAVE_CRIADOS, JSON.stringify(l.slice(-MAXIMO_DE_CRIADOS))); } catch { /* sem armazenamento: edições do assistente não registram pista */ }
+    },
+    esquecer(id) {
+      try { const l = ler().filter(x => x !== String(id)); armazenamento?.setItem(CHAVE_CRIADOS, JSON.stringify(l)); } catch { /* ignora */ }
     },
   };
 }
@@ -811,6 +1046,8 @@ export async function iniciarPonte(adaptador) {
     assar: (handout, { luz, tamanho }) => assarParaVista(handout, { luz, tamanho, images, fonts }),
     medir: await criarMedidor(),
     registrarPista: adaptador.registrarPista,
+    removerPista: adaptador.removerPista,
+    removerDocumento: adaptador.removerDocumento ?? (id => editor.deleteDocumentById(id, { notifyRemove: false })),
     refDoDocumento: adaptador.refDoDocumento,
     criados: criarRegistroDeCriados(),
   };

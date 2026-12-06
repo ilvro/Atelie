@@ -38,7 +38,7 @@ import { moveBox, layerAtPoint } from './geometry.js';
 import { contextMenu } from '../ui/context-menu.js';
 import { handoffRequest, deliveredMessage } from './handoff.js';
 import { bakeHandout, summaryOf, deliveryOf, previewOf, blobToDataUrl } from './bake.js';
-import { openExchange, publish, channel, savedMessage, unpublishBySource, readPublished } from '../data/exchange.js';
+import { openExchange, publish, unpublish, channel, savedMessage, removedMessage, unpublishBySource, readPublished } from '../data/exchange.js';
 import { getSettings } from '../ui/settings.js';
 import { createExportDrawer } from './export-drawer.js';
 import { play } from '../ui/sound.js';
@@ -52,7 +52,7 @@ import { cutEffect } from '../domain/cut.js';
 import { createTabBar, reorderIds, nextAfterClose, cycleTab, loadTabs, saveTabs } from './tabs.js';
 import { downloadHandoutPng, printHandout, exportScale, printLayout } from './export.js';
 
-export function createEditor(shell, { api, images, fonts, onOpenReader, onArchived } = {}) {
+export function createEditor(shell, { api, images, fonts, onOpenReader, onArchived, onRemoveDocument } = {}) {
   const deskStage = document.getElementById('desk-stage');
   if (!deskStage) return null;
 
@@ -1230,6 +1230,90 @@ export function createEditor(shell, { api, images, fonts, onOpenReader, onArchiv
     }
   }
 
+  /** Cuts the `back` pointer on the opposite face if it points to `docId`. */
+  async function unlinkPeerBack(docId, peerId) {
+    if (!peerId) return;
+    const peerSess = sessions.get(peerId);
+    if (peerSess) {
+      if (peerSess.state.handout.back?.handoutId === docId) {
+        peerSess.state.edit({ ...peerSess.state.handout, back: null }, { label: 'Desvincular verso' });
+        await savePlain(peerSess).catch(() => {});
+      }
+      return;
+    }
+    try {
+      const peerDoc = await api.handouts.read(peerId);
+      if (peerDoc?.back?.handoutId === docId) {
+        await api.handouts.save({ ...peerDoc, back: null });
+      }
+    } catch {}
+  }
+
+  /** Closes any open tab or paired back session for a document that is being deleted (without unsaved prompt). */
+  async function closeDeletedTab(id) {
+    const sess = sessions.get(id);
+    if (!sess) return;
+    if (sess.owner) {
+      const front = sessions.get(sess.owner);
+      if (activeSession === sess && front) {
+        await activateTab(front.id, { exact: true });
+      }
+      disposeSession(sess);
+      lastFace.delete(sess.owner);
+      updateFlipUi();
+      refreshTabs();
+      return;
+    }
+    const wasActive = activeId === id;
+    const target = nextAfterClose(tabOrder, id, activeId);
+    tabOrder = tabOrder.filter(x => x !== id);
+    if (wasActive) {
+      suspendActive();
+      activeSession = null;
+    }
+    disposePair(sess);
+    if (wasActive) {
+      if (target) await activateTab(target); else showStartScreen();
+    } else {
+      refreshTabs();
+      persistTabs();
+    }
+  }
+
+  /** Removes a document: unlinks back pair if any, closes open tab, removes draft/storage, unpublishes Tabletop exchange and notifies listeners. */
+  async function deleteDocumentById(id, { notifyRemove = true } = {}) {
+    const existing = sessions.get(id)?.state?.handout ?? await api.handouts.read(id).catch(() => null);
+    const peerId = existing?.back?.handoutId ?? null;
+    await unlinkPeerBack(id, peerId);
+    for (const s of [...sessions.values()]) {
+      if (s.id !== id && s.state.handout.back?.handoutId === id) {
+        await unlinkPeerBack(id, s.id);
+      }
+    }
+    await closeDeletedTab(id);
+    await removeDraft(id).catch(() => {});
+    await api.handouts.remove(id);
+    if (typeof indexedDB !== 'undefined') {
+      try {
+        const db = await openExchange();
+        await unpublish(db, id);
+        const source = (typeof document !== 'undefined' && document.baseURI)
+          ? new URL('.', document.baseURI).href
+          : 'http://127.0.0.1:3011/';
+        channel().postMessage(removedMessage(id, source, existing?.revision || 0));
+      } catch (err) {
+        console.warn('[atelie] Erro ao despublicar troca:', err);
+      }
+    }
+    if (notifyRemove) {
+      try { await onRemoveDocument?.(id); } catch (err) { console.warn('[atelie] onRemoveDocument:', err); }
+    }
+    await updateRecentRail();
+    navigatorInstance?.render();
+    startScreen?.refresh?.();
+    refreshPaletteCache();
+  }
+
   /** Opens a practice document for a tutorial: 'blank', 'text', 'rect' or a template id. */
   async function openPractice(kind, name = 'Treino', { secret = false } = {}) {
     practiceMode = true;
@@ -1369,6 +1453,21 @@ export function createEditor(shell, { api, images, fonts, onOpenReader, onArchiv
     onCreateDocument: () => {
       loadHandout(createHandout({ preset: 'a4' }), { newTab: true });
       shell.drawer.close();
+    },
+    onDocumentRemoved: async (docId) => {
+      const sessDoc = sessions.get(docId)?.state?.handout ?? null;
+      await unlinkPeerBack(docId, sessDoc?.back?.handoutId ?? null);
+      for (const s of [...sessions.values()]) {
+        if (s.id !== docId && s.state.handout.back?.handoutId === docId) {
+          await unlinkPeerBack(docId, s.id);
+        }
+      }
+      await closeDeletedTab(docId);
+      await removeDraft(docId).catch(() => {});
+      try { await onRemoveDocument?.(docId); } catch (err) { console.warn('[atelie] onRemoveDocument:', err); }
+      await updateRecentRail();
+      startScreen?.refresh?.();
+      refreshPaletteCache();
     },
     getCurrentHandoutId: () => state?.handout?.id,
   });
@@ -2717,6 +2816,7 @@ export function createEditor(shell, { api, images, fonts, onOpenReader, onArchiv
       return practiceMode || [...sessions.values()].some(sess => sess.practice);
     },
     openDocumentById,
+    deleteDocumentById,
     activateTab,
     closeTab,
     get tabs() {

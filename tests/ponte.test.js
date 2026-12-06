@@ -28,10 +28,10 @@ function modeloDeCarta() {
 }
 
 /** Contexto de teste: um "armazenamento" de documentos e uma aba aberta. */
-function criarContexto({ campanha = true, existentes = [] } = {}) {
+function criarContexto({ campanha = true, existentes = [], pistaRemovida = null } = {}) {
   const docs = new Map(existentes.map(d => [d.id, d]));
   const memoria = new Map();
-  const log = { pistas: [], arquivados: 0, imagens: [], instanciar: [], assados: [] };
+  const log = { pistas: [], pistasRemovidas: [], removidos: [], arquivados: 0, imagens: [], instanciar: [], assados: [] };
   let aberto = null;
   const ctx = {
     modelos: async () => MODELOS,
@@ -41,10 +41,12 @@ function criarContexto({ campanha = true, existentes = [] } = {}) {
     documentoAberto: () => aberto,
     aplicar: h => { aberto = h; },
     arquivar: async () => { log.arquivados++; docs.set(aberto.id, { ...structuredClone(aberto), revision: (docs.get(aberto.id)?.revision ?? 0) + 1 }); },
+    removerDocumento: async id => { log.removidos.push(id); docs.delete(id); if (aberto?.id === id) aberto = null; },
     listarDocumentos: async () => [...docs.values()].map(d => ({ id: d.id, name: d.name, category: d.category, tags: d.tags, revision: d.revision, hasUv: d.layers.some(l => l.light === 'uv') })),
     lerDocumento: async id => docs.get(id) ?? null,
     guardarImagem: async (bytes, tipo) => { log.imagens.push({ bytes, tipo }); return { id: `up-${log.imagens.length}` }; },
     registrarPista: async h => { log.pistas.push(h.id); return campanha ? { registrada: true } : { registrada: false, motivo: 'sem campanha ativa na Mesa' }; },
+    removerPista: async id => { log.pistasRemovidas.push(id); return pistaRemovida ?? (campanha ? { removida: true, entidadeId: `ent-${id}` } : { removida: false, motivo: 'sem campanha ativa na Mesa' }); },
     refDoDocumento: id => `mesa:atelie/documento/${id}`,
     catalogo: async () => CATALOGO,
     assar: async (h, op) => { log.assados.push({ id: h.id, ...op }); return 'data:image/webp;base64,UklGRg=='; },
@@ -55,9 +57,33 @@ function criarContexto({ campanha = true, existentes = [] } = {}) {
   return { ctx, ferramentas, chamar, docs, log };
 }
 
-test('expõe as treze ferramentas, com prefixo atelie_', () => {
+test('expõe as dezessete ferramentas, com prefixo atelie_, e anotações de leitura/destrutivas corretas', () => {
   const { ferramentas } = criarContexto();
-  assert.deepEqual(Object.keys(ferramentas).sort(), ['atelie_camadas_acrescentar', 'atelie_documento_acabar', 'atelie_documento_compor', 'atelie_documento_criar', 'atelie_documento_editar', 'atelie_documento_ler', 'atelie_documento_ver', 'atelie_documentos_listar', 'atelie_elementos_listar', 'atelie_imagem_receber', 'atelie_modelos_listar', 'atelie_tela_criar', 'atelie_texto_marcar']);
+  assert.deepEqual(Object.keys(ferramentas).sort(), [
+    'atelie_camadas_acrescentar',
+    'atelie_camadas_editar',
+    'atelie_camadas_listar',
+    'atelie_camadas_remover',
+    'atelie_documento_acabar',
+    'atelie_documento_compor',
+    'atelie_documento_criar',
+    'atelie_documento_editar',
+    'atelie_documento_ler',
+    'atelie_documento_remover',
+    'atelie_documento_ver',
+    'atelie_documentos_listar',
+    'atelie_elementos_listar',
+    'atelie_imagem_receber',
+    'atelie_modelos_listar',
+    'atelie_tela_criar',
+    'atelie_texto_marcar',
+  ]);
+  for (const leitura of ['atelie_modelos_listar', 'atelie_elementos_listar', 'atelie_documentos_listar', 'atelie_documento_ver', 'atelie_documento_ler', 'atelie_camadas_listar']) {
+    assert.deepEqual(ferramentas[leitura].anotacoes, { leitura: true }, `${leitura} deve declarar leitura: true`);
+  }
+  assert.deepEqual(ferramentas.atelie_documento_remover.anotacoes, { destrutiva: true, idempotente: false });
+  assert.deepEqual(ferramentas.atelie_camadas_editar.anotacoes, { destrutiva: true });
+  assert.deepEqual(ferramentas.atelie_camadas_remover.anotacoes, { destrutiva: true });
 });
 
 test('modelos_listar: filtra por categoria, era (id ou rótulo) e tom, e devolve os campos', async () => {
@@ -582,4 +608,131 @@ test('campos de trecho de tela (T10): listados como texto, preenchidos pela pont
   assert.equal(dados.contato.nome, 'Rita');
   assert.deepEqual(dados.mensagens.map(m => [m.de, m.texto]), [['Rita', 'olha pela janela'], ['eu', '???']]);
   assert.throws(() => aplicarPedido(h, { campos: { Mensagens: '25:00 Rita: oi' } }), /Campo "Mensagens": Mensagem 1, campo hora/);
+});
+
+// ── Fase 1: documento_remover e controle granular de camadas ─────────────────
+
+test('documento_remover: apaga o documento, limpa registro de criados e sincroniza pista na Mesa', async () => {
+  const { chamar, docs, log, ctx } = criarContexto();
+  const criado = await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Rascunho Falho' });
+  assert.equal(ctx.criados.tem(criado.id), true);
+
+  const r = await chamar('atelie_documento_remover', { id: criado.id });
+  assert.deepEqual(r, { removido: true, id: criado.id, nome: 'Rascunho Falho', pista: 'removida da campanha ativa' });
+  assert.equal(docs.has(criado.id), false);
+  assert.deepEqual(log.removidos, [criado.id]);
+  assert.deepEqual(log.pistasRemovidas, [criado.id]);
+  assert.equal(ctx.criados.tem(criado.id), false);
+
+  await assert.rejects(chamar('atelie_documento_remover', { id: criado.id }), /atelie_documentos_listar/);
+});
+
+test('documento_remover: informa quando a pista pertence a outro app (ref desvinculada)', async () => {
+  const { chamar } = criarContexto({ pistaRemovida: { removida: false, refDesvinculada: true, entidadeId: 'e-mesa', motivo: 'entidade criada por mesa' } });
+  const criado = await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Anexo' });
+  const r = await chamar('atelie_documento_remover', { id: criado.id });
+  assert.equal(r.removido, true);
+  assert.match(r.pista, /ref desvinculada.*entidade criada por mesa/);
+});
+
+test('camadas_listar: devolve pagina, total e todas as camadas com origem classificada', async () => {
+  const { chamar } = criarContexto();
+  const criado = await chamar('atelie_documento_criar', {
+    modelo: 'tpl-carta',
+    nome: 'Carta completa',
+    campos: { Corpo: 'Encontre às 22h.' },
+    acabamento: { envelhecimento: 'usado' },
+    anotacoes: [{ texto: 'mentira!', onde: 'margem-dir' }],
+  });
+  await chamar('atelie_camadas_acrescentar', { id: criado.id, camadas: [{ tipo: 'carimbo', texto: 'ARQUIVO', onde: 'rodape' }] });
+
+  const r = await chamar('atelie_camadas_listar', { id: criado.id });
+  assert.equal(r.id, criado.id);
+  assert.equal(r.nome, 'Carta completa');
+  assert.deepEqual(r.pagina, { largura: 900, altura: 700 });
+  assert.equal(r.total, r.camadas.length);
+  assert.equal(r.camadas[0].indice, 0);
+  assert.equal(r.camadas[0].origem, 'papel');
+  assert.ok(r.camadas.some(c => c.nome === 'Corpo' && c.origem === 'campo'));
+  assert.ok(r.camadas.some(c => c.origem === 'acabamento'));
+  assert.ok(r.camadas.some(c => c.origem === 'anotacao'));
+  assert.ok(r.camadas.some(c => c.nome === 'Carimbo: ARQUIVO' && c.origem === 'camada'));
+  for (const c of r.camadas) {
+    assert.equal(typeof c.layerId, 'string');
+    assert.equal(typeof c.x, 'number');
+    assert.equal(typeof c.y, 'number');
+    assert.equal(typeof c.largura, 'number');
+    assert.equal(typeof c.altura, 'number');
+    assert.equal(typeof c.rotacao, 'number');
+    assert.equal(typeof c.opacidade, 'number');
+    assert.equal(typeof c.blend, 'string');
+    assert.equal(typeof c.visivel, 'boolean');
+    assert.equal(typeof c.luz, 'string');
+  }
+});
+
+test('camadas_editar: ajusta px, *Rel, rotação, opacidade, blend, visibilidade, nome, ordem e suporta ver: true', async () => {
+  const { chamar, ferramentas, docs } = criarContexto();
+  const criado = await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Ajustável' });
+  const lista = await chamar('atelie_camadas_listar', { id: criado.id });
+  const dest = lista.camadas.find(c => c.nome === 'Destinatário');
+  const corpo = lista.camadas.find(c => c.nome === 'Corpo');
+
+  const res = await ferramentas.atelie_camadas_editar.executar({
+    id: criado.id,
+    alteracoes: [
+      { layerId: dest.layerId, nome: 'Cabeçalho', xRel: 0.1, yRel: 0.2, larguraRel: 0.5, alturaRel: 0.1, rotacao: -6, opacidade: 0.85, blend: 'multiply', visivel: false },
+      { layerId: corpo.layerId, x: 40, y: 120, largura: 500, altura: 250, indice: 1 },
+    ],
+    ver: true,
+  });
+  assert.deepEqual(res.map(c => c.tipo), ['texto', 'imagem']);
+  const dados = JSON.parse(res[0].texto);
+  assert.equal(dados.revisao, 2);
+  assert.equal(dados.alteradas.length, 2);
+
+  const salvo = docs.get(criado.id);
+  const destSalvo = salvo.layers.find(l => l.id === dest.layerId);
+  assert.equal(destSalvo.name, 'Cabeçalho');
+  assert.equal(destSalvo.x, 90);
+  assert.equal(destSalvo.y, 140);
+  assert.equal(destSalvo.width, 450);
+  assert.equal(destSalvo.height, 70);
+  assert.equal(destSalvo.rotation, -6);
+  assert.equal(destSalvo.opacity, 0.85);
+  assert.equal(destSalvo.blend, 'multiply');
+  assert.equal(destSalvo.visible, false);
+
+  const corpoIdx = salvo.layers.findIndex(l => l.id === corpo.layerId);
+  assert.equal(corpoIdx, 1);
+  assert.equal(salvo.layers[corpoIdx].x, 40);
+  assert.equal(salvo.layers[corpoIdx].width, 500);
+
+  // Erros legíveis sem alterar revisão
+  await assert.rejects(chamar('atelie_camadas_editar', { id: criado.id, alteracoes: [{ layerId: 'inexistente', x: 10 }] }), /atelie_camadas_listar/);
+  await assert.rejects(chamar('atelie_camadas_editar', { id: criado.id, alteracoes: [{ layerId: dest.layerId, x: 10, xRel: 0.1 }] }), /não ambos/);
+  await assert.rejects(chamar('atelie_camadas_editar', { id: criado.id, alteracoes: [{ layerId: dest.layerId, blend: 'invalido' }] }), /blend/);
+  await assert.rejects(chamar('atelie_camadas_editar', { id: criado.id, alteracoes: [{ layerId: dest.layerId }] }), /ao menos uma propriedade/);
+  assert.equal(docs.get(criado.id).revision, 2);
+});
+
+test('camadas_remover: remove camadas, limpa doc.fields, suporta ver: true e rejeita layerId ausente', async () => {
+  const { chamar, ferramentas, docs } = criarContexto();
+  const criado = await chamar('atelie_documento_criar', { modelo: 'tpl-carta', nome: 'Limpeza' });
+  const antes = await chamar('atelie_camadas_listar', { id: criado.id });
+  const dest = antes.camadas.find(c => c.nome === 'Destinatário');
+
+  await assert.rejects(chamar('atelie_camadas_remover', { id: criado.id, layerIds: ['l-nao-existe'] }), /atelie_camadas_listar/);
+  assert.equal(docs.get(criado.id).revision, 1);
+
+  const res = await ferramentas.atelie_camadas_remover.executar({ id: criado.id, layerIds: [dest.layerId], ver: true });
+  assert.deepEqual(res.map(c => c.tipo), ['texto', 'imagem']);
+  const dados = JSON.parse(res[0].texto);
+  assert.equal(dados.revisao, 2);
+  assert.deepEqual(dados.removidas, [{ layerId: dest.layerId, nome: 'Destinatário' }]);
+  assert.equal(dados.totalCamadas, antes.total - 1);
+
+  const salvo = docs.get(criado.id);
+  assert.equal(salvo.layers.some(l => l.id === dest.layerId), false);
+  assert.equal(salvo.fields.some(f => f.layerId === dest.layerId), false);
 });

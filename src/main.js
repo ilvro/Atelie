@@ -19,7 +19,7 @@ import { createReading } from './reading/reading.js';
 import { play, getSoundSettings, setSoundSettings, matchTypingVoice, isSoundEnabled } from './ui/sound.js';
 import { notify } from './ui/notify.js';
 import { mountTutorials } from './tutorial/host.js';
-import { iniciarMesa, registrarPista, refDoDocumento } from './mesa.js';
+import { iniciarMesa, registrarPista, removerPista, refDoDocumento } from './mesa.js';
 
 const appRoot = document.getElementById('app');
 if (appRoot) {
@@ -47,6 +47,7 @@ if (appRoot) {
       fonts,
       onOpenReader: (id) => reading?.open(id),
       onArchived: (handout) => mesa?.documentoSalvo(handout),
+      onRemoveDocument: (id) => removerPista(id).catch(err => console.warn('[atelie] removerPista:', err)),
     });
 
     // Contrato da mesa (Atlas, Mesa…): atende `atelie.abrir` e avisa os documentos salvos.
@@ -59,7 +60,16 @@ if (appRoot) {
 
     // Ponte do assistente: em desenvolvimento e no app de desktop (fora do build do Pages).
     if ((import.meta.env.DEV || import.meta.env.VITE_PONTE === '1') && editor) {
-      import('./ponte.js').then(m => m.iniciarPonte({ editor, api, images, fonts, registrarPista, refDoDocumento }))
+      import('./ponte.js').then(m => m.iniciarPonte({
+        editor,
+        api,
+        images,
+        fonts,
+        registrarPista,
+        removerPista,
+        removerDocumento: (id) => editor.deleteDocumentById(id, { notifyRemove: false }),
+        refDoDocumento,
+      }))
         .catch(err => console.warn('Ateliê: ponte do assistente indisponível', err));
     }
 

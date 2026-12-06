@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { criarBarramento, criarRef } from '../vendor/mesa-core/index.js';
-import { gerarMiniatura, iniciarMesa, refDoDocumento, registrarPista } from '../src/mesa.js';
+import { gerarMiniatura, iniciarMesa, refDoDocumento, registrarPista, removerPista } from '../src/mesa.js';
 
 /** Dois canais ligados: o que um posta, o outro recebe (como duas abas). */
 function parDeCanais() {
@@ -130,4 +130,46 @@ test('registrarPista grava retrato ao criar e atualiza retrato quando entidade �
     { campanhaId: 'camp-1', abrir: async () => repoFalso, normalBlob: blob2, indexedDB: null },
   );
   assert.equal(salvas.length, 1);
+});
+
+test('removerPista: remove entidade criada pelo ateliê, desvincula ref quando é de outro app e trata ausências', async () => {
+  assert.deepEqual(await removerPista(''), { removida: false, motivo: 'documento sem id' });
+
+  let abriu = false;
+  const semCamp = await removerPista(DOC, { campanhaId: null, abrir: async () => { abriu = true; } });
+  assert.equal(semCamp.removida, false);
+  assert.match(semCamp.motivo, /sem campanha ativa/);
+  assert.equal(abriu, false);
+
+  const removidas = [];
+  const salvas = [];
+  let existente = null;
+  const repoFalso = {
+    async entidadeDaRef() { return existente; },
+    async removerEntidade(id) { removidas.push(id); },
+    async salvarEntidade(e) { salvas.push(e); },
+    fechar() {},
+  };
+  const amb = { campanhaId: 'camp-1', abrir: async () => repoFalso };
+
+  // Não encontrada
+  const naoAchou = await removerPista(DOC, amb);
+  assert.equal(naoAchou.removida, false);
+  assert.match(naoAchou.motivo, /não encontrada/);
+
+  // Criada pelo ateliê → remove entidade inteira
+  existente = { id: 'ent-atelie', criadaPor: 'atelie', nome: 'Carta', refs: [refDoDocumento(DOC)] };
+  const r1 = await removerPista(DOC, amb);
+  assert.deepEqual(r1, { removida: true, entidadeId: 'ent-atelie' });
+  assert.deepEqual(removidas, ['ent-atelie']);
+  assert.equal(salvas.length, 0);
+
+  // Criada por outro app (mesa) → desvincula apenas a ref do ateliê, preservando as demais refs
+  const refMesa = criarRef('mesa', 'nota', 'n-1');
+  existente = { id: 'ent-mesa', criadaPor: 'mesa', nome: 'Dossiê', refs: [refMesa, refDoDocumento(DOC)] };
+  const r2 = await removerPista(DOC, amb);
+  assert.deepEqual(r2, { removida: false, refDesvinculada: true, entidadeId: 'ent-mesa', motivo: 'entidade criada por mesa' });
+  assert.equal(removidas.length, 1);
+  assert.equal(salvas.length, 1);
+  assert.deepEqual(salvas[0].refs, [refMesa]);
 });

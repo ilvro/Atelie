@@ -2,7 +2,7 @@
 // e avisa `atelie.documento-salvo` quando um documento é arquivado. É só o barramento de eventos da mesa: o contrato com o
 // Tabletop (banco `mesa-handouts-v1`, canal `mesa:handout`, janela e HTTP) continua como está, em `data/exchange.js`.
 // Sem BroadcastChannel, ou sem a campanha ativa, nada muda: o Ateliê funciona como antes.
-import { abrirRepositorioCampanha, criarBarramento, criarRef } from '../vendor/mesa-core/index.js';
+import { abrirRepositorioCampanha, criarBarramento, criarRef, mesmaRef } from '../vendor/mesa-core/index.js';
 
 const CHAVE_CAMPANHA_ATIVA = 'mesa:campanha-ativa';
 const BANCO_DE_PISTAS = 'mesa-handouts-v1';
@@ -172,6 +172,39 @@ export async function registrarPista(handout, ambiente = {}) {
       ...(retrato ? { retrato } : {}),
     });
     return { registrada: true, entidadeId: nova.id };
+  } finally {
+    try { repo.fechar?.(); } catch { /* ignora */ }
+  }
+}
+
+/**
+ * Remove a entidade `pista` ligada ao documento na campanha ativa da Mesa.
+ * Se a entidade foi criada pelo Ateliê, remove-a (e suas ligações) via `removerEntidade`.
+ * Se foi criada por outro app (ex.: Mesa), apenas desvincula a ref `atelie/documento/<id>` via `salvarEntidade`.
+ * `ambiente` (testes): `campanhaId`, `abrir` (padrão: `abrirRepositorioCampanha({ app: 'atelie' })`).
+ */
+export async function removerPista(handoutId, ambiente = {}) {
+  if (!handoutId) return { removida: false, motivo: 'documento sem id' };
+  const campanhaId = ambiente.campanhaId === undefined ? campanhaAtiva() : ambiente.campanhaId;
+  if (!campanhaId) return { removida: false, motivo: 'sem campanha ativa na Mesa' };
+  const abrir = ambiente.abrir ?? (() => abrirRepositorioCampanha({ app: 'atelie' }));
+  const ref = refDoDocumento(handoutId);
+  const repo = await abrir();
+  try {
+    const existente = await repo.entidadeDaRef(campanhaId, ref);
+    if (!existente) return { removida: false, motivo: 'pista não encontrada na campanha ativa' };
+    if (existente.criadaPor === 'atelie') {
+      await repo.removerEntidade(existente.id);
+      return { removida: true, entidadeId: existente.id };
+    }
+    const refsRestantes = (existente.refs || []).filter(r => !mesmaRef(r, ref));
+    await repo.salvarEntidade({ ...existente, refs: refsRestantes });
+    return {
+      removida: false,
+      refDesvinculada: true,
+      entidadeId: existente.id,
+      motivo: `entidade criada por ${existente.criadaPor}`,
+    };
   } finally {
     try { repo.fechar?.(); } catch { /* ignora */ }
   }

@@ -74,6 +74,7 @@ export function createNavigator(container, {
   shell,
   onOpenDocument,
   onCreateDocument,
+  onDocumentRemoved,
   getCurrentHandoutId,
   handoff,
   images,
@@ -286,6 +287,11 @@ export function createNavigator(container, {
         } catch (exErr) {
           console.warn('[atelie] Erro ao despublicar troca:', exErr);
         }
+      }
+      try {
+        await onDocumentRemoved?.(docId);
+      } catch (rmErr) {
+        console.warn('[atelie] Erro ao sincronizar remoção:', rmErr);
       }
       shell?.notify?.('Documento movido para a lixeira.', {
         tone: 'info',
